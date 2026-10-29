@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Xml;
 using Gaia.Core.Services.Log;
 using Gaia.Core.Spatial;
@@ -561,32 +560,22 @@ namespace Gaia.Core.Specifications
             return TryParseEnumeration(table, name, text, out value);
         }
 
-        /// <summary>Parses "true" or "false" in any casing, reporting anything else as malformed.</summary>
+        /// <summary>Reads the text through <see cref="ValueParsing.TryParseBool" />, reporting what it refuses.</summary>
         private bool TryParseBool(AiString name, string text, out bool value)
         {
-            // Names match in any casing, so a value is taken in any casing as well, and the chapter's Veto="True" reads
-            // as true.
-            if (string.Equals(text, "true", StringComparison.OrdinalIgnoreCase))
+            if (ValueParsing.TryParseBool(text, out value))
             {
-                value = true;
-                return true;
-            }
-
-            if (string.Equals(text, "false", StringComparison.OrdinalIgnoreCase))
-            {
-                value = false;
                 return true;
             }
 
             ReportMalformed(name, text, "true or false");
-            value = default;
             return false;
         }
 
-        /// <summary>Parses a number in invariant culture, so a decimal mark is always a point.</summary>
+        /// <summary>Reads the text through <see cref="ValueParsing.TryParseFloat" />, reporting what it refuses.</summary>
         private bool TryParseFloat(AiString name, string text, out float value)
         {
-            if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+            if (ValueParsing.TryParseFloat(text, out value))
             {
                 return true;
             }
@@ -595,10 +584,10 @@ namespace Gaia.Core.Specifications
             return false;
         }
 
-        /// <summary>Parses a whole number in invariant culture.</summary>
+        /// <summary>Reads the text through <see cref="ValueParsing.TryParseInt" />, reporting what it refuses.</summary>
         private bool TryParseInt(AiString name, string text, out int value)
         {
-            if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
+            if (ValueParsing.TryParseInt(text, out value))
             {
                 return true;
             }
@@ -607,103 +596,65 @@ namespace Gaia.Core.Specifications
             return false;
         }
 
-        /// <summary>Parses the two-component tuple form, "(0, 1.5)".</summary>
+        /// <summary>Reads the text through <see cref="ValueParsing.TryParseVector2" />, reporting what it refuses.</summary>
         private bool TryParseVector2(AiString name, string text, out Vector2 value)
         {
-            float[] parts = new float[2];
-
-            if (TryParseTuple(name, text, "a tuple like (0, 1.5)", parts))
+            if (ValueParsing.TryParseVector2(text, out value))
             {
-                value = new Vector2(parts[0], parts[1]);
                 return true;
             }
 
-            value = default;
+            ReportMalformed(name, text, "a tuple like (0, 1.5)");
             return false;
         }
 
-        /// <summary>Parses the three-component tuple form, "(0, 1.5, 300)".</summary>
+        /// <summary>Reads the text through <see cref="ValueParsing.TryParseVector3" />, reporting what it refuses.</summary>
         private bool TryParseVector3(AiString name, string text, out Vector3 value)
         {
-            float[] parts = new float[3];
-
-            if (TryParseTuple(name, text, "a tuple like (0, 1.5, 300)", parts))
+            if (ValueParsing.TryParseVector3(text, out value))
             {
-                value = new Vector3(parts[0], parts[1], parts[2]);
                 return true;
             }
 
-            value = default;
+            ReportMalformed(name, text, "a tuple like (0, 1.5, 300)");
             return false;
         }
 
-        /// <summary>Parses pitch, yaw and roll in degrees, written in the tuple form, "(0, 45, 0)".</summary>
+        /// <summary>
+        ///     Reads the angles through <see cref="ValueParsing.TryParseRotation" /> and builds the rotation they describe,
+        ///     reporting what it refuses.
+        /// </summary>
         private bool TryParseRotation(AiString name, string text, out Rotation value)
         {
-            float[] parts = new float[3];
-
-            if (TryParseTuple(name, text, "pitch, yaw and roll in degrees like (0, 45, 0)", parts))
+            if (ValueParsing.TryParseRotation(text, out float pitch, out float yaw, out float roll))
             {
-                value = Rotation.FromEulerAngles(parts[0], parts[1], parts[2]);
+                value = Rotation.FromEulerAngles(pitch, yaw, roll);
                 return true;
             }
 
+            ReportMalformed(name, text, "pitch, yaw and roll in degrees like (0, 45, 0)");
             value = default;
             return false;
         }
 
-        /// <summary>Parses one of the table's names in any casing, reporting anything else with every name listed.</summary>
+        /// <summary>
+        ///     Matches the text to one of the table's names through <see cref="ValueParsing.TryMatchChoice" />, reporting
+        ///     anything else with every name listed.
+        /// </summary>
         private bool TryParseEnumeration<TEnum>(
             EnumerationTable<TEnum> table,
             AiString name,
             string text,
             out TEnum value) where TEnum : struct, Enum
         {
-            for (int index = 0; index < table.Names.Length; index++)
+            if (ValueParsing.TryMatchChoice(text, table.Names, out string choice))
             {
-                if (string.Equals(text, table.Names[index], StringComparison.OrdinalIgnoreCase))
-                {
-                    value = table.Values[index];
-                    return true;
-                }
+                value = table.Values[Array.IndexOf(table.Names, choice)];
+                return true;
             }
 
             ReportMalformed(name, text, table.Expected);
             value = default;
-            return false;
-        }
-
-        /// <summary>Parses the parenthesized tuple form into as many numbers as parts has room for.</summary>
-        /// <remarks>
-        ///     Whitespace is allowed around each part, and each is read in invariant culture, as TryParseFloat reads one.
-        ///     Anything else, a different count of parts included, is reported as not being what expected describes.
-        /// </remarks>
-        private bool TryParseTuple(AiString name, string text, string expected, float[] parts)
-        {
-            string trimmed = text.Trim();
-
-            if (trimmed.Length >= 2 && trimmed[0] == '(' && trimmed[trimmed.Length - 1] == ')')
-            {
-                string[] texts = trimmed.Substring(1, trimmed.Length - 2).Split(',');
-
-                if (texts.Length == parts.Length)
-                {
-                    int parsed = 0;
-
-                    while (parsed < parts.Length && float.TryParse(texts[parsed], NumberStyles.Float,
-                               CultureInfo.InvariantCulture, out parts[parsed]))
-                    {
-                        parsed++;
-                    }
-
-                    if (parsed == parts.Length)
-                    {
-                        return true;
-                    }
-                }
-            }
-
-            ReportMalformed(name, text, expected);
             return false;
         }
 

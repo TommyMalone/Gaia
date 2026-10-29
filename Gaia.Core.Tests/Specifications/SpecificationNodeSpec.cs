@@ -185,6 +185,23 @@ public class SpecificationNodeSpec
     }
 
     [Test]
+    public void BuildsARotationFromItsAnglesInTheOrderTyped()
+    {
+        // Each angle differs from the other two, so an angle passed in another's place builds another turn.
+        SpecificationNode region = new("Region");
+        region.SetAttribute("Facing", "(10, 20, 30)");
+        Rotation turnTyped = Rotation.FromEulerAngles(10f, 20f, 30f);
+
+        bool wasFacingRead = region.ReadRotation("Facing", out Rotation facing);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(wasFacingRead, Is.True);
+            Assert.That(facing, Is.EqualTo(turnTyped));
+        });
+    }
+
+    [Test]
     public void StaysSilentAboutAnOptionalAttributeThatIsAbsent()
     {
         bool hasHeight = _node.TryGetFloat("Height", out _);
