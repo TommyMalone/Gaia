@@ -1,13 +1,17 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.Globalization;
 using Gaia.Authoring.Documents;
 using Gaia.Core.Factories;
+using Gaia.Core.Spatial;
 using Gaia.Core.Specifications;
 
 namespace Gaia.Authoring.Descriptions
 {
     /// <summary>
     ///     Writes a document as the text a save writes, in the spellings and attribute order a <see cref="FactorySet" />
-    ///     gives each element it describes.
+    ///     gives each element it describes. When the value of an attribute a description names reads as its kind, it is
+    ///     written in the one standard form for that kind, so <c>TRUE</c> and <c>True</c> are both saved as <c>true</c>.
     /// </summary>
     /// <remarks>
     ///     <para>
@@ -27,10 +31,23 @@ namespace Gaia.Authoring.Descriptions
     ///         element's other attributes follow in the element's own order and spelling.
     ///     </para>
     ///     <para>
+    ///         The writer reads the value of each attribute the description names with the <see cref="ValueParsing" />
+    ///         function for the attribute's <see cref="AttributeKind" />. It is the function the node's reader for that kind
+    ///         calls when a file is loaded, and it reports nothing, so the writer can try a value without logging an error. A
+    ///         value that reads as its kind is written in the standard form for that kind. A boolean is written true or false.
+    ///         An enumeration is written as the description spells the choice it matches. An integer is written as its number,
+    ///         so +07 is written 7. A float is written in the fewest digits that read back as the same float, with no
+    ///         exponent, and a negative zero is written 0. A vector or a rotation is written in parentheses, each part as a
+    ///         float, with one space after each comma. A rotation keeps the three angles as authored, since a
+    ///         <see cref="Rotation" /> built from them can give the same turn back as three other angles. A string, a variable
+    ///         name, a value that does not read as its kind and the value of an attribute the description does not name are
+    ///         written as they stand in the file.
+    ///     </para>
+    ///     <para>
     ///         An element of any other <see cref="ResolutionKind" /> is copied as it stands, since no description says how
     ///         to spell or order it. Its name, its Type and its attributes keep the spellings and the order they have in the
-    ///         file. For every element, each attribute's value is copied as typed, and the comments and the order of the
-    ///         children as they stand.
+    ///         file, and each of its values is written as it stands in the file. For every element, the comments and the order
+    ///         of the children are copied as they stand.
     ///     </para>
     /// </remarks>
     public static class CanonicalWriter
@@ -89,9 +106,10 @@ namespace Gaia.Authoring.Descriptions
                 ? CopyDescribed(factories, node, resolution)
                 : new SpecificationNode(node.NameSpelling, node.TypeSpelling);
 
-            // A described element's copy now carries every attribute of the element its description names, and any
-            // other element's copy carries none. An attribute the copy lacks is therefore one the description does not
-            // name, or any attribute of an element with no description.
+            // The copy holds the attributes the description names, in its order, each value already in its standard
+            // form. This loop adds the element's other attributes after them, as they stand in the file. It skips an
+            // attribute the copy already holds, since setting it again would put the value from the file back over the
+            // standard form.
             for (int index = 0; index < node.AttributeSpellings.Count; index++)
             {
                 string spelling = node.AttributeSpellings[index];
@@ -124,7 +142,8 @@ namespace Gaia.Authoring.Descriptions
 
         /// <summary>
         ///     Builds the copy of an element the resolver described, under the name and the Type it is written with. The copy
-        ///     carries those of the element's attributes the description names, in the description's order and spelling.
+        ///     carries those of the element's attributes the description names, in the description's order and spelling, each
+        ///     value in the text <see cref="ValueText" /> gives it.
         /// </summary>
         private static SpecificationNode CopyDescribed(
             FactorySet factories,
@@ -144,7 +163,7 @@ namespace Gaia.Authoring.Descriptions
 
                 if (node.TryGetString(attribute.Name, out string value))
                 {
-                    copy.SetAttribute(attribute.Spelling, value);
+                    copy.SetAttribute(attribute.Spelling, ValueText(attribute, value));
                 }
             }
 
@@ -177,6 +196,87 @@ namespace Gaia.Authoring.Descriptions
             }
 
             return node.TypeSpelling;
+        }
+
+        /// <summary>The text the value of a described attribute is written as.</summary>
+        /// <remarks>
+        ///     The authored text is read by the <see cref="ValueParsing" /> function for the attribute's kind. A text the
+        ///     function reads is written in the standard form for the kind, which the function reads back as the same value. Any
+        ///     other text is written as it stands in the file.
+        /// </remarks>
+        private static string ValueText(AttributeDescription attribute, string authored)
+        {
+            switch (attribute.Kind)
+            {
+                case AttributeKind.Bool:
+                    if (!ValueParsing.TryParseBool(authored, out bool isTrue))
+                    {
+                        return authored;
+                    }
+
+                    return isTrue ? "true" : "false";
+                case AttributeKind.Int:
+                    return ValueParsing.TryParseInt(authored, out int integer)
+                        ? FormattableString.Invariant($"{integer}")
+                        : authored;
+                case AttributeKind.Float:
+                    return ValueParsing.TryParseFloat(authored, out float number) ? FloatText(number) : authored;
+                case AttributeKind.Vector2:
+                    return ValueParsing.TryParseVector2(authored, out Vector2 pair)
+                        ? $"({FloatText(pair.X)}, {FloatText(pair.Y)})"
+                        : authored;
+                case AttributeKind.Vector3:
+                    return ValueParsing.TryParseVector3(authored, out Vector3 triple)
+                        ? $"({FloatText(triple.X)}, {FloatText(triple.Y)}, {FloatText(triple.Z)})"
+                        : authored;
+                case AttributeKind.Rotation:
+                    return ValueParsing.TryParseRotation(authored, out float pitch, out float yaw, out float roll)
+                        ? $"({FloatText(pitch)}, {FloatText(yaw)}, {FloatText(roll)})"
+                        : authored;
+                case AttributeKind.Enumeration:
+                    // An Enumeration described through Optional or Required has no choices, so no text matches one.
+                    return attribute.Choices != null &&
+                           ValueParsing.TryMatchChoice(authored, attribute.Choices, out string choice)
+                        ? choice
+                        : authored;
+                default:
+                    // A String or a VariableName is written as it stands in the file, since a space in it is part of
+                    // what it names.
+                    return authored;
+            }
+        }
+
+        /// <summary>The shortest digits that read back as the float, with no exponent, and 0 for a negative zero.</summary>
+        /// <remarks>
+        ///     The digits are the runtime's shortest text for the float, which FormattableString.Invariant gives. The runtime
+        ///     writes an exponent only when a float has more than nine digits before its point or its first digit more than four
+        ///     places after it. It then writes one digit before the point, as in 1E+20 and 1.5E-07. Moving the point by the
+        ///     exponent keeps the digits in their order. A positive exponent leaves zeros after them, and a negative one leaves 0,
+        ///     the point and zeros before them.
+        /// </remarks>
+        private static string FloatText(float value)
+        {
+            // A negative zero is equal to zero, and the runtime writes it -0.
+            if (value == 0f)
+            {
+                return "0";
+            }
+
+            string shortest = FormattableString.Invariant($"{value}");
+            string[] parts = shortest.Split('E');
+
+            if (parts.Length == 1)
+            {
+                return shortest;
+            }
+
+            string sign = parts[0][0] == '-' ? "-" : string.Empty;
+            string digits = parts[0].Substring(sign.Length).Replace(".", string.Empty);
+            int exponent = int.Parse(parts[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+
+            return exponent > 0
+                ? sign + digits + new string('0', exponent + 1 - digits.Length)
+                : sign + "0." + new string('0', -exponent - 1) + digits;
         }
     }
 }
