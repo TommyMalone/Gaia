@@ -9,6 +9,7 @@ using Gaia.Core.Regions;
 using Gaia.Core.Spatial;
 using Gaia.Core.Specifications;
 using Gaia.Core.WeightFunctions;
+using static Gaia.Authoring.Tests.Helpers.SpecDocuments;
 
 namespace Gaia.Authoring.Tests.Descriptions;
 
@@ -63,7 +64,7 @@ public class CanonicalWriterSpec
     public void WritesAnAddedAttributeInItsDescriptionsPlace()
     {
         // The inspector adds an attribute through the document's command, which puts it after the element's others.
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         document.SetAttribute(Carrying(document.Root, "Type", "Tuning"), "Multiplier", "0.5");
 
         string written = CanonicalWriter.Write(document, _factories);
@@ -75,7 +76,7 @@ public class CanonicalWriterSpec
     [Test]
     public void WritesAnAttributeAsItsDescriptionSpellsIt()
     {
-        AuthoringDocument document = Open(GuardWith(TuningAttributes, "Addend=\"1\" rank=\"0\""));
+        AuthoringDocument document = Open(GuardWith(TuningAttributes, "Addend=\"1\" rank=\"0\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -87,7 +88,8 @@ public class CanonicalWriterSpec
     {
         // Ranck and Multiplyer are misspellings the Tuning description does not name, authored before and after Addend.
         // Neither has a kind, so each value is written as it stands in the file, and 0.50 keeps the zero a float drops.
-        AuthoringDocument document = Open(GuardWith(TuningAttributes, "Ranck=\"0\" Addend=\"1\" Multiplyer=\"0.50\""));
+        AuthoringDocument document = Open(GuardWith(TuningAttributes, "Ranck=\"0\" Addend=\"1\" Multiplyer=\"0.50\""),
+            _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -99,7 +101,7 @@ public class CanonicalWriterSpec
     [TestCase("sniper.xml")]
     public void WritesACanonicalDocumentAsTheCoreWriterDoes(string fileName)
     {
-        AuthoringDocument document = Open(Shipped(fileName));
+        AuthoringDocument document = Open(Shipped(fileName), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -112,7 +114,7 @@ public class CanonicalWriterSpec
         // The added Multiplier stands after Rank, out of the Tuning description's order, and the undone edit leaves a
         // step to redo. A write that reordered the tree, recorded a step or marked the document saved would change one
         // of the values asserted.
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         SpecificationNode tuning = Carrying(document.Root, "Type", "Tuning");
         document.SetAttribute(tuning, "Multiplier", "0.5");
         document.SetAttribute(tuning, "Addend", "2");
@@ -136,7 +138,7 @@ public class CanonicalWriterSpec
     [Test]
     public void UndoesOnlyTheDesignersEditAfterASave()
     {
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         document.SetAttribute(Carrying(document.Root, "Type", "Tuning"), "Multiplier", "0.5");
         string saved = CanonicalWriter.Write(document, _factories);
         document.MarkSaved();
@@ -163,7 +165,7 @@ public class CanonicalWriterSpec
         // a boolean a described element would have written in lower case.
         string authored = GuardWith(FightAction, "<Action Type=\"NeverRegistered\" done=\"FALSE\" name=\"Fight\"/>");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -171,8 +173,8 @@ public class CanonicalWriterSpec
     [Test]
     public void WritesAnElementNameAndTypeAsRegistered()
     {
-        AuthoringDocument document =
-            Open(GuardWith("<Consideration Type=\"Tuning\"", "<consideration Type=\"tuning\""));
+        AuthoringDocument document = Open(GuardWith("<Consideration Type=\"Tuning\"", "<consideration Type=\"tuning\""),
+            _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -186,7 +188,7 @@ public class CanonicalWriterSpec
         // reached an element that resolved to no description.
         string authored = GuardWith(FightAction, "<action Type=\"NeverRegistered\" Name=\"Fight\" Done=\"false\"/>");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -194,8 +196,8 @@ public class CanonicalWriterSpec
     [Test]
     public void WritesTheRootAuthoredInAnotherCasingAsBrain()
     {
-        AuthoringDocument document =
-            Open(WithOnePieceReplaced(GuardWith("<Brain>", "<brain>"), "</Brain>", "</brain>"));
+        AuthoringDocument document = Open(WithOnePieceReplaced(GuardWith("<Brain>", "<brain>"), "</Brain>", "</brain>"),
+            _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -218,7 +220,7 @@ public class CanonicalWriterSpec
                                           """;
         string authored = GuardWith(FightAction, actionWithChildren);
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -230,7 +232,7 @@ public class CanonicalWriterSpec
         // lower-case text tells a Type left as authored from one written as the Constant weight function is.
         string authored = GuardWith("<True Rank=\"10\"/>", "<True Type=\"constant\" Rank=\"10\"/>");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -240,8 +242,10 @@ public class CanonicalWriterSpec
     {
         // True and FALSE, since a bool's own ToString writes True and False.
         string authored = GuardWith("<False Veto=\"true\"/>", "<False Veto=\"True\"/>");
-        AuthoringDocument document = Open(WithOnePieceReplaced(authored, "Name=\"Investigate\" Done=\"false\"",
-            "Name=\"Investigate\" Done=\"FALSE\""));
+        AuthoringDocument document =
+            Open(
+                WithOnePieceReplaced(authored, "Name=\"Investigate\" Done=\"false\"",
+                    "Name=\"Investigate\" Done=\"FALSE\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -258,7 +262,7 @@ public class CanonicalWriterSpec
     [Test]
     public void WritesAnEnumerationAsItsChoiceIsSpelled()
     {
-        AuthoringDocument document = Open(SniperWithSubreasoner("DoneWhen=\"reasonerdone\""));
+        AuthoringDocument document = Open(SniperWithSubreasoner("DoneWhen=\"reasonerdone\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -277,12 +281,12 @@ public class CanonicalWriterSpec
         // A boolean, a float, an enumeration and an integer are authored so that none reads as its kind.
         // WritesATupleWithTheWrongCountOfPartsAsAuthored holds the tuples that do not read as their kinds. The written
         // text holds each of the four unchanged, for the loader to report when the file is loaded.
-        string authored = WithOnePieceReplaced(Shipped("sniper.xml"), "<Entry Threshold=\"50\" Veto=\"true\"/>",
+        string authored = SniperWith("<Entry Threshold=\"50\" Veto=\"true\"/>",
             "<Entry Threshold=\"50,5\" Veto=\"ture\"/>");
         authored = WithOnePieceReplaced(authored, "Name=\"TakeTheShot\">",
             "Name=\"TakeTheShot\" DoneWhen=\"Never\" NothingEligibleCycleLimit=\"1.5\">");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -292,7 +296,7 @@ public class CanonicalWriterSpec
     {
         string authored = GuardWith("<False Veto=\"true\"/>", "<False Veto=\"ture\"/>");
         string expected = CoreWriterText(authored);
-        AuthoringDocument document = Open(authored);
+        AuthoringDocument document = Open(authored, _logSink);
         int entriesBeforeTheWrite = _logSink.Entries.Count;
 
         string written = CanonicalWriter.Write(document, _factories);
@@ -361,8 +365,7 @@ public class CanonicalWriterSpec
     [TestCase("(0,0,150.0)")]
     public void WritesAVectorWithOneSpaceAfterEachComma(string authored)
     {
-        AuthoringDocument document = Open(WithOnePieceReplaced(Shipped("sniper.xml"), "Position=\"(0, 0, 150)\"",
-            $"Position=\"{authored}\""));
+        AuthoringDocument document = Open(SniperWith("Position=\"(0, 0, 150)\"", $"Position=\"{authored}\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -377,7 +380,7 @@ public class CanonicalWriterSpec
     [Test]
     public void WritesATwoPartVectorWithOneSpaceAfterTheComma()
     {
-        AuthoringDocument document = Open(BrainWithRectangle("Extents=\"(4,2.0)\""));
+        AuthoringDocument document = Open(BrainWithRectangle("Extents=\"(4,2.0)\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -394,7 +397,7 @@ public class CanonicalWriterSpec
     {
         // A Rotation reports its yaw between -180 and 180 degrees, so angles rebuilt from the turn a yaw of 270 makes
         // differ from the angles authored.
-        AuthoringDocument document = Open(BrainWithRectangle("Rotation=\"(0,270.0,0)\" Extents=\"(4, 2)\""));
+        AuthoringDocument document = Open(BrainWithRectangle("Rotation=\"(0,270.0,0)\" Extents=\"(4, 2)\""), _logSink);
         float rebuiltYaw = Rotation.FromEulerAngles(0f, 270f, 0f).ToEulerAngles().Y;
 
         string written = CanonicalWriter.Write(document, _factories);
@@ -415,10 +418,10 @@ public class CanonicalWriterSpec
         // The two-part Extents has three parts, the Rotation two angles and the three-part Position two parts. Each is
         // authored without the spaces a tuple that reads as its kind is written with.
         string rectangle = BrainWithRectangle("Rotation=\"(0,270)\" Extents=\"(4,2,0)\"");
-        string sniper = WithOnePieceReplaced(Shipped("sniper.xml"), "Position=\"(0, 0, 150)\"", "Position=\"(0,150)\"");
+        string sniper = SniperWith("Position=\"(0, 0, 150)\"", "Position=\"(0,150)\"");
 
-        string writtenRectangle = CanonicalWriter.Write(Open(rectangle), _factories);
-        string writtenSniper = CanonicalWriter.Write(Open(sniper), _factories);
+        string writtenRectangle = CanonicalWriter.Write(Open(rectangle, _logSink), _factories);
+        string writtenSniper = CanonicalWriter.Write(Open(sniper, _logSink), _factories);
 
         Assert.Multiple(() =>
         {
@@ -436,7 +439,7 @@ public class CanonicalWriterSpec
             "<Option Type=\"ConsiderationAndAction\" Name=\"Fight \">");
         authored = WithOnePieceReplaced(authored, "Variable=\"Threats\"", "Variable=\" Threats \"");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -447,7 +450,7 @@ public class CanonicalWriterSpec
         // The Tuning description's default for Multiplier is 1, as it is for the Addend guard.xml already writes.
         string authored = GuardWith(TuningAttributes, "Addend=\"1\" Multiplier=\"1\" Rank=\"0\"");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -458,7 +461,7 @@ public class CanonicalWriterSpec
         // The name's AiString keeps as its text whichever casing the string table met first, Record or record. The two
         // registrations spell the name in both casings. A spelling read from that text rather than from the latest
         // registration therefore differs from the expected text at one of the two writes.
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         List<string> selections = new();
 
         _factories.Actions.Register("record", () => new RecordAction(selections), RecordAction.Description);
@@ -507,9 +510,9 @@ public class CanonicalWriterSpec
                                     </reasoner>
                                 </brain>
                                 """;
-        string writtenOnce = CanonicalWriter.Write(Open(authored), _factories);
+        string writtenOnce = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
-        string writtenTwice = CanonicalWriter.Write(Open(writtenOnce), _factories);
+        string writtenTwice = CanonicalWriter.Write(Open(writtenOnce, _logSink), _factories);
 
         Assert.Multiple(() =>
         {
@@ -522,7 +525,7 @@ public class CanonicalWriterSpec
     [Test]
     public void MapsEachLineToTheDocumentsOwnNode()
     {
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         document.Write(out IReadOnlyDictionary<SpecificationNode, int> documentLineByNode);
 
         string written = CanonicalWriter.Write(document, _factories,
@@ -547,7 +550,7 @@ public class CanonicalWriterSpec
     {
         // No factory chooses the True element by a Type. A writer that respelled a name only beside a Type it found
         // registered would keep the lower-case true.
-        AuthoringDocument document = Open(GuardWith("<True Rank=\"10\"/>", "<true Rank=\"10\"/>"));
+        AuthoringDocument document = Open(GuardWith("<True Rank=\"10\"/>", "<true Rank=\"10\"/>"), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -593,7 +596,7 @@ public class CanonicalWriterSpec
                                  </Brain>
                                  """;
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(canonical)));
     }
@@ -605,7 +608,7 @@ public class CanonicalWriterSpec
         // keeps its name. A writer that wrote every root as the Brain would replace it.
         string authored = WithOnePieceReplaced(GuardWith("<Brain>", "<Mind>"), "</Brain>", "</Mind>");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -617,7 +620,7 @@ public class CanonicalWriterSpec
         // left as authored from one written as the DualUtility reasoner is.
         string authored = GuardWith("<Brain>", "<Brain Type=\"dualutility\">");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -629,7 +632,7 @@ public class CanonicalWriterSpec
         // neither shipped file holds one.
         string authored = GuardWith(FightAction, FightAction + "<!-- The last word on the Fight option. -->");
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -639,13 +642,13 @@ public class CanonicalWriterSpec
     {
         // The document names a type the set lacks, the one registration a writer could add to describe an element.
         AuthoringDocument document =
-            Open(GuardWith(FightAction, "<Action Type=\"NeverRegistered\" Name=\"Fight\" Done=\"false\"/>"));
-        List<(string Spelling, ComponentDescription? Description)> registeredBefore = Registrations();
+            Open(GuardWith(FightAction, "<Action Type=\"NeverRegistered\" Name=\"Fight\" Done=\"false\"/>"), _logSink);
+        List<(string Spelling, ComponentDescription? Description)> registeredBefore = Registrations(_factories);
 
         CanonicalWriter.Write(document, _factories);
         CanonicalWriter.Write(document, _factories, out IReadOnlyDictionary<SpecificationNode, int> _);
 
-        Assert.That(Registrations(), Is.EqualTo(registeredBefore));
+        Assert.That(Registrations(_factories), Is.EqualTo(registeredBefore));
     }
 
     [Test]
@@ -659,7 +662,7 @@ public class CanonicalWriterSpec
         _factories.Actions.Register("tuning", () => new RecordAction(selections), RecordAction.Description);
         _factories.Considerations.Register("record", () => new RegionHolderConsideration(),
             RegionHolderConsideration.Description);
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -682,7 +685,8 @@ public class CanonicalWriterSpec
         // The runtime writes the parts of the three tuples as 1E+09, 1E-05 and -0. Each tuple's parts are equal, so a
         // part written in the runtime's text changes the text whatever its place.
         AuthoringDocument document =
-            Open(BrainWithRectangle("Origin=\"(1e9,1e9,1e9)\" Rotation=\"(1e-5,1e-5,1e-5)\" Extents=\"(-0,-0)\""));
+            Open(BrainWithRectangle("Origin=\"(1e9,1e9,1e9)\" Rotation=\"(1e-5,1e-5,1e-5)\" Extents=\"(-0,-0)\""),
+                _logSink);
         string expected = BrainWithRectangle("Origin=\"(1000000000, 1000000000, 1000000000)\" " +
                                              "Rotation=\"(0.00001, 0.00001, 0.00001)\" Extents=\"(0, 0)\"");
         SpecificationNode rectangle = Carrying(document.Root, "Type", "Rectangle");
@@ -706,7 +710,7 @@ public class CanonicalWriterSpec
     {
         // The parts of each tuple differ from one another, so a part written in another's place changes the text.
         AuthoringDocument document =
-            Open(BrainWithRectangle("Origin=\"(1,2.0,3)\" Rotation=\"(10,20.0,30)\" Extents=\"(4, 2)\""));
+            Open(BrainWithRectangle("Origin=\"(1,2.0,3)\" Rotation=\"(10,20.0,30)\" Extents=\"(4, 2)\""), _logSink);
         string expected = BrainWithRectangle("Origin=\"(1, 2, 3)\" Rotation=\"(10, 20, 30)\" Extents=\"(4, 2)\"");
         SpecificationNode rectangle = Carrying(document.Root, "Type", "Rectangle");
 
@@ -741,7 +745,7 @@ public class CanonicalWriterSpec
                                 </Brain>
                                 """;
 
-        string written = CanonicalWriter.Write(Open(authored), _factories);
+        string written = CanonicalWriter.Write(Open(authored, _logSink), _factories);
 
         Assert.That(written, Is.EqualTo(CoreWriterText(authored)));
     }
@@ -772,7 +776,7 @@ public class CanonicalWriterSpec
     /// </summary>
     private void AssertSubreasonerLimitWrittenAs(string authored, string expected)
     {
-        AuthoringDocument document = Open(SniperWithSubreasoner($"NothingEligibleCycleLimit=\"{authored}\""));
+        AuthoringDocument document = Open(SniperWithSubreasoner($"NothingEligibleCycleLimit=\"{authored}\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -792,7 +796,7 @@ public class CanonicalWriterSpec
     private void AssertRankRetentionFactorWrittenAs(string authored, string expected)
     {
         AuthoringDocument document =
-            Open(GuardWith("RankRetentionFactor=\"0.6\"", $"RankRetentionFactor=\"{authored}\""));
+            Open(GuardWith("RankRetentionFactor=\"0.6\"", $"RankRetentionFactor=\"{authored}\""), _logSink);
 
         string written = CanonicalWriter.Write(document, _factories);
 
@@ -821,7 +825,8 @@ public class CanonicalWriterSpec
         AttributeReader<TValue> reader)
     {
         int line = authored.LineNumber;
-        SpecificationNode rewritten = Nodes(Read(written)).Single(node => node.LineNumber == line);
+        SpecificationNode rewritten =
+            Nodes(Read(written, "written.xml", _logSink)).Single(node => node.LineNumber == line);
         bool authoredReads = reader(authored, out TValue authoredValue);
         bool writtenReads = reader(rewritten, out TValue writtenValue);
 
@@ -834,17 +839,10 @@ public class CanonicalWriterSpec
         });
     }
 
-    /// <summary>guard.xml with one piece replaced.</summary>
-    private static string GuardWith(string original, string replacement)
-    {
-        return WithOnePieceReplaced(Shipped("guard.xml"), original, replacement);
-    }
-
     /// <summary>sniper.xml with the given attributes added to its Subreasoner action.</summary>
     private static string SniperWithSubreasoner(string attributes)
     {
-        return WithOnePieceReplaced(Shipped("sniper.xml"), "Name=\"TakeTheShot\">",
-            $"Name=\"TakeTheShot\" {attributes}>");
+        return SniperWith("Name=\"TakeTheShot\">", $"Name=\"TakeTheShot\" {attributes}>");
     }
 
     /// <summary>A brain whose one option holds a Rectangle region with the given attributes.</summary>
@@ -863,101 +861,12 @@ public class CanonicalWriterSpec
                 """;
     }
 
-    /// <summary>Reads one of the shipped files from the test output folder.</summary>
-    private static string Shipped(string fileName)
-    {
-        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fileName));
-    }
-
-    /// <summary>
-    ///     The text with one piece replaced. The test fails unless the piece occurs in the text exactly once, so the
-    ///     replacement lands on no other element.
-    /// </summary>
-    private static string WithOnePieceReplaced(string text, string original, string replacement)
-    {
-        int first = text.IndexOf(original, StringComparison.Ordinal);
-        int second = first < 0 ? -1 : text.IndexOf(original, first + 1, StringComparison.Ordinal);
-
-        Assert.That(first >= 0 && second < 0, Is.True, $"the text holds {original} exactly once");
-
-        return text.Replace(original, replacement);
-    }
-
-    /// <summary>Opens a document over a text, failing the test when the reader refuses the text.</summary>
-    private AuthoringDocument Open(string text)
-    {
-        bool wasLoaded = AuthoringDocument.TryLoad(text, "authored.xml", _logSink, out AuthoringDocument? document);
-
-        Assert.That(wasLoaded, Is.True, string.Join("\n", _logSink.Entries));
-
-        return document!;
-    }
-
-    /// <summary>Reads a text and returns its root, failing the test when the reader refuses the text.</summary>
-    private SpecificationNode Read(string text)
-    {
-        XmlSpecificationReader reader = new(_logSink);
-        bool wasRead = reader.TryRead(text, "written.xml", out SpecificationNode? root);
-
-        Assert.That(wasRead, Is.True, string.Join("\n", _logSink.Entries));
-
-        return root!;
-    }
-
     /// <summary>The text <see cref="XmlSpecificationWriter" /> writes for the tree the given text holds.</summary>
     private string CoreWriterText(string text)
     {
         XmlSpecificationWriter writer = new();
 
-        return writer.Write(Read(text));
-    }
-
-    /// <summary>The one node at or beneath the root whose given attribute, or whose Type, holds exactly the given text.</summary>
-    private static SpecificationNode Carrying(SpecificationNode root, string attribute, string text)
-    {
-        // The reader keeps an element's Type on the node, apart from its other attributes.
-        return Nodes(root).Single(node =>
-        {
-            if (attribute == "Type")
-            {
-                return node.TypeSpelling == text;
-            }
-
-            return node.TryGetString(attribute, out string read) && read == text;
-        });
-    }
-
-    /// <summary>The node and every node beneath it, in document order.</summary>
-    private static IEnumerable<SpecificationNode> Nodes(SpecificationNode node)
-    {
-        yield return node;
-
-        foreach (SpecificationNode child in node.Children)
-        {
-            foreach (SpecificationNode descendant in Nodes(child))
-            {
-                yield return descendant;
-            }
-        }
-    }
-
-    /// <summary>Each type the set's factories register, as its latest registration spells it, with its description.</summary>
-    private List<(string Spelling, ComponentDescription? Description)> Registrations()
-    {
-        List<(string Spelling, ComponentDescription? Description)> registrations = new();
-
-        foreach (ConceptualAbstraction abstraction in Enum.GetValues<ConceptualAbstraction>())
-        {
-            IComponentFactory factory = _factories.Factory(abstraction);
-
-            for (int index = 0; index < factory.Types.Count; index++)
-            {
-                factory.TryGetDescription(factory.Types[index], out ComponentDescription? description);
-                registrations.Add((factory.TypeSpellings[index], description));
-            }
-        }
-
-        return registrations;
+        return writer.Write(Read(text, "written.xml", _logSink));
     }
 
     /// <summary>

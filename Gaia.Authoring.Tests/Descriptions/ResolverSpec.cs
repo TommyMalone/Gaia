@@ -3,6 +3,7 @@ using Gaia.Authoring.Documents;
 using Gaia.Authoring.Tests.Helpers;
 using Gaia.Core.Factories;
 using Gaia.Core.Specifications;
+using static Gaia.Authoring.Tests.Helpers.SpecDocuments;
 
 namespace Gaia.Authoring.Tests.Descriptions;
 
@@ -116,7 +117,7 @@ public class ResolverSpec
                                 </Reasoner>
                             </Brain>
                             """;
-        SpecificationNode option = NodeOnLine(Read(text, "lowercase.xml"), 3);
+        SpecificationNode option = OnLine(Read(text, "lowercase.xml", _logSink), 3);
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, option);
 
@@ -137,7 +138,7 @@ public class ResolverSpec
                                 <Reasoner Type="DualUtility"/>
                             </brain>
                             """;
-        SpecificationNode root = Read(text, "lowercase_root.xml");
+        SpecificationNode root = Read(text, "lowercase_root.xml", _logSink);
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, root);
 
@@ -157,7 +158,7 @@ public class ResolverSpec
                                 <Reasoner Type="dualutility"/>
                             </Brain>
                             """;
-        SpecificationNode reasoner = NodeOnLine(Read(text, "lowercase_type.xml"), 2);
+        SpecificationNode reasoner = OnLine(Read(text, "lowercase_type.xml", _logSink), 2);
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, reasoner);
 
@@ -194,7 +195,7 @@ public class ResolverSpec
                                 <Reasoner Type="NeverRegistered"/>
                             </Brain>
                             """;
-        SpecificationNode reasoner = NodeOnLine(Read(text, "unknown_reasoner.xml"), 2);
+        SpecificationNode reasoner = OnLine(Read(text, "unknown_reasoner.xml", _logSink), 2);
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, reasoner);
 
@@ -218,7 +219,7 @@ public class ResolverSpec
                                 </Reasoner>
                             </Brain>
                             """;
-        SpecificationNode action = NodeOnLine(Read(text, "untyped_action.xml"), 4);
+        SpecificationNode action = OnLine(Read(text, "untyped_action.xml", _logSink), 4);
         ComponentDescription option = DescriptionOf(_factories.Options, "ConsiderationAndAction");
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, action);
@@ -266,7 +267,7 @@ public class ResolverSpec
                                 </Reasoner>
                             </Brain>
                             """;
-        SpecificationNode junk = NodeOnLine(Read(text, "junk.xml"), 4);
+        SpecificationNode junk = OnLine(Read(text, "junk.xml", _logSink), 4);
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, junk);
 
@@ -286,7 +287,7 @@ public class ResolverSpec
                                 <Reasoner Type="DualUtility"/>
                             </Brian>
                             """;
-        SpecificationNode root = Read(text, "brian.xml");
+        SpecificationNode root = Read(text, "brian.xml", _logSink);
 
         Resolution resolution = DescriptionResolver.Resolve(_factories, root);
 
@@ -354,9 +355,9 @@ public class ResolverSpec
                                 </Reasoner>
                             </Brain>
                             """;
-        AuthoringDocument document = new(Read(text, "move.xml"));
-        SpecificationNode action = NodeOnLine(document.Root, 4);
-        SpecificationNode patrol = NodeOnLine(document.Root, 6);
+        AuthoringDocument document = new(Read(text, "move.xml", _logSink));
+        SpecificationNode action = OnLine(document.Root, 4);
+        SpecificationNode patrol = OnLine(document.Root, 6);
         ResolutionKind kindBeforeTheMove = DescriptionResolver.Resolve(_factories, action).Kind;
         ComponentDescription option = DescriptionOf(_factories.Options, "ConsiderationAndAction");
 
@@ -388,9 +389,7 @@ public class ResolverSpec
     /// <summary>Reads one of the shipped files from the test output folder and returns its root.</summary>
     private SpecificationNode ReadShipped(string fileName)
     {
-        string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fileName));
-
-        return Read(text, fileName);
+        return Read(Shipped(fileName), fileName, _logSink);
     }
 
     /// <summary>Reads guard.xml with the Type of the Fight option's action replaced by the given type.</summary>
@@ -406,24 +405,7 @@ public class ResolverSpec
     /// </summary>
     private SpecificationNode ReadShippedWith(string fileName, string original, string replacement)
     {
-        string text = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fileName));
-        int first = text.IndexOf(original, StringComparison.Ordinal);
-        int second = first < 0 ? -1 : text.IndexOf(original, first + 1, StringComparison.Ordinal);
-
-        Assert.That(first >= 0 && second < 0, Is.True, $"{fileName} holds {original} exactly once");
-
-        return Read(text.Replace(original, replacement), fileName);
-    }
-
-    /// <summary>Reads a document's text and returns its root, failing the test when the reader refuses the text.</summary>
-    private SpecificationNode Read(string text, string sourceDocumentName)
-    {
-        XmlSpecificationReader reader = new(_logSink);
-        bool wasRead = reader.TryRead(text, sourceDocumentName, out SpecificationNode? root);
-
-        Assert.That(wasRead, Is.True, string.Join("\n", _logSink.Entries));
-
-        return root!;
+        return Read(WithOnePieceReplaced(Shipped(fileName), original, replacement), fileName, _logSink);
     }
 
     /// <summary>
@@ -463,37 +445,6 @@ public class ResolverSpec
         foreach (SpecificationNode child in node.Children)
         {
             SpecificationNode? found = FindFirst(child, elementName, attribute, value);
-
-            if (found != null)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>Finds the node whose opening tag is on the given line, searching the root and everything beneath it.</summary>
-    private static SpecificationNode NodeOnLine(SpecificationNode root, int lineNumber)
-    {
-        SpecificationNode? found = FindOnLine(root, lineNumber);
-
-        Assert.That(found, Is.Not.Null, $"an element opens on line {lineNumber}");
-
-        return found!;
-    }
-
-    /// <summary>The node on the given line at or beneath the given node, or null when none is.</summary>
-    private static SpecificationNode? FindOnLine(SpecificationNode node, int lineNumber)
-    {
-        if (node.LineNumber == lineNumber)
-        {
-            return node;
-        }
-
-        foreach (SpecificationNode child in node.Children)
-        {
-            SpecificationNode? found = FindOnLine(child, lineNumber);
 
             if (found != null)
             {

@@ -7,6 +7,7 @@ using Gaia.Core.Factories;
 using Gaia.Core.Services.Log;
 using Gaia.Core.Specifications;
 using Gaia.Core.Strings;
+using static Gaia.Authoring.Tests.Helpers.SpecDocuments;
 
 namespace Gaia.Authoring.Tests.Problems;
 
@@ -61,7 +62,7 @@ public class ProblemsSpec
     [Test]
     public void FindsNoProblemInTheGuard()
     {
-        IReadOnlyList<Problem> problems = DocumentValidator.Validate(Open(Shipped("guard.xml")), _factories);
+        IReadOnlyList<Problem> problems = DocumentValidator.Validate(Open(Shipped("guard.xml"), _logSink), _factories);
 
         Assert.That(Sentences(problems), Is.Empty);
     }
@@ -69,7 +70,7 @@ public class ProblemsSpec
     [Test]
     public void FindsNoProblemInTheSniper()
     {
-        IReadOnlyList<Problem> problems = DocumentValidator.Validate(Open(Shipped("sniper.xml")), _factories);
+        IReadOnlyList<Problem> problems = DocumentValidator.Validate(Open(Shipped("sniper.xml"), _logSink), _factories);
 
         Assert.That(Sentences(problems), Is.Empty);
     }
@@ -80,7 +81,7 @@ public class ProblemsSpec
         // The load builds the Fight action before any other element whose type the set lacks. The Record actions
         // after it are never reached, since the load stops at its first refusal.
         AuthoringDocument document =
-            Open(GuardWith(FightAction, "<Action Type=\"NeverRegistered\" Name=\"Fight\" Done=\"false\"/>"));
+            Open(GuardWith(FightAction, "<Action Type=\"NeverRegistered\" Name=\"Fight\" Done=\"false\"/>"), _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -92,7 +93,7 @@ public class ProblemsSpec
     [Test]
     public void PutsAMisspelledAttributeOnTheElementThatCarriesIt()
     {
-        AuthoringDocument document = Open(GuardWith("Addend=\"1\" Rank=\"0\"", "Addend=\"1\" Ranck=\"0\""));
+        AuthoringDocument document = Open(GuardWith("Addend=\"1\" Rank=\"0\"", "Addend=\"1\" Ranck=\"0\""), _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -105,8 +106,10 @@ public class ProblemsSpec
     {
         // The consideration is typed in lower case, which the loader accepts. The check loads the text a save writes,
         // which spells the element as its description does, so the sentence names the Consideration element.
-        AuthoringDocument document = Open(GuardWith("<Consideration Type=\"Tuning\" Addend=\"1\" Rank=\"0\"/>",
-            "<consideration Type=\"Tuning\" Addend=\"1\" Ranck=\"0\"/>"));
+        AuthoringDocument document =
+            Open(
+                GuardWith("<Consideration Type=\"Tuning\" Addend=\"1\" Rank=\"0\"/>",
+                    "<consideration Type=\"Tuning\" Addend=\"1\" Ranck=\"0\"/>"), _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -119,7 +122,7 @@ public class ProblemsSpec
     {
         // The Tuning consideration's misspelled attribute fails the Patrol option that builds it, and the option fails
         // the reasoner. The Brain fails with its reasoner and writes no line of its own.
-        AuthoringDocument document = Open(GuardWith("Addend=\"1\" Rank=\"0\"", "Addend=\"1\" Ranck=\"0\""));
+        AuthoringDocument document = Open(GuardWith("Addend=\"1\" Rank=\"0\"", "Addend=\"1\" Ranck=\"0\""), _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -143,8 +146,9 @@ public class ProblemsSpec
     {
         // The FloatVariable consideration's Init reports the missing Variable and returns false, and its factory then
         // reports the failed Init on the same element.
-        AuthoringDocument document = Open(GuardWith("Type=\"FloatVariable\" Variable=\"SecondsSinceNoise\"",
-            "Type=\"FloatVariable\""));
+        AuthoringDocument document =
+            Open(GuardWith("Type=\"FloatVariable\" Variable=\"SecondsSinceNoise\"", "Type=\"FloatVariable\""),
+                _logSink);
         SpecificationNode consideration = OnLine(document.Root, 19);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
@@ -163,8 +167,10 @@ public class ProblemsSpec
     public void PutsTheErrorForAChildItsParentDoesNotTakeOnTheChild()
     {
         // The Tuning consideration takes no child. The writer puts the Extra child on the line after it.
-        AuthoringDocument document = Open(GuardWith("<Consideration Type=\"Tuning\" Addend=\"1\" Rank=\"0\"/>",
-            "<Consideration Type=\"Tuning\" Addend=\"1\" Rank=\"0\"><Extra/></Consideration>"));
+        AuthoringDocument document =
+            Open(
+                GuardWith("<Consideration Type=\"Tuning\" Addend=\"1\" Rank=\"0\"/>",
+                    "<Consideration Type=\"Tuning\" Addend=\"1\" Rank=\"0\"><Extra/></Consideration>"), _logSink);
         SpecificationNode extra = Nodes(document.Root).Single(node => node.NameSpelling == "Extra");
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
@@ -193,7 +199,7 @@ public class ProblemsSpec
                                                   </Option>
                                               </Reasoner>
                                           </Brain>
-                                          """);
+                                          """, _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -208,8 +214,10 @@ public class ProblemsSpec
     {
         // The Alarm option is renamed Investigate, the name of the option before it. The reasoner writes the warning
         // only to a sink enabled for warnings.
-        AuthoringDocument document = Open(GuardWith("<Option Type=\"ConsiderationAndAction\" Name=\"Alarm\">",
-            "<Option Type=\"ConsiderationAndAction\" Name=\"Investigate\">"));
+        AuthoringDocument document =
+            Open(
+                GuardWith("<Option Type=\"ConsiderationAndAction\" Name=\"Alarm\">",
+                    "<Option Type=\"ConsiderationAndAction\" Name=\"Investigate\">"), _logSink);
         SpecificationNode secondOption = OnLine(document.Root, 34);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
@@ -230,7 +238,8 @@ public class ProblemsSpec
         // Each misses in a different way, so each would catch a different mistake in placing a problem by its line.
         _factories.Actions.Register("Reporting", () => new ReportingAction(new[] { sentence }, false),
             ReportingAction.Description);
-        AuthoringDocument document = Open(GuardWith(FightAction, "<Action Type=\"Reporting\" Name=\"Fight\"/>"));
+        AuthoringDocument document = Open(GuardWith(FightAction, "<Action Type=\"Reporting\" Name=\"Fight\"/>"),
+            _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -250,7 +259,8 @@ public class ProblemsSpec
         // The Fight action writes a message through the creation data's sink. LogMessage writes without asking whether
         // the sink takes messages, and the sink the check gives the loader drops it, so a message is never a problem.
         _factories.Actions.Register("Messaging", () => new MessagingAction(), MessagingAction.Description);
-        AuthoringDocument document = Open(GuardWith(FightAction, "<Action Type=\"Messaging\" Name=\"Fight\"/>"));
+        AuthoringDocument document = Open(GuardWith(FightAction, "<Action Type=\"Messaging\" Name=\"Fight\"/>"),
+            _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -260,8 +270,9 @@ public class ProblemsSpec
     [Test]
     public void LoadsAWorldStoreWithoutAProblem()
     {
-        AuthoringDocument document = Open(GuardWith("Variable=\"SecondsSinceNoise\"",
-            "Variable=\"SecondsSinceNoise\" Store=\"World\""));
+        AuthoringDocument document =
+            Open(GuardWith("Variable=\"SecondsSinceNoise\"", "Variable=\"SecondsSinceNoise\" Store=\"World\""),
+                _logSink);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
 
@@ -271,7 +282,7 @@ public class ProblemsSpec
     [Test]
     public void ChecksTheTreeAsItStandsAfterAnEdit()
     {
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         SpecificationNode tuning = OfType(document.Root, "Tuning");
         DocumentValidator.Validate(document, _factories);
         document.SetAttribute(tuning, "Ranck", "0");
@@ -288,7 +299,7 @@ public class ProblemsSpec
     {
         // The added consideration has no line in the opened file. The written text puts it on line 7, where the
         // opened file holds a comment, and every element after it stands a line lower than in the file.
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         SpecificationNode added = document.AddChild(OnLine(document.Root, 6), "Consideration", "NeverRegistered", 0);
 
         IReadOnlyList<Problem> problems = DocumentValidator.Validate(document, _factories);
@@ -304,7 +315,8 @@ public class ProblemsSpec
         // The Hide action reports one sentence for every line of the written text and loads. A line an element of
         // the written text opens on belongs to the document's node in the same place in document order. Every other
         // line, a comment's or a closing tag's, belongs to no node.
-        AuthoringDocument document = Open(SniperWith(HideAction, "<Action Type=\"Reporting\" Name=\"Hide\"/>"));
+        AuthoringDocument document = Open(SniperWith(HideAction, "<Action Type=\"Reporting\" Name=\"Hide\"/>"),
+            _logSink);
         string written = CanonicalWriterText(document);
         List<string> sentences = new();
         int lineCount = written.Split('\n').Length;
@@ -317,7 +329,7 @@ public class ProblemsSpec
         _factories.Actions.Register("Reporting", () => new ReportingAction(sentences, true),
             ReportingAction.Description);
         SpecificationNode?[] nodeByLine = new SpecificationNode?[lineCount + 1];
-        List<SpecificationNode> writtenNodes = Nodes(Read(written)).ToList();
+        List<SpecificationNode> writtenNodes = Nodes(Read(written, "written.xml", _logSink)).ToList();
         List<SpecificationNode> documentNodes = Nodes(document.Root).ToList();
 
         for (int index = 0; index < writtenNodes.Count; index++)
@@ -344,7 +356,7 @@ public class ProblemsSpec
         // one thing a check could register a component for. The added Multiplier stands after Rank, out of the Tuning
         // description's order, and the undone edit leaves a step to redo.
         FactorySet shippedSet = new();
-        AuthoringDocument document = Open(Shipped("guard.xml"));
+        AuthoringDocument document = Open(Shipped("guard.xml"), _logSink);
         SpecificationNode tuning = OfType(document.Root, "Tuning");
         document.SetAttribute(tuning, "Multiplier", "0.5");
         document.SetAttribute(tuning, "Addend", "2");
@@ -371,7 +383,7 @@ public class ProblemsSpec
     {
         // The document's nodes report through the sink the document was opened over. A writer that tested the value
         // through the node's reader would write an error there on each check.
-        AuthoringDocument document = Open(GuardWith("<False Veto=\"true\"/>", "<False Veto=\"ture\"/>"));
+        AuthoringDocument document = Open(GuardWith("<False Veto=\"true\"/>", "<False Veto=\"ture\"/>"), _logSink);
         SpecificationNode falseNode = Nodes(document.Root).Single(node => node.NameSpelling == "False");
 
         IReadOnlyList<Problem> firstCheck = DocumentValidator.Validate(document, _factories);
@@ -394,7 +406,7 @@ public class ProblemsSpec
         RecordingLogSink hostsSink = new();
         AiStringTable.LogSink = hostsSink;
 
-        DocumentValidator.Validate(Open(Shipped("guard.xml")), _factories);
+        DocumentValidator.Validate(Open(Shipped("guard.xml"), _logSink), _factories);
 
         Assert.That(AiStringTable.LogSink, Is.SameAs(hostsSink));
     }
@@ -405,7 +417,8 @@ public class ProblemsSpec
         RecordingLogSink hostsSink = new();
         AiStringTable.LogSink = hostsSink;
         _factories.Actions.Register("Throwing", () => new ThrowingAction(), ThrowingAction.Description);
-        AuthoringDocument document = Open(GuardWith(FightAction, "<Action Type=\"Throwing\" Name=\"Fight\"/>"));
+        AuthoringDocument document = Open(GuardWith(FightAction, "<Action Type=\"Throwing\" Name=\"Fight\"/>"),
+            _logSink);
 
         InvalidOperationException? thrown =
             Assert.Throws<InvalidOperationException>(() => DocumentValidator.Validate(document, _factories));
@@ -438,108 +451,6 @@ public class ProblemsSpec
     private string CanonicalWriterText(AuthoringDocument document)
     {
         return CanonicalWriter.Write(document, _factories);
-    }
-
-    /// <summary>guard.xml with one piece replaced.</summary>
-    private static string GuardWith(string original, string replacement)
-    {
-        return WithOnePieceReplaced(Shipped("guard.xml"), original, replacement);
-    }
-
-    /// <summary>sniper.xml with one piece replaced.</summary>
-    private static string SniperWith(string original, string replacement)
-    {
-        return WithOnePieceReplaced(Shipped("sniper.xml"), original, replacement);
-    }
-
-    /// <summary>Reads one of the shipped files from the test output folder.</summary>
-    private static string Shipped(string fileName)
-    {
-        return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fileName));
-    }
-
-    /// <summary>
-    ///     The text with one piece replaced. The test fails unless the piece occurs in the text exactly once, so the
-    ///     replacement lands on no other element.
-    /// </summary>
-    private static string WithOnePieceReplaced(string text, string original, string replacement)
-    {
-        int first = text.IndexOf(original, StringComparison.Ordinal);
-        int second = first < 0 ? -1 : text.IndexOf(original, first + 1, StringComparison.Ordinal);
-
-        Assert.That(first >= 0 && second < 0, Is.True, $"the text holds {original} exactly once");
-
-        return text.Replace(original, replacement);
-    }
-
-    /// <summary>Opens a document over a text, failing the test when the reader refuses the text.</summary>
-    private AuthoringDocument Open(string text)
-    {
-        bool wasLoaded = AuthoringDocument.TryLoad(text, "authored.xml", _logSink, out AuthoringDocument? document);
-
-        Assert.That(wasLoaded, Is.True, string.Join("\n", _logSink.Entries));
-
-        return document!;
-    }
-
-    /// <summary>Reads a text and returns its root, failing the test when the reader refuses the text.</summary>
-    private SpecificationNode Read(string text)
-    {
-        RecordingLogSink readerSink = new();
-        XmlSpecificationReader reader = new(readerSink);
-        bool wasRead = reader.TryRead(text, "written.xml", out SpecificationNode? root);
-
-        Assert.That(wasRead, Is.True, string.Join("\n", readerSink.Entries));
-
-        return root!;
-    }
-
-    /// <summary>The one node at or beneath the root whose Type is spelled exactly as given.</summary>
-    private static SpecificationNode OfType(SpecificationNode root, string type)
-    {
-        return Nodes(root).Single(node => node.TypeSpelling == type);
-    }
-
-    /// <summary>
-    ///     The one node at or beneath the root that opens on the given line of the text it was read from. Every text read
-    ///     here is laid out one element to a line, as the writer lays it out, so the line is the one the check names too.
-    /// </summary>
-    private static SpecificationNode OnLine(SpecificationNode root, int line)
-    {
-        return Nodes(root).Single(node => node.LineNumber == line);
-    }
-
-    /// <summary>The node and every node beneath it, in document order.</summary>
-    private static IEnumerable<SpecificationNode> Nodes(SpecificationNode node)
-    {
-        yield return node;
-
-        foreach (SpecificationNode child in node.Children)
-        {
-            foreach (SpecificationNode descendant in Nodes(child))
-            {
-                yield return descendant;
-            }
-        }
-    }
-
-    /// <summary>Each type the set's factories register, as its latest registration spells it, with its description.</summary>
-    private static List<(string Spelling, ComponentDescription? Description)> Registrations(FactorySet factories)
-    {
-        List<(string Spelling, ComponentDescription? Description)> registrations = new();
-
-        foreach (ConceptualAbstraction abstraction in Enum.GetValues<ConceptualAbstraction>())
-        {
-            IComponentFactory factory = factories.Factory(abstraction);
-
-            for (int index = 0; index < factory.Types.Count; index++)
-            {
-                factory.TryGetDescription(factory.Types[index], out ComponentDescription? description);
-                registrations.Add((factory.TypeSpellings[index], description));
-            }
-        }
-
-        return registrations;
     }
 
     /// <summary>An action of the spec's own whose Init writes a message, as a game's component that logs its loading does.</summary>
