@@ -61,6 +61,8 @@ namespace Gaia::Core::Brains
         SetRootReasoner(std::move(rootReasoner));
     }
 
+    Brain::~Brain() = default;
+
     BrainBlackboard& Brain::GetBlackboard()
     {
         return *_blackboard;
@@ -137,6 +139,19 @@ namespace Gaia::Core::Brains
         {
             value->Attach(*this);
         }
+    }
+
+    void Brain::SetOwnedMonitor(std::unique_ptr<BrainMonitor> value)
+    {
+        // The monitor held before is kept until the new one is attached, so no reasoner names a freed monitor meanwhile.
+        std::unique_ptr<BrainMonitor> previous = std::move(_ownedMonitor);
+        _ownedMonitor = std::move(value);
+        SetMonitor(_ownedMonitor.get());
+    }
+
+    void Brain::SetOwnedRandomSource(std::unique_ptr<Services::Random::IRandomSource> value)
+    {
+        _ownedRandomSource = std::move(value);
     }
 
     bool Brain::Init(AiCreationData& creationData)

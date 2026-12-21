@@ -97,6 +97,12 @@ namespace Gaia::Core::Services::Random
         /// <summary>Rotates the bits of the value left by the count, the bits shifted out coming back in at the bottom.</summary>
         static std::uint32_t RotateLeft(std::uint32_t value, int count);
 
+    public:
+        // Internal to the library.
+        // Port only: answers this source, standing in for the type test randomSource is Xoshiro128RandomSource.
+        Xoshiro128RandomSource* AsXoshiro128RandomSource() override;
+
+    private:
         // Backing field of the auto-property above.
         int _seed;
     };
