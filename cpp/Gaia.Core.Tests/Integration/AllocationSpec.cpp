@@ -14,6 +14,7 @@
 #include <DataStores/DataStoreBase.h>
 #include <DataStores/DataStoreEntryEnumerator.h>
 #include <Entities/Actor.h>
+#include <Entities/Contact.h>
 #include <Entities/EntityBase.h>
 #include <Helpers/AllocationCounter.h>
 #include <Helpers/CountingAction.h>
@@ -28,6 +29,9 @@
 #include <Porting/Invariant.h>
 #include <Reasoners/DualUtilityReasoner.h>
 #include <Reasoners/ReasonerBase.h>
+#include <Regions/ConvexHullRegion.h>
+#include <Regions/RegionBase.h>
+#include <Regions/SectorRegion.h>
 #include <Services/Diagnostics/BrainMonitor.h>
 #include <Services/Diagnostics/MonitorSettings.h>
 #include <Services/Log/NullLogSink.h>
@@ -35,6 +39,9 @@
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Services/Time/ManualTimeSource.h>
 #include <Services/Time/Seconds.h>
+#include <Spatial/Plane.h>
+#include <Spatial/Vector3.h>
+#include <Targets/ByNameTarget.h>
 #include <WeightFunctions/BooleanWeightFunction.h>
 #include <WeightFunctions/ConstantWeightFunction.h>
 #include <WeightFunctions/FloatSequenceEntry.h>
@@ -64,9 +71,13 @@ namespace Gaia::Core::Tests::Integration
     using Gaia::Core::DataStores::DataStoreBase;
     using Gaia::Core::DataStores::DataStoreEntryEnumerator;
     using Gaia::Core::Entities::Actor;
+    using Gaia::Core::Entities::Contact;
     using Gaia::Core::Entities::EntityBase;
     using Gaia::Core::Reasoners::DualUtilityReasoner;
     using Gaia::Core::Reasoners::ReasonerBase;
+    using Gaia::Core::Regions::ConvexHullRegion;
+    using Gaia::Core::Regions::RegionBase;
+    using Gaia::Core::Regions::SectorRegion;
     using Gaia::Core::Services::Diagnostics::BrainMonitor;
     using Gaia::Core::Services::Diagnostics::MonitorSettings;
     using Gaia::Core::Services::Log::NullLogSink;
@@ -74,6 +85,9 @@ namespace Gaia::Core::Tests::Integration
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Services::Time::ManualTimeSource;
     using Gaia::Core::Services::Time::Seconds;
+    using Gaia::Core::Spatial::Plane;
+    using Gaia::Core::Spatial::Vector3;
+    using Gaia::Core::Targets::ByNameTarget;
     using Gaia::Core::WeightFunctions::BooleanWeightFunction;
     using Gaia::Core::WeightFunctions::ConstantWeightFunction;
     using Gaia::Core::WeightFunctions::FloatSequenceEntry;
@@ -143,8 +157,7 @@ namespace Gaia::Core::Tests::Integration
     /// </remarks>
     // Port: the C++ counts the bytes asked of the replaced global operator new rather than bytes the collector sees, and
     // there is no tiered compilation to warm, though the warm-up still runs so any lazily made table is made outside the
-    // window. The regions and the targets are not ported yet, so the cases that need them are skipped.
-    // RunsASteadyGuardCycleWithoutAllocating, at the end, has no C# twin.
+    // window. RunsASteadyGuardCycleWithoutAllocating, at the end, has no C# twin.
     class AllocationSpec
     {
     public:
@@ -212,7 +225,43 @@ namespace Gaia::Core::Tests::Integration
             return static_cast<long long>(AllocationCounter::GetAllocatedBytes() - bytesBefore);
         }
 
-        // Not in the pilot: MeasureRegionQueries, a helper for the skipped region cases.
+        /// <summary>
+        ///     Runs the warm-up, then measures the thread-local bytes a thousand further passes allocate, each asking the
+        ///     region whether a position is inside it and for a random position.
+        /// </summary>
+        /// <param name="region">The region to ask.</param>
+        /// <param name="position">The position every pass asks about.</param>
+        /// <param name="answersInside">How many measured answers held the position or found a sample.</param>
+        static long long MeasureRegionQueries(RegionBase& region, Vector3 position, int& answersInside)
+        {
+            // Port only: the local the C# discards as out _.
+            Vector3 sample;
+
+            for (int pass = 0; pass < WarmUpCycles; pass++)
+            {
+                region.IsInRegion(position);
+                region.TryGetRandomPosition(sample);
+            }
+
+            std::size_t bytesBefore = AllocationCounter::GetAllocatedBytes();
+
+            answersInside = 0;
+
+            for (int pass = 0; pass < MeasuredCycles; pass++)
+            {
+                if (region.IsInRegion(position))
+                {
+                    answersInside++;
+                }
+
+                if (region.TryGetRandomPosition(sample))
+                {
+                    answersInside++;
+                }
+            }
+
+            return static_cast<long long>(AllocationCounter::GetAllocatedBytes() - bytesBefore);
+        }
 
         /// <summary>Runs the warm-up, then measures the thread-local bytes a thousand further calculations of a group allocate.</summary>
         /// <param name="group">The group to calculate.</param>
@@ -469,11 +518,100 @@ namespace Gaia::Core::Tests::Integration
                           ("walking " + std::to_string(entriesRead) + " entries must not feed the collector"));
         }
 
-        // Skipped: AsksARegionThatFollowsATargetWithoutAllocating, which covers only regions and targets, not in the
-        // pilot.
+        TEST_CASE_FIXTURE(AllocationSpec, "AsksARegionThatFollowsATargetWithoutAllocating")
+        {
+            const int answersPerPass = 2;
 
-        // Skipped: AsksASectorThatFollowsATargetWithoutAllocating, which covers only regions and targets, not in the
-        // pilot.
+            Vector3 lookoutPosition(50.0f, 0.0f, 50.0f);
+
+            Contact lookout;
+            lookout.SetName("Lookout");
+            lookout.SetPosition(lookoutPosition);
+
+            StubDataStore store;
+            // Port only: the list the C# makes inline, named here since the store refers to it.
+            std::vector<EntityBase*> contacts = {&lookout};
+            store.SetEntityList("Contacts", contacts);
+
+            auto lookoutTarget = std::make_unique<ByNameTarget>();
+            lookoutTarget->SetDataStore(&store);
+            lookoutTarget->SetListName("Contacts");
+            lookoutTarget->SetEntityName("Lookout");
+
+            // A cube 2 on a side around the hull's own origin, which the target carries to the lookout.
+            Vector3 towardNegativeX(-1.0f, 0.0f, 0.0f);
+            Vector3 towardPositiveX(1.0f, 0.0f, 0.0f);
+            Vector3 towardNegativeY(0.0f, -1.0f, 0.0f);
+            Vector3 towardPositiveY(0.0f, 1.0f, 0.0f);
+            Vector3 towardNegativeZ(0.0f, 0.0f, -1.0f);
+            Vector3 towardPositiveZ(0.0f, 0.0f, 1.0f);
+
+            Plane leftWall(towardNegativeX, 1.0f);
+            Plane rightWall(towardPositiveX, 1.0f);
+            Plane floor(towardNegativeY, 1.0f);
+            Plane ceiling(towardPositiveY, 1.0f);
+            Plane nearWall(towardNegativeZ, 1.0f);
+            Plane farWall(towardPositiveZ, 1.0f);
+
+            Xoshiro128RandomSource seededRoll(7);
+            ConvexHullRegion hull;
+            hull.SetOriginTarget(std::move(lookoutTarget));
+            hull.SetRandomSource(seededRoll);
+            hull.AddPlane(leftWall);
+            hull.AddPlane(rightWall);
+            hull.AddPlane(floor);
+            hull.AddPlane(ceiling);
+            hull.AddPlane(nearWall);
+            hull.AddPlane(farWall);
+
+            int answersInside = 0;
+            long long allocatedBytes = MeasureRegionQueries(hull, lookoutPosition, answersInside);
+
+            CHECK_MESSAGE(answersInside == answersPerPass * MeasuredCycles,
+                          "every measured pass holds the lookout's position and finds a sample");
+            CHECK_MESSAGE(allocatedBytes == 0,
+                          ("answering " + std::to_string(answersInside) +
+                           " questions of a following region must not feed the collector"));
+        }
+
+        TEST_CASE_FIXTURE(AllocationSpec, "AsksASectorThatFollowsATargetWithoutAllocating")
+        {
+            const int answersPerPass = 2;
+
+            Vector3 lookoutPosition(50.0f, 0.0f, 50.0f);
+
+            Contact lookout;
+            lookout.SetName("Lookout");
+            lookout.SetPosition(lookoutPosition);
+
+            StubDataStore store;
+            // Port only: the list the C# makes inline, named here since the store refers to it.
+            std::vector<EntityBase*> contacts = {&lookout};
+            store.SetEntityList("Contacts", contacts);
+
+            auto lookoutTarget = std::make_unique<ByNameTarget>();
+            lookoutTarget->SetDataStore(&store);
+            lookoutTarget->SetListName("Contacts");
+            lookoutTarget->SetEntityName("Lookout");
+
+            Xoshiro128RandomSource seededRoll(7);
+            // The target carries the sector's Origin, where its two straight sides meet, to the lookout.
+            SectorRegion fieldOfView;
+            fieldOfView.SetAngle(60.0f);
+            fieldOfView.SetRange(20.0f);
+            fieldOfView.SetHalfHeight(1.5f);
+            fieldOfView.SetOriginTarget(std::move(lookoutTarget));
+            fieldOfView.SetRandomSource(seededRoll);
+
+            int answersInside = 0;
+            long long allocatedBytes = MeasureRegionQueries(fieldOfView, lookoutPosition, answersInside);
+
+            CHECK_MESSAGE(answersInside == answersPerPass * MeasuredCycles,
+                          "every measured pass holds the lookout's position and finds a sample");
+            CHECK_MESSAGE(allocatedBytes == 0,
+                          ("answering " + std::to_string(answersInside) +
+                           " questions of a following sector must not feed the collector"));
+        }
 
         TEST_CASE_FIXTURE(AllocationSpec, "CombinesAGroupWithoutAllocating")
         {
