@@ -200,9 +200,22 @@ Choices these rules left open. Each took the option closest to the C#.
 - **`SystemTimeSource`** is ported, though the slice table does not list it, because `ExecutionHistoryConsideration` makes one as its default `TimeSource`. Its `Stopwatch` becomes `std::chrono::steady_clock`.
 - **`Environment.TickCount`** becomes the steady clock's milliseconds wrapped into an int. The default seed's product is computed in `uint32_t`, since a signed overflow is undefined in C++ where unchecked C# wraps it. The bits come out the same.
 
+### Data stores and entities
+
+- **An abstract class with no abstract members** (`DataStoreBase`, `EntityBase`) gets a protected constructor, which keeps it from being made on its own as `abstract` does in C#.
+- **The tables** are `std::unique_ptr<std::unordered_map<...>>`, made on the first write as the C# makes each `Dictionary` on its first write. The index of names and kinds is a `std::unordered_map` too: the C# enumerates it only through `Entries`, whose specs compare entries as a set, so no order reaches a spec or a decision. `Porting::TryGetValue` (a header and `.inl`, the one template in the port) keeps each `Dictionary.TryGetValue` call one statement.
+- **The set of warned names** is installed with a compare-exchange on a `std::atomic` pointer, as the C# installs it with `Interlocked.CompareExchange`. C# locks on the set itself; the C++ set carries a `std::mutex` beside it in a small struct. A losing reader deletes the set it made, which the garbage collector does in C#. The store deletes the set in its destructor.
+- **Entities and entity lists in a store** are plain pointers to what the game owns: `SetEntity` takes an `EntityBase&`, `SetEntityList` a `std::vector<EntityBase*>&`, and the getters hand back pointers that may be null.
+- **`DataStoreEntryEnumerator`** keeps its C# members (`GetCurrent`, `GetEnumerator`, `MoveNext`) and adds the end iterator and a started flag, since a `Dictionary` enumerator starts before the first entry and a C++ iterator starts on it. A walk is `for (auto walk = store.GetEntries(); walk.MoveNext();)`.
+- **`Contact` and `Threat`** are ported, though the slice needs them only if something uses them, because `EntitySpec`, the spec of `EntityBase` and `Actor`, builds both. Each is a few lines.
+- **`MathHelpers`** keeps only `DegreesToRadians` and `RadiansToDegrees`, the two `Rotation` uses. `MathF.PI` is `std::numbers::pi_v<float>`, the same float. `MathF.Sin`, `Cos`, `Asin` and `Atan2` become the `std::` float overloads, which can differ from .NET's in the last bit; only `Rotation` uses them, its specs compare within a tolerance, and nothing on the guard's decision path calls them.
+
 ### Specs
 
 - **doctest fixtures.** A C# fixture becomes a class of the same name whose constructor runs its `[SetUp]` method and whose destructor runs its `[TearDown]` method, and each test is a `TEST_CASE_FIXTURE` inside a `TEST_SUITE` of the fixture's name. A fixture with no state is a `TEST_SUITE` of plain `TEST_CASE`s.
 - **`Throws.TypeOf<...>()`** becomes `CHECK_ASSERTS(expression)`, which checks that the assert handler was called. **`Throws.Nothing`** becomes `CHECK_NO_ASSERTS(expression)`.
 - **`try` and `finally`** in a spec become the same statements in sequence, since a doctest `CHECK` does not throw.
+- **Fixture helpers** (a C# fixture's private methods and nested classes, written below its tests) sit inside the fixture class, above the tests, since a `TEST_CASE_FIXTURE` can only call what its fixture class has already declared.
+- **Out parameters in specs.** `out bool isOfficer` declared inside an assert becomes a local declared just before the asserts. `out _` becomes a named local the test never reads.
+- **`GC.GetAllocatedBytesForCurrentThread`** becomes the spec program's replaced global `operator new`, which counts calls and bytes per thread. A C# spec that makes objects for the collector to reclaim frees each C++ object as soon as it is made.
 - **Lists of expected strings** are `std::vector<std::string>`, compared whole, with a `StringMaker` so a failure prints both lists.

@@ -1,0 +1,25 @@
+#pragma once
+
+// Port only: this file has no C# twin. It writes out what float and double give a C# value type for nothing: Equals,
+// which unlike == counts NaN equal to NaN, and GetHashCode, plus HashCode.Combine.
+
+namespace Gaia::Core::Porting
+{
+    /// <summary>float.Equals: true when the two are ==, or when both are NaN.</summary>
+    bool Equals(float left, float right);
+
+    /// <summary>double.Equals: true when the two are ==, or when both are NaN.</summary>
+    bool Equals(double left, double right);
+
+    /// <summary>float.GetHashCode: the bits of the value, with 0 and -0 hashing alike.</summary>
+    int GetHashCode(float value);
+
+    /// <summary>double.GetHashCode: the low word of the bits XOR the high word, with 0 and -0 hashing alike.</summary>
+    int GetHashCode(double value);
+
+    /// <summary>
+    ///     HashCode.Combine over hash codes already taken. .NET seeds its combination differently in each process, so no
+    ///     particular value is promised, only that equal inputs combine alike.
+    /// </summary>
+    int CombineHashCodes(int first, int second);
+}

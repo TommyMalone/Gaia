@@ -16,7 +16,7 @@ namespace Gaia::Core::Tests::Services::Log
 {
     using namespace Gaia::Core::Services::Log;
     using Gaia::Core::Tests::Helpers::RecordingLogSink;
-    using Gaia::Core::Tests::Helpers::Strings;
+    using Gaia::Core::Tests::Helpers::StringList;
 
     /// <summary>Covers <see cref="ILogSink" />, <see cref="TraceLogSink" />, and <see cref="NullLogSink" />.</summary>
     /// <remarks>
@@ -109,7 +109,7 @@ namespace Gaia::Core::Tests::Services::Log
             LogWarning(_recordingSink, "Guard", "no waypoints");
             LogError(_recordingSink, "Guard", "no brain");
 
-            CHECK(_recordingSink.GetEntries() == Strings{
+            CHECK(_recordingSink.GetEntries() == StringList{
                                                      "Message Guard patrolling",
                                                      "Warning Guard no waypoints",
                                                      "Error Guard no brain",
@@ -127,7 +127,7 @@ namespace Gaia::Core::Tests::Services::Log
         {
             LogWarning(_traceSink, "Guard", "no waypoints");
 
-            CHECK(_capturedLines == Strings{"Warning Guard no waypoints"});
+            CHECK(_capturedLines == StringList{"Warning Guard no waypoints"});
         }
 
         TEST_CASE_FIXTURE(LogSinkSpec, "IsEnabledForNothingAsANullSink")

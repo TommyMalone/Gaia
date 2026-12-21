@@ -1,9 +1,7 @@
 #include "Services/Time/Seconds.h"
 
-#include <cstdint>
-#include <cstring>
-
 #include "Porting/Invariant.h"
+#include "Porting/Numbers.h"
 
 namespace Gaia::Core::Services::Time
 {
@@ -55,18 +53,12 @@ namespace Gaia::Core::Services::Time
 
     bool Seconds::Equals(Seconds other) const
     {
-        // Port only: double.Equals, which unlike == counts NaN equal to NaN, written out.
-        return GetValue() == other.GetValue() || (GetValue() != GetValue() && other.GetValue() != other.GetValue());
+        return Porting::Equals(GetValue(), other.GetValue());
     }
 
     int Seconds::GetHashCode() const
     {
-        // Port only: double.GetHashCode, the low word XOR the high word of the bits, with 0 and -0 alike, written out.
-        double value = GetValue() == 0.0 ? 0.0 : GetValue();
-        std::uint64_t bits;
-        std::memcpy(&bits, &value, sizeof(bits));
-
-        return static_cast<int>(static_cast<std::uint32_t>(bits) ^ static_cast<std::uint32_t>(bits >> 32));
+        return Porting::GetHashCode(GetValue());
     }
 
     bool operator==(Seconds left, Seconds right)

@@ -3,6 +3,7 @@
 // Port only: this file has no C# twin. It gives doctest the printing and the comparisons NUnit has built in, so a
 // failed check shows the values it compared.
 
+#include <algorithm>
 #include <cmath>
 #include <sstream>
 #include <string>
@@ -40,5 +41,17 @@ namespace Gaia::Core::Tests::Helpers
     }
 
     /// <summary>A list of texts as a C# array of strings is written, for comparing with a recorded list.</summary>
-    using Strings = std::vector<std::string>;
+    using StringList = std::vector<std::string>;
+}
+
+namespace Gaia::Core::Tests::Helpers
+{
+    /// <summary>NUnit's Is.EquivalentTo, the same items in any order.</summary>
+    inline bool IsEquivalentTo(std::vector<std::string> actual, std::vector<std::string> expected)
+    {
+        std::sort(actual.begin(), actual.end());
+        std::sort(expected.begin(), expected.end());
+
+        return actual == expected;
+    }
 }
