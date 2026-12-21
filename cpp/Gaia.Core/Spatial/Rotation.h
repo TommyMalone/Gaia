@@ -14,6 +14,7 @@ namespace Gaia::Core::Spatial
     ///     the host built from raw components or let drift over many products is the host's to normalize before it is handed
     ///     over.
     /// </remarks>
+    // Port: IEquatable<Rotation>, which C++ has no interface for. Equals(Rotation) and the operators are ported.
     class Rotation
     {
     private:

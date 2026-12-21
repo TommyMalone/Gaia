@@ -9,6 +9,7 @@ namespace Gaia::Core::Spatial
     ///     Fletcher Dunn and Ian Parberry, 3D Math Primer for Graphics and Game Development, described at
     ///     https://gamemath.com/book/vectors.html
     /// </seealso>
+    // Port: IEquatable<Vector2>, which C++ has no interface for. Equals(Vector2) and the operators are ported.
     class Vector2
     {
     public:
