@@ -5,7 +5,8 @@ path (Foo.h and Foo.cpp against Foo.cs), it reads:
 
 - the members of every type, in order. A C# member is matched by a C++ member of the same name after the rename
   rules: a property becomes GetX and SetX, a yes-or-no property keeps its name and gains SetX, so both sides are
-  compared with a leading Get or Set removed. Spec files are left to count_specs.py, which compares their tests.
+  compared with a leading Get or Set removed. A spec file's tests are left to count_specs.py, which compares them;
+  its fixture's other members are checked as "Local names" below says.
 - the comments, in order, as blocks: a run of /// lines is one doc block, and a run of // lines one line block.
   Doc blocks are matched in order against the C++ doc blocks, and line blocks against the C++ line blocks, header
   first, then source.
@@ -684,7 +685,7 @@ STATEMENT_WORDS = {"foreach": "for", "null": "nullptr", "var": "", "auto": "", "
 # - a C++ local declared with no value ("float ammo;"), which the port writes before the statement that fills it
 #   through an out argument ("Out parameters in specs" under "Calls made"): the anchor is that line and the next.
 ANCHOR_SKIPPED = re.compile(r"^\s*(?:Assert\.Multiple\(\(\)\s*=>\s*\{?|\{)\s*$")
-DECLARED_FOR_OUT = re.compile(r"^\s*[\w:<>]+(?:\s*[*&])?\s+\w+\s*;\s*$")
+DECLARED_FOR_OUT = re.compile(r"^\s*(?!(?:return|delete|throw|goto|else|case|co_return)\b)[\w:<>]+(?:\s*[*&])?\s+\w+\s*;\s*$")
 
 
 def anchor_lines(blank, block):
