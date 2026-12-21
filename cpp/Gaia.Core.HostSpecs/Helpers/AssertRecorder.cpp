@@ -19,6 +19,24 @@ namespace Gaia::Core::HostSpecs::Helpers
             return lastMessage;
         }
 
+        std::set<const doctest::TestCaseData*>& TestsExpectingAnAssert()
+        {
+            static std::set<const doctest::TestCaseData*> testsExpectingAnAssert;
+
+            return testsExpectingAnAssert;
+        }
+
+        /// <summary>Marks the running test, if there is one, as one that expects an assert.</summary>
+        void MarkRunningTest()
+        {
+            const doctest::TestCaseData* runningTest = doctest::getContextOptions()->currentTest;
+
+            if (runningTest != nullptr)
+            {
+                TestsExpectingAnAssert().insert(runningTest);
+            }
+        }
+
         void RecordAssert([[maybe_unused]] std::string_view condition, std::string_view message,
                           [[maybe_unused]] std::string_view file, [[maybe_unused]] int line)
         {
@@ -34,11 +52,23 @@ namespace Gaia::Core::HostSpecs::Helpers
 
     int AssertRecorder::GetCount()
     {
+        MarkRunningTest();
+        return Count;
+    }
+
+    int AssertRecorder::GetCountExpectingNone()
+    {
         return Count;
     }
 
     const std::string& AssertRecorder::GetLastMessage()
     {
+        MarkRunningTest();
         return LastMessage();
+    }
+
+    const std::set<const doctest::TestCaseData*>& AssertRecorder::GetTestsExpectingAnAssert()
+    {
+        return TestsExpectingAnAssert();
     }
 }
