@@ -1,11 +1,17 @@
 #include <doctest.h>
 
+#include <Factories/AttributeDescription.h>
 #include <Helpers/SpecSupport.h>
 #include <WeightFunctions/WeightValues.h>
+
+#include <algorithm>
+#include <optional>
+#include <vector>
 
 namespace Gaia::Core::Tests::WeightFunctions
 {
     using namespace Gaia::Core::WeightFunctions;
+    using Gaia::Core::Factories::AttributeDescription;
 
     /// <summary>
     ///     Covers <see cref="WeightValues" /> as a value, its equality, its printing, its named values and how it
@@ -29,6 +35,16 @@ namespace Gaia::Core::Tests::WeightFunctions
     protected:
         WeightValues _report;
         WeightValues _sameReport;
+
+        static AttributeDescription RankAttributeOver(WeightValues defaults)
+        {
+            // Port: Single is std::find_if over the four attributes DescribeAttributes hands back, which name Rank
+            // once.
+            std::vector<AttributeDescription> attributes = WeightValues::DescribeAttributes(defaults);
+
+            return *std::find_if(attributes.begin(), attributes.end(), [](const AttributeDescription& attribute)
+                                 { return attribute.GetSpelling() == "Rank"; });
+        }
     };
 
     TEST_SUITE("WeightValuesSpec")
@@ -91,8 +107,14 @@ namespace Gaia::Core::Tests::WeightFunctions
             CHECK(WeightValues::Vetoed.GetRank() == WeightValues::NoRank);
         }
 
-        // Skipped: DescribesARankOfNoRankAsHavingNoDefault, which covers only DescribeAttributes, a description for
-        // loading from a file.
+        TEST_CASE_FIXTURE(WeightValuesSpec, "DescribesARankOfNoRankAsHavingNoDefault")
+        {
+            AttributeDescription unranked = RankAttributeOver(WeightValues::Neutral);
+            AttributeDescription ranked = RankAttributeOver(WeightValues(0.0f, 1.0f, 2.0f));
+
+            CHECK_MESSAGE(unranked.GetDefaultText() == std::nullopt, "no text a designer would write");
+            CHECK(ranked.GetDefaultText() == "2");
+        }
 
         TEST_CASE_FIXTURE(WeightValuesSpec, "VetoesOnlyThroughItsMultiplierAsVetoed")
         {
@@ -101,7 +123,5 @@ namespace Gaia::Core::Tests::WeightFunctions
             CHECK(WeightValues::Vetoed.GetAddend() == WeightValues::Neutral.GetAddend());
             CHECK(WeightValues::Vetoed.GetRank() == WeightValues::Neutral.GetRank());
         }
-
-        // Not in the pilot: RankAttributeOver, a helper for the skipped description test.
     }
 }
