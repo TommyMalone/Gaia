@@ -123,7 +123,7 @@ namespace Gaia::Core::Tests::Integration
         /// <remarks>
         ///     Tab-separated: the cycle's number, its length in seconds, the events applied before it or "-", the option
         ///     selected or "None", the lifecycle calls the actions received or "-", then name:rank:weight for each option in
-        ///     the order the reasoner holds them. Numbers are written in the invariant culture's shortest round-trip form.
+        ///     the order the reasoner holds them. Numbers are written in their shortest round-trip form.
         /// </remarks>
         std::string Describe(int cycle, Services::Time::Seconds delta, const std::vector<std::string>& events);
 

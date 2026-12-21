@@ -3,10 +3,8 @@
 
 #include <doctest.h>
 
-#include <Porting/Invariant.h>
 #include <Porting/Numbers.h>
 #include <Porting/Utf16.h>
-#include <Services/Time/Seconds.h>
 
 #include <limits>
 #include <string>
@@ -57,17 +55,6 @@ namespace Gaia::Core::Tests::Porting
             CHECK(SaturatingToInt(3e9f) == 2147483647);
             CHECK(SaturatingToInt(-3e9f) == (std::numeric_limits<int>::min)());
             CHECK(SaturatingToInt(-2.75f) == -2);
-        }
-
-        TEST_CASE("WritesInfinityAsTheInvariantCultureDoes")
-        {
-            // .NET 10: FormattableString.Invariant($"{double.PositiveInfinity}s") is "Infinitys", and
-            // float.NegativeInfinity prints as "-Infinity".
-            Services::Time::Seconds forever(std::numeric_limits<double>::infinity());
-
-            CHECK(forever.ToString() == "Infinitys");
-            CHECK(FormatInvariant(-std::numeric_limits<float>::infinity()) == "-Infinity");
-            CHECK(FormatInvariant(std::numeric_limits<double>::quiet_NaN()) == "NaN");
         }
 
         TEST_CASE("ReadsEachMaximalIllFormedSubpartAsOneReplacementAsDotNetDoes")

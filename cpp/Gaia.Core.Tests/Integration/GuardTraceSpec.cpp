@@ -1,5 +1,7 @@
 // Port only: this file has no C# twin. It is the C++ half of the matching check: it replays every scripted day
-// cpp/Reference/GuardTraces wrote from the C# guard, and requires every cycle's line to come out the same.
+// cpp/Reference/GuardTraces wrote from the C# guard, and requires every cycle's line to come out the same. The text
+// that is not a number must match exactly; each number must read back as the same value, bit for bit, since the C++
+// does not write numbers with .NET's text (Tommy's decision of December 21, 2026).
 
 #include <doctest.h>
 
@@ -7,7 +9,10 @@
 #include <Porting/Invariant.h>
 #include <Services/Time/Seconds.h>
 
+#include <bit>
 #include <charconv>
+#include <cmath>
+#include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -52,8 +57,30 @@ namespace Gaia::Core::Tests::Integration
         {
             int LinesRead = 0;
             int LinesMatched = 0;
+            bool IsHeaderMatched = false;
             std::string FirstMismatch;
         };
+
+        /// <summary>Splits an option's name:rank:weight at its last two colons, or keeps it whole without them.</summary>
+        std::vector<std::string> SplitOption(const std::string& field)
+        {
+            std::size_t weightMark = field.rfind(':');
+
+            if (weightMark == std::string::npos || weightMark == 0)
+            {
+                return {field};
+            }
+
+            std::size_t rankMark = field.rfind(':', weightMark - 1);
+
+            if (rankMark == std::string::npos)
+            {
+                return {field};
+            }
+
+            return {field.substr(0, rankMark), field.substr(rankMark + 1, weightMark - rankMark - 1),
+                    field.substr(weightMark + 1)};
+        }
 
         /// <summary>Reads a whole field as a number, false when any of it is not part of one.</summary>
         template <typename TNumber>
@@ -63,6 +90,74 @@ namespace Gaia::Core::Tests::Integration
             std::from_chars_result result = std::from_chars(field.data(), last, value);
 
             return result.ec == std::errc() && result.ptr == last;
+        }
+
+        /// <summary>
+        ///     True when both fields read back as the same number, bit for bit. The C# and the C++ need not write a
+        ///     number with the same text, so a number is compared by its value. A number that is not finite is never
+        ///     the same, so the line it sits on is reported.
+        /// </summary>
+        template <typename TNumber, typename TBits>
+        bool SameNumber(const std::string& expected, const std::string& actual)
+        {
+            TNumber expectedValue{};
+            TNumber actualValue{};
+
+            return Parse(expected, expectedValue) && Parse(actual, actualValue) && std::isfinite(expectedValue) &&
+                   std::bit_cast<TBits>(expectedValue) == std::bit_cast<TBits>(actualValue);
+        }
+
+        /// <summary>
+        ///     True when two cycle lines agree: the text that is not a number is the same, and every number has the
+        ///     same value. The cycle's length is a double; each option's rank and weight are floats.
+        /// </summary>
+        bool SameLine(const std::string& expected, const std::string& actual)
+        {
+            std::vector<std::string> expectedFields = Split(expected, '\t');
+            std::vector<std::string> actualFields = Split(actual, '\t');
+
+            if (expectedFields.size() != actualFields.size() || expectedFields.size() < 6)
+            {
+                return false;
+            }
+
+            int expectedCycle = 0;
+            int actualCycle = 0;
+
+            if (!Parse(expectedFields[0], expectedCycle) || !Parse(actualFields[0], actualCycle) ||
+                expectedCycle != actualCycle)
+            {
+                return false;
+            }
+
+            if (!SameNumber<double, std::uint64_t>(expectedFields[1], actualFields[1]))
+            {
+                return false;
+            }
+
+            for (std::size_t index = 2; index < 5; index++)
+            {
+                if (expectedFields[index] != actualFields[index])
+                {
+                    return false;
+                }
+            }
+
+            // Each option is name:rank:weight, so its last two colons mark off its numbers.
+            for (std::size_t index = 5; index < expectedFields.size(); index++)
+            {
+                std::vector<std::string> expectedParts = SplitOption(expectedFields[index]);
+                std::vector<std::string> actualParts = SplitOption(actualFields[index]);
+
+                if (expectedParts.size() != 3 || actualParts.size() != 3 || expectedParts[0] != actualParts[0] ||
+                    !SameNumber<float, std::uint32_t>(expectedParts[1], actualParts[1]) ||
+                    !SameNumber<float, std::uint32_t>(expectedParts[2], actualParts[2]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         /// <summary>Replays the trace of one seed against the C++ guard, line by line.</summary>
@@ -83,9 +178,8 @@ namespace Gaia::Core::Tests::Integration
             float rankRetentionFactor = RankRetentionFactors[(seed - 1) % 3];
             GuardTrace trace(seed, rankRetentionFactor);
             std::string expected;
-            std::string expectedHeader = "# Guard trace for seed " + std::to_string(seed) + ", rank retention factor " +
-                                         Porting::FormatInvariant(rankRetentionFactor) +
-                                         ", written by cpp/Reference/GuardTraces.";
+            std::string headerStart = "# Guard trace for seed " + std::to_string(seed) + ", rank retention factor ";
+            std::string headerEnd = ", written by cpp/Reference/GuardTraces.";
             bool isFirstLine = true;
 
             while (std::getline(file, expected))
@@ -101,10 +195,21 @@ namespace Gaia::Core::Tests::Integration
                 {
                     isFirstLine = false;
 
-                    if (expected != expectedHeader && replay.FirstMismatch.empty())
+                    // The text around the factor must match, and the factor must read back as the same float.
+                    std::string factorText = Porting::FormatInvariant(rankRetentionFactor);
+                    std::size_t framing = headerStart.size() + headerEnd.size();
+                    bool isHeaderAsExpected =
+                        expected.size() > framing && expected.starts_with(headerStart) &&
+                        expected.ends_with(headerEnd) &&
+                        SameNumber<float, std::uint32_t>(expected.substr(headerStart.size(), expected.size() - framing),
+                                                         factorText);
+
+                    replay.IsHeaderMatched = isHeaderAsExpected;
+
+                    if (!isHeaderAsExpected && replay.FirstMismatch.empty())
                     {
-                        replay.FirstMismatch = "seed " + std::to_string(seed) + "\nexpected header " + expectedHeader +
-                                               "\nfound           " + expected;
+                        replay.FirstMismatch = "seed " + std::to_string(seed) + "\nexpected header " + headerStart +
+                                               factorText + headerEnd + "\nfound           " + expected;
                     }
                 }
 
@@ -148,7 +253,7 @@ namespace Gaia::Core::Tests::Integration
                 trace.Cycle(delta);
                 std::string actual = trace.Describe(cycle, delta, events);
 
-                if (eventsKnown && actual == expected)
+                if (eventsKnown && SameLine(expected, actual))
                 {
                     replay.LinesMatched++;
                 }
@@ -174,6 +279,8 @@ namespace Gaia::Core::Tests::Integration
                 Replay replay = ReplaySeed(seed);
 
                 CHECK_MESSAGE(replay.LinesRead == CycleCount, "seed " << seed << " has a full trace");
+                CHECK_MESSAGE(replay.IsHeaderMatched,
+                              "seed " << seed << " names its seed and retention factor: " << replay.FirstMismatch);
                 linesMatched += replay.LinesMatched;
 
                 if (firstMismatch.empty())

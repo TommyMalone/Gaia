@@ -33,9 +33,9 @@ in the source, so a check inside a loop over `[TestCase]` rows counts once on ea
 | WeightFunctions/ConstantWeightFunctionSpec | 11 | 0 | 2 | 9 | 0 | 0 | 7 | 7 | 0 |
 | WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 0 | 15 | 12 | 0 | 0 | 24 | 24 | 0 |
 | WeightFunctions/WeightValuesSpec | 9 | 0 | 7 | 2 | 0 | 0 | 19 | 19 | 0 |
-| Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 |
-| Porting/PortingSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 4 | 0 | 15 | 0 |
-| **Total** | 301 | 0 | 220 | 87 | 0 | 6 | 384 | 405 | 3 |
+| Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 3 | 0 |
+| Porting/PortingSpec (no C# twin) | 0 | 0 | 3 | 0 | 0 | 3 | 0 | 12 | 0 |
+| **Total** | 301 | 0 | 219 | 87 | 0 | 5 | 384 | 403 | 3 |
 
 ## Differences by file
 
