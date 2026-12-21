@@ -4,38 +4,114 @@ Written by `cpp/tools/count_specs.py`. A C# test is ported when a C++ test has i
 `// Skipped:` comment in the C++ names it, and missing otherwise. Assertions are counted as statements
 in the source, so a check inside a loop over `[TestCase]` rows counts once on each side.
 
-| Spec file | C# tests | `[TestCase]` rows | C++ tests | Skipped | Missing | C++ only | C# assertions (ported tests) | C++ assertions | Literal differences |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blackboards/BlackboardSpec | 4 | 0 | 4 | 0 | 0 | 0 | 11 | 11 | 0 |
-| Brains/BrainSpec | 25 | 0 | 11 | 14 | 0 | 0 | 17 | 17 | 0 |
-| Considerations/EntityExistsConsiderationSpec | 8 | 0 | 7 | 1 | 0 | 0 | 12 | 12 | 0 |
-| Considerations/ExecutionHistoryConsiderationSpec | 27 | 0 | 22 | 5 | 0 | 0 | 38 | 38 | 0 |
-| Considerations/TuningConsiderationSpec | 4 | 0 | 1 | 3 | 0 | 0 | 1 | 1 | 0 |
-| Considerations/VariableConsiderationSpec | 18 | 0 | 7 | 11 | 0 | 0 | 12 | 12 | 0 |
-| Considerations/WeightedConsiderationBaseSpec | 6 | 0 | 6 | 0 | 0 | 0 | 10 | 10 | 0 |
-| DataStores/DataStoreBaseSpec | 32 | 0 | 32 | 0 | 0 | 0 | 69 | 69 | 0 |
-| Entities/EntitySpec | 13 | 0 | 13 | 0 | 0 | 0 | 28 | 28 | 0 |
-| Integration/AllocationSpec | 7 | 0 | 3 | 5 | 0 | 1 | 3 | 9 | 1 |
-| Integration/GuardSpec | 9 | 0 | 9 | 0 | 0 | 0 | 9 | 9 | 0 |
-| Options/ConsiderationAndActionOptionSpec | 13 | 0 | 1 | 12 | 0 | 0 | 2 | 2 | 0 |
-| Options/OptionBaseSpec | 7 | 0 | 6 | 1 | 0 | 0 | 6 | 6 | 0 |
-| Reasoners/DualUtilityReasonerSpec | 20 | 0 | 14 | 6 | 0 | 0 | 18 | 18 | 0 |
-| Services/Log/LogSinkSpec | 5 | 0 | 5 | 0 | 0 | 0 | 9 | 9 | 0 |
-| Services/Random/FixedRandomSourceSpec | 5 | 0 | 5 | 0 | 0 | 0 | 10 | 10 | 0 |
-| Services/Random/Xoshiro128RandomSourceSpec | 9 | 0 | 9 | 0 | 0 | 0 | 20 | 20 | 0 |
-| Services/Time/SecondsSpec | 12 | 0 | 11 | 1 | 0 | 0 | 19 | 19 | 0 |
-| Services/Time/SystemTimeSourceSpec | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 1 | 0 |
-| Spatial/RotationSpec | 17 | 0 | 16 | 1 | 0 | 0 | 12 | 12 | 0 |
-| Spatial/Vector3Spec | 2 | 0 | 2 | 0 | 0 | 0 | 9 | 7 | 2 |
-| Strings/AiStringSpec | 3 | 0 | 2 | 1 | 0 | 0 | 8 | 8 | 0 |
-| Strings/AiStringTableSpec | 2 | 0 | 2 | 0 | 0 | 0 | 5 | 5 | 0 |
-| WeightFunctions/BooleanWeightFunctionSpec | 5 | 0 | 2 | 3 | 0 | 0 | 5 | 5 | 0 |
-| WeightFunctions/ConstantWeightFunctionSpec | 11 | 0 | 2 | 9 | 0 | 0 | 7 | 7 | 0 |
-| WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 0 | 15 | 12 | 0 | 0 | 24 | 24 | 0 |
-| WeightFunctions/WeightValuesSpec | 9 | 0 | 7 | 2 | 0 | 0 | 19 | 19 | 0 |
-| Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 3 | 0 |
-| Porting/PortingSpec (no C# twin) | 0 | 0 | 3 | 0 | 0 | 3 | 0 | 12 | 0 |
-| **Total** | 301 | 0 | 219 | 87 | 0 | 5 | 384 | 403 | 3 |
+| Spec file | C# tests | `[TestCase]` rows | C++ tests | Skipped | Pending loading | Missing | C++ only | C# assertions (ported tests) | C++ assertions | Literal differences | Cannot fail |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blackboards/BlackboardSpec | 4 | 0 | 4 | 0 | 0 | 0 | 0 | 11 | 11 | 0 | 0 |
+| Brains/BrainSpec | 25 | 0 | 11 | 14 | 0 | 0 | 0 | 17 | 17 | 0 | 0 |
+| Considerations/EntityExistsConsiderationSpec | 8 | 0 | 7 | 1 | 0 | 0 | 0 | 12 | 12 | 0 | 0 |
+| Considerations/ExecutionHistoryConsiderationSpec | 27 | 0 | 22 | 5 | 0 | 0 | 0 | 38 | 38 | 0 | 0 |
+| Considerations/TuningConsiderationSpec | 4 | 0 | 1 | 3 | 0 | 0 | 0 | 1 | 1 | 0 | 0 |
+| Considerations/VariableConsiderationSpec | 18 | 0 | 7 | 11 | 0 | 0 | 0 | 12 | 12 | 0 | 0 |
+| Considerations/WeightedConsiderationBaseSpec | 6 | 0 | 6 | 0 | 0 | 0 | 0 | 10 | 10 | 0 | 0 |
+| DataStores/DataStoreBaseSpec | 32 | 0 | 32 | 0 | 0 | 0 | 0 | 69 | 69 | 0 | 0 |
+| Entities/EntitySpec | 13 | 0 | 13 | 0 | 0 | 0 | 0 | 28 | 28 | 0 | 0 |
+| Integration/AllocationSpec | 7 | 0 | 3 | 5 | 0 | 0 | 1 | 3 | 9 | 1 | 0 |
+| Integration/GuardSpec | 9 | 0 | 9 | 0 | 0 | 0 | 0 | 9 | 9 | 0 | 0 |
+| Options/ConsiderationAndActionOptionSpec | 13 | 0 | 1 | 12 | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
+| Options/OptionBaseSpec | 7 | 0 | 6 | 1 | 0 | 0 | 0 | 6 | 6 | 0 | 0 |
+| Reasoners/DualUtilityReasonerSpec | 20 | 0 | 14 | 6 | 0 | 0 | 0 | 18 | 18 | 0 | 0 |
+| Services/Log/LogSinkSpec | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 9 | 9 | 0 | 0 |
+| Services/Random/FixedRandomSourceSpec | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 10 | 10 | 0 | 0 |
+| Services/Random/Xoshiro128RandomSourceSpec | 9 | 0 | 9 | 0 | 0 | 0 | 0 | 20 | 20 | 0 | 0 |
+| Services/Time/SecondsSpec | 12 | 0 | 11 | 1 | 0 | 0 | 0 | 19 | 19 | 0 | 0 |
+| Services/Time/SystemTimeSourceSpec | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 |
+| Spatial/RotationSpec | 17 | 0 | 16 | 1 | 0 | 0 | 0 | 12 | 12 | 0 | 0 |
+| Spatial/Vector3Spec | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 9 | 7 | 2 | 0 |
+| Strings/AiStringSpec | 3 | 0 | 2 | 1 | 0 | 0 | 0 | 8 | 8 | 0 | 0 |
+| Strings/AiStringTableSpec | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 5 | 5 | 0 | 0 |
+| WeightFunctions/BooleanWeightFunctionSpec | 5 | 0 | 2 | 3 | 0 | 0 | 0 | 5 | 5 | 0 | 0 |
+| WeightFunctions/ConstantWeightFunctionSpec | 11 | 0 | 2 | 9 | 0 | 0 | 0 | 7 | 7 | 0 | 0 |
+| WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 0 | 15 | 12 | 0 | 0 | 0 | 24 | 24 | 0 | 0 |
+| WeightFunctions/WeightValuesSpec | 9 | 0 | 7 | 2 | 0 | 0 | 0 | 19 | 19 | 0 | 0 |
+| Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 0 | 1 | 0 | 2 | 0 | 0 |
+| Porting/PortingSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 0 | 4 | 0 | 15 | 0 | 0 |
+| **Total** | 301 | 0 | 220 | 87 | 0 | 0 | 6 | 384 | 405 | 3 | 0 |
+
+## Assertions that cannot fail
+
+An assertion holding `true ||` or `|| true`, comparing a value with itself, or checking a bare literal,
+and a ported test with no assertion where its C# twin has some.
+
+None.
+
+## Spec files not yet ported
+
+Each C# spec file with no C++ twin, with its tests, which the table above does not count. 57 files, 730 tests.
+
+- Actions/PauseActionSpec: 11 tests
+- Actions/SubreasonerActionSpec: 28 tests
+- Considerations/DistanceConsiderationSpec: 12 tests
+- Considerations/GroupConsiderationBaseSpec: 6 tests
+- Considerations/GroupConsiderationSpec: 32 tests
+- Curves/CurveSpec: 18 tests
+- Factories/AiCreationDataSpec: 3 tests
+- Factories/AttributeDescriptionSpec: 5 tests
+- Factories/ComponentFactorySpec: 35 tests
+- Factories/DescriptionBuilderSpec: 11 tests
+- Factories/DescriptionSpec: 15 tests
+- Factories/FactorySetSpec: 21 tests
+- Factories/GaiaLoaderSpec: 17 tests
+- Factories/SlotDescriptionSpec: 1 tests
+- Gaia.Core.HostSpecs/BrainSwapHostSpec: 1 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/GameDefinedConsiderationHostSpec: 8 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/GeometryHostSpec: 30 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/HandAssembledBrainHostSpec: 5 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/LoadedBrainHostSpec: 7 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/SpecificationNodeHostSpec: 9 tests, and its C++ folder does not exist yet
+- Integration/DeterminismSpec: 2 tests
+- Integration/LoadedGuardSpec: 4 tests
+- Integration/LoadedSniperSpec: 13 tests
+- Integration/MalformedConfigurationSpec: 5 tests
+- Integration/RandomizedCooldownSpec: 2 tests
+- Integration/SniperSpec: 13 tests
+- Reasoners/RuleBasedReasonerSpec: 15 tests
+- Reasoners/SequenceReasonerSpec: 11 tests
+- Regions/BoundaryToleranceOverDistanceSpec: 6 tests
+- Regions/BoxRegionSpec: 14 tests
+- Regions/CapsuleRegionSpec: 14 tests
+- Regions/CircleRegionSpec: 19 tests
+- Regions/ConvexHullRegionSpec: 22 tests
+- Regions/CylinderRegionSpec: 15 tests
+- Regions/ExtrudedPolygonRegionSpec: 12 tests
+- Regions/PolygonRegionSpec: 23 tests
+- Regions/RectangleRegionSpec: 17 tests
+- Regions/RegionLoadingSpec: 1 tests
+- Regions/SectorRegionSpec: 16 tests
+- Regions/SphereRegionSpec: 24 tests
+- Services/Diagnostics/BrainMonitorSpec: 4 tests
+- Services/Diagnostics/DecisionHistorySpec: 9 tests
+- Services/Diagnostics/DecisionHistoryWriterSpec: 6 tests
+- Services/Diagnostics/MonitorSettingsSpec: 6 tests
+- Services/Diagnostics/ReasonerMonitorSpec: 9 tests
+- Spatial/PlaneSpec: 6 tests
+- Spatial/TransformSpec: 14 tests
+- Spatial/Vector2Spec: 6 tests
+- Specifications/EnumerationTableSpec: 2 tests
+- Specifications/SpecificationNodeSpec: 43 tests
+- Specifications/ValueParsingSpec: 8 tests
+- Specifications/XmlSpecificationReaderSpec: 26 tests
+- Specifications/XmlSpecificationWriterSpec: 19 tests
+- Targets/TargetSpec: 25 tests
+- WeightFunctions/CurveWeightFunctionSpec: 16 tests
+- WeightFunctions/StringWeightFunctionSpec: 7 tests
+- WeightFunctions/WeightFunctionConversionSpec: 1 tests
+
+## Pending loading
+
+Each C# test the C++ marks `// Pending loading:`, accepted for now while the loading layer is ported.
+This list must shrink to nothing. 0 tests.
+
+None.
 
 ## Differences by file
 

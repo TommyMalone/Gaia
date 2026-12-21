@@ -1,32 +1,74 @@
 """Checks that every ported C# file's members and comments came across to its C++ twin, in order.
 
-For each C++ file under cpp/Gaia.Core and cpp/Gaia.Core.Tests whose C# twin sits at the same path (Foo.h and Foo.cpp
-against Foo.cs), it reads:
+For each C++ file under cpp/Gaia.Core, cpp/Gaia.Core.Tests and cpp/Gaia.Core.HostSpecs whose C# twin sits at the same
+path (Foo.h and Foo.cpp against Foo.cs), it reads:
 
 - the members of every type, in order. A C# member is matched by a C++ member of the same name after the rename
   rules: a property becomes GetX and SetX, a yes-or-no property keeps its name and gains SetX, so both sides are
-  compared with a leading Get or Set removed. Spec files are left to count_specs.py, which compares their tests.
+  compared with a leading Get or Set removed. A spec file's tests are left to count_specs.py, which compares them;
+  its fixture's other members are checked as "Local names" below says.
 - the comments, in order, as blocks: a run of /// lines is one doc block, and a run of // lines one line block.
   Doc blocks are matched in order against the C++ doc blocks, and line blocks against the C++ line blocks, header
   first, then source.
 
 What it allows, and nothing else:
 
-- a C# member named in a "// Not in the pilot:" or "// Skipped:" comment of the twin, and every comment inside it
-  (a note that names a signature, such as RecordAction(List<string> log), leaves out only that overload);
+- a C# member named in a "// Not in C++: <member>, <reason>." or "// Skipped: <TestName>, <reason>." comment of the
+  twin, and every comment inside it (a note that names a signature, such as Equals(object), leaves out only that
+  overload). The member must stand first in the note, alone, before a comma or the final period, or the note is
+  reported as not read. Inside a function body the marker stands for a statement and names no member;
+- for now, a C# member or test named in a "// Pending loading: <member>." comment, the same way; every such line is
+  also listed in its own section, "Pending loading", so the list can be watched until it is empty;
+- "// Not in the pilot:" is no longer accepted. Each such line is listed in its own section, and the member it names
+  is reported as missing;
 - a C# member a "// Port:" note says the C++ writes another way: "the static class of" free functions, "the static
   constructor" folded into a definition, "the implicit operator from" text given by the constructors;
 - C++ members and comments after a "// Port only" comment, up to the next blank line, or to the end of the
   enclosing scope when the comment says "from here to the end of"; backing fields after a "// Backing field"
   comment; destructors and using-declarations;
-- C++ line comments that begin with one of the port's markers: "Internal to the library.", "Not in the pilot:",
-  "Port only:", "Port:", "Backing fields", "Skipped:";
+- C++ line comments that begin with one of the port's markers (MARKERS): "Internal to the library.", "Not in C++:",
+  "Pending loading:", "Port only:", "Port:", "Backing fields", "Skipped:", and "Not in the pilot:", which is listed
+  apart as above;
 - a C++ doc block that repeats a C# doc block's whole summary, or the whole block, as a setter repeats its property's;
 - "Port:" notes inside a C++ doc block, for a file with a row in cpp/PORTING_COMMENTS.md;
 - a comment listed for that file in cpp/PORTING_COMMENTS.md: a block holding a phrase of four or more words quoted
   in that file's rows;
+- a C++ comment that stands at the place of a C# comment (the two are paired by the ordered match, never searched
+  for elsewhere in the file), holds every word of it in order, and adds only a "Port:" note or words listed for that
+  file in cpp/PORTING_COMMENTS.md, such as an ownership sentence added to a remarks;
+- a marker line ("Port:", "Port only", ...) that ends a C++ line comment block: the block is compared without it, so
+  "// An assembled option ... at enable." followed by "// Port: a DualUtilityReasoner stands in ..." matches the C#
+  line alone;
+- fixture helpers moved above their tests (the rule "Fixture helpers" in cpp/PORTING.md "Calls made", under
+  "Specs"): in a spec file, the comments of a fixture's helper members (its methods, fields and nested types that
+  are not tests) written below its first test are read as if they stood just above that first test, in their own
+  order. Nothing else is read out of place.
 - an <exception> tag whose cref names GAIA_ASSERT, the blanket change PORTING_COMMENTS.md describes;
 - the renames listed in RENAMES below, each logged in cpp/PORTING.md "Calls made".
+
+Local names: every parameter and local of a ported C# member (declarations, out variables, pattern variables,
+deconstructions, lambda parameters) must appear, with the same name, in its C++ twin: the C++ overload with as many
+parameters, read from its definition where it has one, or every getter and setter of a property. In a spec file a
+test's twin is the doctest test of its name, every private field of the fixture must be a C++ field of the same name,
+and every other fixture member must have a C++ member of its name. A member reported missing is not read again here.
+The differences allowed are listed by name in ALLOWED_LOCALS and ALLOWED_FIXTURE_MEMBERS, each with its reason. In
+library files a private field is a member, compared in order with the rest.
+
+Overloads: a C# overload is its own member, so an overload the C++ leaves out is reported with its parameters. Only a
+C++ getter and the setter after it read as one name.
+
+Comments are matched in order only. A C# comment whose words appear elsewhere in the twin file, out of order, is
+reported, both where the C# has it and where the C++ has it. A body comment that keeps its order but stands before
+another statement is reported too: each matched line comment is compared by its anchor, the identifiers of the code
+line it stands before (or, for a comment at the end of a line, of the code to its left), with a leading Get or Set
+removed and a few spellings that differ only by language read as one (STATEMENT_WORDS). The anchor reads past the
+lines ANCHOR_SKIPPED and DECLARED_FOR_OUT name, each with the rule that allows it. A pair whose anchors share no
+identifier is reported as moved.
+
+Besides the pairs, the output lists, each in its own section: the C# files with no C++ twin yet (a cpp/ folder that
+does not exist yet, as cpp/Gaia.Core.HostSpecs may not, lists all its project's files); every call in the host specs
+to a member declared under a "// Internal to the library." line (see host_internal_calls); every "// Not in the
+pilot:" line; and every "// Pending loading:" line.
 
 Everything else is reported. Run from anywhere: python3 cpp/tools/compare_names_and_comments.py [output.md].
 Standard library only.
@@ -52,7 +94,14 @@ RENAMES = {
     },
 }
 
-MARKERS = ("Internal to the library.", "Not in the pilot:", "Port only", "Port:", "Backing field", "Skipped:")
+# Markers a C++ comment line may begin with. A marker is never matched against the C# comments.
+MARKERS = ("Internal to the library.", "Not in C++:", "Pending loading:", "Port only", "Port:", "Backing field",
+           "Skipped:", "Not in the pilot:")
+# Markers that leave a C# member out: "// Not in C++: <member>, <reason>." for what C++ cannot express,
+# "// Pending loading: <member>." for the loading layer still being ported (listed apart, under "Pending loading"),
+# and "// Skipped: <TestName>, <reason>." for a spec test. "// Not in the pilot:" is no longer accepted: each such line
+# is listed under "Not in the pilot", and the member it names is reported as missing.
+OMISSION_MARKERS = ("Not in C++:", "Pending loading:", "Skipped:")
 TYPE_KEYWORD = re.compile(r"\b(class|struct|interface|enum|record)\b")
 IDENTIFIER = re.compile(r"[A-Za-z_~]\w*")
 
@@ -65,16 +114,21 @@ def main():
     summary = ["# Members and comments, C# against C++", "",
                "Written by `cpp/tools/compare_names_and_comments.py`. Members are compared for library files and spec",
                "helpers; spec files' tests are compared by `count_specs.py`. \"Allowed\" counts the differences the",
-               "script's rules accept; \"Reported\" counts the rest, each listed below.", "",
-               "| File | C# members | Matched | Allowed | C# comment blocks | Matched | Allowed | Reported |",
-               "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+               "script's rules accept; \"Local names\" counts the parameters, locals and spec fixture fields",
+               "checked; \"Reported\" counts the rest, each listed below.", "",
+               "| File | C# members | Matched | Allowed | C# comment blocks | Matched | Allowed | Local names | Reported |",
+               "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     details = []
-    totals = [0] * 7
+    pending = []
+    stale = []
+    totals = [0] * 8
 
     for key, cs_path, cpp_paths in pairs:
         result = compare(key, cs_path, cpp_paths, listed, RENAMES.get(key, {}))
+        pending.extend((key,) + entry for entry in result["pending"])
+        stale.extend((key,) + entry for entry in result["stale"])
         row = [result["cs_members"], result["matched_members"], result["allowed_members"], result["cs_blocks"],
-               result["matched_blocks"], result["allowed_blocks"], len(result["reported"])]
+               result["matched_blocks"], result["allowed_blocks"], result["local_names"], len(result["reported"])]
         totals = [a + b for a, b in zip(totals, row)]
         summary.append(f"| {key} | " + " | ".join(str(v) for v in row) + " |")
         if result["reported"]:
@@ -88,17 +142,54 @@ def main():
     summary.append("## Reported")
     summary.append("")
     summary.extend(details if details else ["Nothing.", ""])
+    summary.append("## Not yet ported")
+    summary.append("")
+    summary.append("Each C# file with no C++ twin at the same path under `cpp/`.")
+    summary.append("")
+    unported = not_yet_ported()
+    for project in PROJECTS:
+        files = unported.get(project, [])
+        absent = "" if os.path.isdir(os.path.join(CPP_ROOT, project)) else f" `cpp/{project}/` does not exist yet."
+        summary.append(f"- **{project}**: {len(files)} files.{absent} " + ", ".join(f"`{f}`" for f in files))
+    summary.append("")
+    summary.append("## Host specs calling internal members")
+    summary.append("")
+    summary.append("Each call in `cpp/Gaia.Core.HostSpecs/` to a member the library declares under")
+    summary.append("`// Internal to the library.`, which a host cannot reach in C#.")
+    summary.append("")
+    internal_calls = host_internal_calls()
+    summary.extend(internal_calls or ["None."])
+    summary.append("")
+    summary.append("## Not in the pilot")
+    summary.append("")
+    summary.append("Each `// Not in the pilot:` line left in the C++. The marker is no longer accepted: the member it")
+    summary.append("names is reported above as missing, and the line goes when the member is ported or marked")
+    summary.append(f"`// Not in C++:` or `// Pending loading:`. {len(stale)} lines.")
+    summary.append("")
+    summary.extend([f"- {key}, {name} line {line}: {quote(note)}" for key, name, line, note in stale] or ["None."])
+    summary.append("")
+    summary.append("## Pending loading")
+    summary.append("")
+    summary.append("Each `// Pending loading:` line, accepted for now as an allowed omission while the loading layer is")
+    summary.append(f"ported. This list must shrink to nothing. {len(pending)} lines.")
+    summary.append("")
+    summary.extend([f"- {key}, {name} line {line}: `{member}`" for key, name, line, member in pending] or ["None."])
 
     os.makedirs(os.path.dirname(output), exist_ok=True)
     with open(output, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(summary).rstrip() + "\n")
-    print(f"{len(pairs)} file pairs compared, {totals[6]} differences reported; written to {os.path.relpath(output)}")
-    return 1 if totals[6] else 0
+    print(f"{len(pairs)} file pairs compared, {totals[7]} differences reported, {len(stale)} Not in the pilot lines, "
+          f"{len(pending)} Pending loading lines; written to {os.path.relpath(output)}")
+    return 1 if totals[7] or stale or internal_calls else 0
+
+
+# The C# projects the port mirrors, each under cpp/ with the same name. cpp/Gaia.Core.HostSpecs may not exist yet.
+PROJECTS = ("Gaia.Core", "Gaia.Core.Tests", "Gaia.Core.HostSpecs")
 
 
 def find_pairs():
     pairs = []
-    for project in ("Gaia.Core", "Gaia.Core.Tests"):
+    for project in PROJECTS:
         root = os.path.join(CPP_ROOT, project)
         for folder, _, files in os.walk(root):
             stems = sorted({os.path.splitext(f)[0] for f in files if f.endswith((".h", ".cpp"))})
@@ -112,6 +203,24 @@ def find_pairs():
                 pairs.append((project + "/" + relative.replace(os.sep, "/"), cs_path, cpp_paths))
     pairs.sort()
     return pairs
+
+
+def not_yet_ported():
+    """Each C# file of the three projects with no C++ twin (no .h or .cpp at the same path under cpp/), by project.
+    A project whose cpp/ folder does not exist yet lists every file."""
+    found = {}
+    for project in PROJECTS:
+        cs_root = os.path.join(REPO_ROOT, project)
+        cpp_root = os.path.join(CPP_ROOT, project)
+        for folder, folders, files in os.walk(cs_root):
+            folders[:] = sorted(f for f in folders if f not in ("bin", "obj"))
+            for name in sorted(files):
+                if not name.endswith(".cs"):
+                    continue
+                relative = os.path.relpath(os.path.join(folder, name[:-len(".cs")]), cs_root)
+                if not any(os.path.exists(os.path.join(cpp_root, relative + ext)) for ext in (".h", ".cpp")):
+                    found.setdefault(project, []).append(relative.replace(os.sep, "/"))
+    return found
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -180,6 +289,39 @@ def strip_accessor(name):
     name = re.sub(r"\(.*\)$", "", name)
     match = re.match(r"^(Get|Set)([A-Z]\w*)$", name)
     return match.group(2) if match else name
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Markers
+
+def marker_notes(text, comments, path):
+    """Each marker note in a C++ file, as (marker, note, line): a // line beginning with one of MARKERS, with the
+    lines of the same comment block after it that begin with no marker."""
+    notes = []
+    for block in comment_blocks(text, comments, path):
+        if block.kind != "//":
+            continue
+        line = source_text.line_of(text, block.start)
+        current = None
+        for offset, body in enumerate(block.text.split("\n")):
+            stripped = body.strip()
+            marker = next((m for m in MARKERS if stripped.startswith(m)), None)
+            if marker:
+                current = [marker, stripped, line + offset]
+                notes.append(current)
+            elif current is not None and stripped:
+                current[1] += " " + stripped
+    return [tuple(note) for note in notes]
+
+
+def omitted_member(rest):
+    """The member a "Not in C++:", "Pending loading:" or "Skipped:" note names, as (name, parameters or None), or
+    None when the note does not begin with one member name followed by a comma or the final period: "Init.",
+    "Equals(object), C++ has ...", "RecordAction(List<string> log), which ..."."""
+    match = re.match(r"\s*(~?[A-Za-z_]\w*)(?:\s*\(([^()]*)\))?\s*(?:,|\.\s*$|\.\s)", rest)
+    if not match:
+        return None
+    return match.group(1), match.group(2)
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -288,7 +430,8 @@ def scan_body(text, blank, open_brace, close, is_enum, language):
         if ch == "=":
             stop = find_statement_end(blank, k, end)
             if header_clean:
-                members.append(Member(member_name(header_clean), lead_start, stop, "member"))
+                members.append(with_parameters(Member(member_name(header_clean), lead_start, stop, "member"),
+                                               header_clean))
             i = stop
             continue
         # A semicolon.
@@ -342,6 +485,11 @@ def member_name(header):
         return "this[]"
     paren = header.find("(")
     before = header[:paren] if paren >= 0 else header
+    # A generic method's type parameters (Build<TEnum>) are not its name.
+    previous = None
+    while previous != before:
+        previous = before
+        before = re.sub(r"<[^<>]*>\s*$", "", before)
     names = IDENTIFIER.findall(before)
     return names[-1] if names else "?"
 
@@ -349,8 +497,8 @@ def member_name(header):
 def with_parameters(member, header):
     paren = header.find("(")
     if paren >= 0:
-        close = header.rfind(")")
-        member.parameters = header[paren + 1:close].strip()
+        close = source_text.matching_paren(header, paren)
+        member.parameters = header[paren + 1:close - 1].strip()
     return member
 
 
@@ -362,7 +510,7 @@ def parameter_types(parameters):
         words = parameter.split()
         if len(words) > 1 and re.fullmatch(r"\w+", words[-1]):
             words = words[:-1]
-        types.append(" ".join(words))
+        types.append(" ".join(words).replace("?", "").replace(" ", ""))
     return tuple(types)
 
 
@@ -485,8 +633,17 @@ class Block:
 
     def refresh(self):
         text = self.text
+        self.marker_tail = ""
         if self.kind == "///" and self.source != "cs":
             text, self.has_port_note = without_port_notes(text)
+        elif self.kind == "//" and self.source != "cs":
+            # A marker line ends the comment it follows: compare the lines above it.
+            lines = text.split("\n")
+            for index, line in enumerate(lines):
+                if line.strip().startswith(MARKERS):
+                    text = "\n".join(lines[:index])
+                    self.marker_tail = "\n".join(lines[index:])
+                    break
         self.key = comparable(text)
 
 
@@ -511,7 +668,576 @@ def comment_blocks(text, comments, source):
 
 
 def is_marker(block):
-    return block.kind == "//" and block.text.strip().startswith(MARKERS)
+    return block.kind == "//" and block.marker_tail != "" and not block.key
+
+
+# Words a statement spells differently in C# and C++, read as one for a comment's anchor, and words that carry no
+# meaning there (types, qualifiers, the library's namespaces).
+STATEMENT_WORDS = {"foreach": "for", "null": "nullptr", "var": "", "auto": "", "const": "", "std": "", "new": "",
+                   "unique_ptr": "", "make_unique": "", "move": "", "get": "", "this": "", "static_cast": "",
+                   "float": "", "double": "", "int": "", "bool": "", "void": "", "string": "", "string_view": "",
+                   "uint32_t": "", "int32_t": "", "uint64_t": "", "size_t": "", "uint": "", "ulong": "", "f": "",
+                   "Gaia": "", "Core": "", "Porting": "", "in": "", "out": "", "ref": "", "is": ""}
+
+
+# Lines a comment's anchor reads past, with the rule that allows each:
+# - "Assert.Multiple(() =>" and a lone "{": Assert.Multiple becomes consecutive checks (cpp/PORTING.md, "The specs");
+# - a C++ local declared with no value ("float ammo;"), which the port writes before the statement that fills it
+#   through an out argument ("Out parameters in specs" under "Calls made"): the anchor is that line and the next.
+ANCHOR_SKIPPED = re.compile(r"^\s*(?:Assert\.Multiple\(\(\)\s*=>\s*\{?|\{)\s*$")
+DECLARED_FOR_OUT = re.compile(r"^\s*(?!(?:return|delete|throw|goto|else|case|co_return)\b)[\w:<>]+(?:\s*[*&])?\s+\w+\s*;\s*$")
+
+
+def anchor_lines(blank, block):
+    """The code lines a comment's anchor is read from: the code to its left when it ends a line of code, otherwise
+    the next code line, read past the lines ANCHOR_SKIPPED and DECLARED_FOR_OUT name."""
+    if block.trailing:
+        line_start = blank.rfind("\n", 0, block.start) + 1
+        return [blank[line_start:block.start]]
+    lines = []
+    position = block.end
+    while position < len(blank):
+        next_line = blank.find("\n", position + 1)
+        next_line = len(blank) if next_line < 0 else next_line
+        code = blank[position:next_line]
+        position = next_line
+        if not code.strip() or ANCHOR_SKIPPED.match(code):
+            continue
+        lines.append(code)
+        if not DECLARED_FOR_OUT.match(code):
+            break
+    return lines
+
+
+def anchor_words(blank, block):
+    """The identifiers of the code a comment stands before, or beside when it ends a line of code."""
+    lines = anchor_lines(blank, block)
+    if lines and lines[0].strip().startswith("}"):
+        return {"<end of block>"}
+    words = set()
+    for word in re.findall(r"[A-Za-z_]\w*", " ".join(lines)):
+        word = STATEMENT_WORDS.get(word, word)
+        word = re.sub(r"^(?:Get|Set)(?=[A-Z])", "", word)
+        if word:
+            words.add(word.lower())
+    return words
+
+
+def anchor_text(blank, block):
+    """The code line a comment's anchor is read from, for the report."""
+    return " ".join(source_text.normalize_space(line) for line in anchor_lines(blank, block))
+
+
+def ordered_extension(cs_block, cpp_block, phrases):
+    """True when a C++ comment standing at a C# comment's place holds all of its words in order and adds only a Port:
+    note or words listed for the file in PORTING_COMMENTS.md."""
+    cs_words = cs_block.key.split()
+    cpp_words = cpp_block.key.split()
+    if not cs_words or len(cpp_words) <= len(cs_words):
+        return False
+    matcher = difflib.SequenceMatcher(None, cs_words, cpp_words, autojunk=False)
+    if sum(size for _, _, size in matcher.get_matching_blocks()) != len(cs_words):
+        return False
+    added = []
+    for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+        if tag == "insert":
+            added.append(" ".join(cpp_words[b1:b2]))
+        elif tag != "equal":
+            return False
+    # The Port: notes of a C++ doc comment are already out of its key. Each added piece is a Port: note, or a phrase of four or more words quoted in the file's rows, so a word slipped
+    # into a comment ("not") is never taken for a listed sentence.
+    return all(piece.startswith("port:") or (len(piece.split()) >= 4 and
+                                             listed_phrase(Block("//", 0, 0, piece, "listed"), phrases))
+               for piece in added)
+
+
+def spec_order(cs_text, cs_members, blocks):
+    """Spec files only: the C# comments in the order the C++ fixture writes them, with each fixture's helpers (the
+    members below its first test that are not tests) read as if they stood just above that first test."""
+    tests = [m for m in cs_members if m.origin == "member" and is_test(cs_text, m)]
+    fixtures = [m for m in cs_members if m.origin == "type" and any(m.start < t.start < m.end for t in tests)]
+    helpers = []
+    for fixture in fixtures:
+        first = min(t.start for t in tests if fixture.start < t.start < fixture.end)
+        for member in cs_members:
+            if member is fixture or not (first < member.start and member.end <= fixture.end):
+                continue
+            if member.origin == "member" and is_test(cs_text, member):
+                continue
+            helpers.append((member.start, member.end, first))
+
+    def position(block):
+        for start, end, first in helpers:
+            if start <= block.start < end:
+                return (first, 0, block.start)
+        return (block.start, 1, 0)
+
+    return sorted(blocks, key=position)
+
+
+def is_test(cs_text, member):
+    head = cs_text[member.start:member.end]
+    paren = head.find("(")
+    return bool(re.search(r"\[\s*(?:Test|TestCase)\b", head[:paren if paren >= 0 else len(head)]))
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Local names
+
+# C# words that can stand where a declaration's type or name would, and are never a local's name.
+CS_KEYWORDS = set("""abstract as base bool break byte case catch char checked class const continue decimal default
+delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int
+interface internal is lock long namespace new null object operator out override params private protected public
+readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint
+ulong unchecked unsafe ushort using virtual void volatile while var get set nameof when and or not init required
+record with global yield await async scoped let""".split())
+
+# Names the C++ may leave out or spell otherwise, each with its reason. A key is a name alone, for a rule that holds
+# in every file, or (file, member, name) for one place.
+ALLOWED_LOCALS = {
+    "_": "the C# discard (`out _`, `_ =`), which C++ cannot write; the port names a local the code never reads, as "
+         "\"Out parameters in specs\" under \"Calls made\" says",
+    ("Gaia.Core.Tests/Integration/AllocationSpec", "MeasureEntryWalks", "entry"):
+        "the foreach's loop variable, which the C# never reads; a walk over a store is a MoveNext loop on its "
+        "enumerator, named walk (\"DataStoreEntryEnumerator\" under \"Calls made\")",
+    ("Gaia.Core.Tests/Reasoners/DualUtilityReasonerSpec", "BuildReasoner", "neutralTuning"):
+        "the one tuning the C# shares between both options; an option owns its considerations, so the C++ makes one in "
+        "each (\"DualUtilityReasonerSpec\" under \"Calls made\")",
+}
+
+# Spec fixture members the C++ fixture does not have, each with its reason, keyed (file, member).
+ALLOWED_FIXTURE_MEMBERS = {
+    ("Gaia.Core.Tests/Services/Log/LogSinkSpec", "Write"):
+        "a member of the C# trace listener; the C++ captures std::clog with a stream buffer instead (\"TraceLogSink\" "
+        "under \"Strings\" and \"LogSinkSpec's capture\" under \"After the fresh read\" in \"Calls made\")",
+    ("Gaia.Core.Tests/Services/Log/LogSinkSpec", "WriteLine"):
+        "a member of the C# trace listener, as Write above",
+}
+
+CS_DECLARATION = re.compile(
+    r"(?:^|(?<=[;{}(]))\s*(?:(?:const|ref|readonly|scoped|using|await)\s+)*"
+    r"(?P<type>[A-Za-z_][\w.]*(?:\s*<[^;{}()=]*?>)?(?:\s*\[[\s,]*\])*\??)\s+(?P<name>[A-Za-z_]\w*)\s*(?==[^=>]|;|,|\bin\b)")
+CS_OUT = re.compile(r"\bout\s+(?:var\s+|[\w.]+(?:<[^;{}()]*?>)?(?:\[\])?\??\s+)?(?P<name>[A-Za-z_]\w*)\b(?!\s*[.(\[])")
+CS_PATTERN = re.compile(
+    r"\b(?:is|case)\s+(?:not\s+)?(?P<type>[A-Za-z_][\w.]*(?:<[^;{}()]*?>)?|\{[^{}]*\})\s+(?P<name>[A-Za-z_]\w*)\b")
+CS_LAMBDA_ONE = re.compile(r"(?:^|(?<=[(,=]))\s*(?P<name>[A-Za-z_]\w*)\s*=>")
+CS_LAMBDA_LIST = re.compile(r"\((?P<names>[\w\s,]*)\)\s*=>")
+CS_DECONSTRUCTION = re.compile(r"\bvar\s*\((?P<names>[\w\s,]+)\)")
+
+
+def split_top_level(text, separator=","):
+    """Splits at separators outside (), <>, [] and {}."""
+    pieces = []
+    depth = 0
+    current = []
+    for ch in text:
+        if ch in "(<[{":
+            depth += 1
+        elif ch in ")>]}":
+            depth -= 1
+        if ch == separator and depth == 0:
+            pieces.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    pieces.append("".join(current))
+    return [piece.strip() for piece in pieces if piece.strip()]
+
+
+def csharp_parameter_names(parameters):
+    names = []
+    for parameter in split_top_level(parameters):
+        parameter = re.sub(r"\[[^\]]*\]", " ", parameter).split("=")[0].strip()
+        match = re.search(r"([A-Za-z_]\w*)\s*$", parameter)
+        if match and len(parameter.split()) > 1 and match.group(1) not in CS_KEYWORDS:
+            names.append(match.group(1))
+    return names
+
+
+def csharp_local_names(body):
+    """The locals a C# body declares, in order: declarations, out variables, pattern variables, deconstructions
+    and lambda parameters. body is masked text, so no comment or string can hold a name."""
+    found = []
+    for match in CS_DECLARATION.finditer(body):
+        if match.group("type").split(".")[0] not in CS_KEYWORDS or match.group("type") in ("var", "string", "bool",
+                                                                                           "int", "float", "double",
+                                                                                           "uint", "ulong", "long",
+                                                                                           "object", "char", "byte"):
+            found.append((match.start("name"), match.group("name")))
+    for pattern in (CS_OUT, CS_PATTERN, CS_LAMBDA_ONE):
+        for match in pattern.finditer(body):
+            found.append((match.start("name"), match.group("name")))
+    for pattern in (CS_LAMBDA_LIST, CS_DECONSTRUCTION):
+        for match in pattern.finditer(body):
+            for piece in split_top_level(match.group("names")):
+                words = piece.split()
+                if words:
+                    found.append((match.start("names"), words[-1]))
+    names = []
+    for _, name in sorted(found):
+        if name not in CS_KEYWORDS and name not in names:
+            names.append(name)
+    return names
+
+
+CPP_NOT_FUNCTIONS = {"if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "decltype", "static_assert",
+                     "noexcept", "requires", "TEST_SUITE", "TEST_CASE", "TEST_CASE_FIXTURE", "SUBCASE", "defined"}
+CPP_FUNCTION = re.compile(r"(?<![\w.>])(?P<name>~?[A-Za-z_]\w*(?:\s*::\s*~?[A-Za-z_]\w*)*|operator\s*[^\w\s(]+)\s*\(")
+CPP_TEST_HEAD = re.compile(r"\bTEST_CASE(?:_FIXTURE)?\s*\(\s*(?:[\w:]+\s*,\s*)?\"([^\"]+)\"")
+
+
+def cpp_definitions(text, blank):
+    """Every function body in a C++ file, as (name, start, end, parameters), and every doctest test as ("test:" + its
+    name, start, end, ""). Bodies inside a body found already (lambdas, local classes) belong to it."""
+    found = []
+    taken_until = -1
+    for match in CPP_FUNCTION.finditer(blank):
+        if match.start() < taken_until:
+            continue
+        name = re.sub(r"\s+", "", match.group("name"))
+        last = name.split("::")[-1]
+        if last in CPP_NOT_FUNCTIONS:
+            continue
+        open_paren = match.end() - 1
+        after = source_text.matching_paren(blank, open_paren)
+        body = cpp_body_start(blank, after)
+        if body is None:
+            continue
+        end = source_text.matching_brace(blank, body)
+        found.append((last, match.start(), end, blank[open_paren + 1:after - 1]))
+        taken_until = end
+    for match in CPP_TEST_HEAD.finditer(text):
+        if blank[match.start()] == " ":
+            continue
+        open_paren = text.find("(", match.start())
+        after = source_text.matching_paren(blank, open_paren)
+        body = blank.find("{", after)
+        if body >= 0:
+            found.append(("test:" + match.group(1), match.start(), source_text.matching_brace(blank, body), ""))
+    return found
+
+
+CPP_QUALIFIER = re.compile(r"(?:(?:const|override|final|noexcept|volatile|mutable)\b|&&|&)")
+
+
+def cpp_body_start(blank, position):
+    """Where a function body opens after its parameter list, past qualifiers and an initializer list, or None when
+    the declaration ends without a body."""
+    k = position
+    length = len(blank)
+    while True:
+        while k < length and blank[k].isspace():
+            k += 1
+        word = CPP_QUALIFIER.match(blank, k)
+        if word and word.end() > k:
+            k = word.end()
+            continue
+        break
+    if blank.startswith("->", k):
+        while k < length and blank[k] not in "{;=":
+            k += 1
+    if k < length and blank[k] == ":" and not blank.startswith("::", k):
+        k += 1
+        while k < length:
+            while k < length and blank[k].isspace():
+                k += 1
+            name = re.compile(r"[\w:<>,\s]*?(?=[({])").match(blank, k)
+            if not name:
+                return None
+            k = name.end()
+            k = (source_text.matching_paren(blank, k) if blank[k] == "(" else source_text.matching_brace(blank, k))
+            while k < length and blank[k].isspace():
+                k += 1
+            if k < length and blank[k] == ",":
+                k += 1
+                continue
+            break
+    return k if k < length and blank[k] == "{" else None
+
+
+def cpp_names_by_member(cpp_sources, renames):
+    """For each member name (Get and Set removed, renames applied), its C++ declarations and bodies, each as
+    (parameter count, has a body, identifiers); and the names of every C++ data member, for private fields."""
+    pieces = {}
+    fields = set()
+    for path, text, blank, comments in cpp_sources:
+        for member in cpp_header_members(text, blank, comments):
+            if member.origin == "member":
+                key = normalize_member(member.name, renames)
+                pieces.setdefault(key, []).append((len(split_top_level(member.parameters)), False,
+                                                   set(re.findall(r"[A-Za-z_]\w*", blank[member.start:member.end]))))
+                fields.add(member.name)
+        for name, start, end, parameters in cpp_definitions(text, blank):
+            key = name if name.startswith("test:") else normalize_member(name, renames)
+            pieces.setdefault(key, []).append((len(split_top_level(parameters)), True,
+                                               set(re.findall(r"[A-Za-z_]\w*", blank[start:end]))))
+    return pieces, fields
+
+
+def twin_identifiers(pieces, cs_parameter_count):
+    """The identifiers of a C# member's C++ twin. A method's twin is the C++ overload with as many parameters, read
+    from its body where it has one (so a parameter renamed in the definition is found though the header declares the
+    C# name), or from its declaration where it has none (an abstract member). A property's twin is every getter and
+    setter of its name."""
+    if cs_parameter_count is not None:
+        same = [p for p in pieces if p[0] == cs_parameter_count]
+        if same:
+            pieces = [p for p in same if p[1]] or same
+    names = set()
+    for _, _, identifiers in pieces:
+        names |= identifiers
+    return names
+
+
+def csharp_member_names(cs_text, cs_blank, member):
+    """A C# member's parameters and locals."""
+    head_end = member.end
+    body = cs_blank.find("{", member.start, member.end)
+    arrow = cs_blank.find("=>", member.start, member.end)
+    if arrow >= 0 and (body < 0 or arrow < body):
+        body = arrow
+    head_end = body if body >= 0 else member.end
+    names = [("parameter", name) for name in csharp_parameter_names(member.parameters)]
+    if body >= 0:
+        names.extend(("local", name) for name in csharp_local_names(cs_blank[body:member.end]))
+    return names
+
+
+def is_private_field(cs_blank, member):
+    """A field declared private, or with no access word, which C# reads as private."""
+    head = source_text.normalize_space(re.sub(r"\[[^\]]*\]", " ", cs_blank[member.start:member.end]))
+    if "(" in head.split("=")[0] or "{" in head.split("=")[0] or "=>" in head:
+        return False
+    words = head.split("=")[0].split()
+    if any(w in ("public", "internal", "protected", "event", "const") for w in words):
+        return False
+    return True
+
+
+def missing_fixture_members(key, cs_text, cs_blank, cs_members, cpp_sources, renames, left_out):
+    """Spec files only: each member of a C# fixture that is not a test and not a private field (those two are checked
+    elsewhere) with no C++ member of its name, and each nested type with no C++ type of its name, as (member, line).
+    Members of a missing type are not listed apart."""
+    identifiers, _ = cpp_names_by_member(cpp_sources, renames)
+    cpp_types = set()
+    for path, text, blank, comments in cpp_sources:
+        cpp_types.update(m.group(2) for m in re.finditer(r"\b(class|struct)\s+(\w+)", blank))
+    tests = [m for m in cs_members if m.origin == "member" and is_test(cs_text, m)]
+    fixtures = [m for m in cs_members if m.origin == "type" and any(m.start < t.start < m.end for t in tests)]
+    missing = []
+    for member in cs_members:
+        if member in fixtures or member.name in left_out or member in tests:
+            continue
+        if not any(f.start < member.start < f.end for f in fixtures):
+            continue
+        if any(t.start <= member.start < t.end for t in missing if t.origin == "type"):
+            continue
+        if any(t.origin == "type" and t.name in left_out and t.start <= member.start < t.end for t in cs_members):
+            continue
+        if (key, member.name) in ALLOWED_FIXTURE_MEMBERS:
+            continue
+        if member.origin == "type":
+            if member.name not in cpp_types:
+                missing.append(member)
+            continue
+        if member.parameters == "" and is_private_field(cs_blank, member):
+            continue
+        if normalize_member(member.name, {}) not in identifiers:
+            missing.append(member)
+    return [(m, source_text.line_of(cs_text, m.start + len(cs_blank[m.start:m.end]) - len(cs_blank[m.start:m.end].lstrip())))
+            for m in missing]
+
+
+def check_local_names(key, cs_text, cs_blank, cs_members, cpp_sources, renames, left_out, is_spec, missing_members):
+    """Reports each parameter, local and (in spec files) private field of a ported C# member that its C++ twin does
+    not hold under the same name. A member reported missing is not read. Returns (names checked, report lines)."""
+    identifiers, fields = cpp_names_by_member(cpp_sources, renames)
+    checked = 0
+    reported = []
+    types = [m for m in cs_members if m.origin == "type"]
+    for member in cs_members:
+        if member.origin != "member" or member.name in left_out or member in missing_members:
+            continue
+        if any(t.name in left_out and t.start <= member.start < t.end for t in types):
+            continue
+        line = source_text.line_of(cs_text, member.start + len(cs_blank[member.start:member.end]) -
+                                   len(cs_blank[member.start:member.end].lstrip()))
+        is_method = "(" in cs_blank[member.start:member.end].split("{")[0].split("=>")[0]
+        if is_spec and is_test(cs_text, member):
+            twin = identifiers.get("test:" + member.name)
+        else:
+            twin = identifiers.get(normalize_member(member.name, {}))
+        if twin is not None:
+            twin = twin_identifiers(twin, len(split_top_level(member.parameters)) if is_method else None)
+        if any(m.origin == "type" and m.start <= member.start < m.end for m in missing_members):
+            continue
+        if twin is None:
+            if is_spec and is_private_field(cs_blank, member) and "(" not in member.name:
+                checked += 1
+                if member.name not in fields and not allowed_local(key, member.name, member.name):
+                    reported.append(f"private field `{member.name}` (line {line}) is not a C++ field of that name")
+            continue
+        for kind, name in csharp_member_names(cs_text, cs_blank, member):
+            checked += 1
+            if name in twin or allowed_local(key, member.name, name):
+                continue
+            reported.append(f"{kind} `{name}` of `{member.name}` (line {line}) is not in its C++ twin")
+    return checked, reported
+
+
+def allowed_local(key, member, name):
+    return name in ALLOWED_LOCALS or (key, member, name) in ALLOWED_LOCALS
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Host specs calling internal members
+
+INTERNAL = "Internal to the library."
+# White space, comments (already blank) and access labels before a member's declaration.
+DECLARATION_LEAD = re.compile(r"(?:\s+|(?:public|private|protected)\s*:(?!:))*")
+
+
+def library_declarations():
+    """Every member declared in the library's headers, as (class, name, fewest arguments, most arguments, internal),
+    and each class's bases."""
+    declarations = []
+    bases = {}
+    root = os.path.join(CPP_ROOT, "Gaia.Core")
+    for folder, _, files in os.walk(root):
+        for name in sorted(files):
+            if not name.endswith((".h", ".inl")):
+                continue
+            text = source_text.read(os.path.join(folder, name))
+            code, blank, comments = source_text.mask(text, "cpp")
+            members = cpp_header_members(text, blank, comments)
+            types = [m for m in members if m.origin == "type"]
+            for match in re.finditer(r"\b(?:class|struct)\s+(\w+)\s*(?:final\s*)?:\s*([^{;]+)\{", blank):
+                bases[match.group(1)] = re.findall(r"(?:public|protected|private)?\s*(?:[\w]+::)*(\w+)\s*(?:,|$)",
+                                                   match.group(2).strip())
+            markers = [end for start, end, kind, body in comments if kind == "//" and body.strip() == INTERNAL]
+
+            def marked(item):
+                declaration = DECLARATION_LEAD.match(blank, item.start).end()
+                return any(marker <= declaration and only_comments_between(text, marker, declaration)
+                           for marker in markers)
+
+            # A class under the marker (an internal class in C#) makes every member of it internal.
+            internal_types = [t for t in types if marked(t)]
+            for member in members:
+                if member.origin != "member":
+                    continue
+                if re.search(r"=\s*delete\s*;", blank[member.start:member.end]):
+                    continue
+                owner = max((t for t in types if t.start < member.start < t.end), key=lambda t: t.start, default=None)
+                internal = marked(member) or any(t.start < member.start < t.end for t in internal_types)
+                parameters = split_top_level(member.parameters)
+                defaults = len([p for p in parameters if "=" in p])
+                declarations.append((owner.name if owner else "", member.name, len(parameters) - defaults,
+                                     len(parameters), internal))
+    return declarations, bases
+
+
+def only_comments_between(text, start, end):
+    """True when nothing but comments and white space stands between two positions: the marker belongs to the next
+    declaration only."""
+    return all(not line.strip() or line.strip().startswith("//") for line in text[start:end].split("\n"))
+
+
+def host_internal_calls():
+    """Each call in the host specs to a member declared under an "Internal to the library." line, as a report line.
+
+    A call is a name followed by an argument list: x.Name(...), x->Name(...), Name(...), and for a constructor
+    std::make_unique<Name>(...), Name(...), Name{...} and a local declared as Name value(...), Name value{...} or
+    Name value;. When every library declaration of that name that takes as many arguments is internal, the call is
+    reported. When some are internal and some are not, the receiver's type is read from the host file (a local or
+    field declared as Name, Name&, Name*, std::unique_ptr<Name>, or auto with std::make_unique<Name>), and the member
+    is looked up in that class and then its bases; a receiver it cannot read is reported for a reader to check."""
+    host_root = os.path.join(CPP_ROOT, "Gaia.Core.HostSpecs")
+    if not os.path.isdir(host_root):
+        return []
+    declarations, bases = library_declarations()
+    by_name = {}
+    for owner, name, fewest, most, internal in declarations:
+        by_name.setdefault(name, []).append((owner, fewest, most, internal))
+    internal_names = {name for name, entries in by_name.items() if any(e[3] for e in entries)}
+    reports = []
+    for folder, _, files in os.walk(host_root):
+        for file_name in sorted(files):
+            if not file_name.endswith((".h", ".cpp", ".inl")):
+                continue
+            path = os.path.join(folder, file_name)
+            text = source_text.read(path)
+            code, blank, _ = source_text.mask(text, "cpp")
+            relative = os.path.relpath(path, CPP_ROOT).replace(os.sep, "/")
+            for match in re.finditer(r"(?:(?P<receiver>[\w\]\)]+)\s*(?:\.|->)\s*)?\b(?P<name>[A-Za-z_]\w*)\s*"
+                                     r"(?:<[^<>;(){}]*>\s*)?(?P<open>[({])", blank):
+                name = match.group("name")
+                target = name
+                if name == "make_unique":
+                    template = re.match(r"make_unique\s*<\s*(?:[\w]+::)*(\w+)", blank[match.start("name"):])
+                    target = template.group(1) if template else name
+                if target not in internal_names:
+                    continue
+                close = (source_text.matching_paren(blank, match.start("open")) if match.group("open") == "("
+                         else source_text.matching_brace(blank, match.start("open")))
+                arguments = len(split_top_level(blank[match.start("open") + 1:close - 1]))
+                verdict = internal_verdict(target, arguments, by_name, bases, match.group("receiver"), blank)
+                if verdict:
+                    line = source_text.line_of(text, match.start())
+                    reports.append(f"- {relative} line {line}: {verdict}: "
+                                   f"`{source_text.normalize_space(code[match.start():close])}`")
+            # A qualified name, Class::Name, read without a call: an internal constant or static.
+            for match in re.finditer(r"\b(\w+)\s*::\s*(\w+)\b(?!\s*[({<])", blank):
+                owner, name = match.group(1), match.group(2)
+                if any(e[0] == owner and e[3] for e in by_name.get(name, [])):
+                    reports.append(f"- {relative} line {source_text.line_of(text, match.start())}: reads `{owner}::{name}`, "
+                                   f"internal")
+            # A local of a class whose default constructor is internal: "Name value;".
+            for match in re.finditer(r"(?<![\w:.>])(\w+)\s+\w+\s*;", blank):
+                if match.group(1) in internal_names:
+                    verdict = internal_verdict(match.group(1), 0, by_name, bases, None, blank)
+                    if verdict:
+                        reports.append(f"- {relative} line {source_text.line_of(text, match.start())}: {verdict}: "
+                                       f"`{source_text.normalize_space(code[match.start():match.end()])}`")
+    return sorted(reports, key=lambda r: (r.split(" line ")[0], int(r.split(" line ")[1].split(":")[0])))
+
+
+def internal_verdict(name, arguments, by_name, bases, receiver, blank):
+    """Why a call is reported, or "" when it reaches a member that is not internal."""
+    fitting = [e for e in by_name.get(name, []) if e[1] <= arguments <= e[2]] or by_name.get(name, [])
+    if not any(e[3] for e in fitting):
+        return ""
+    owners = sorted({e[0] for e in fitting if e[3]})
+    if all(e[3] for e in fitting):
+        return f"calls `{name}`, internal in {', '.join(owners)}"
+    receiver_type = receiver_class(receiver, blank) if receiver else None
+    if receiver_type:
+        for owner in class_and_bases(receiver_type, bases):
+            here = [e for e in fitting if e[0] == owner]
+            if here:
+                return f"calls `{owner}::{name}`, internal" if any(e[3] for e in here) else ""
+    return (f"may call `{name}`, internal in {', '.join(owners)} and not internal in "
+            f"{', '.join(sorted({e[0] for e in fitting if not e[3]}))}; check the receiver by hand")
+
+
+def receiver_class(receiver, blank):
+    """The class a host file declares a receiver as, or None."""
+    receiver = re.sub(r"\W", "", receiver)
+    for pattern in (rf"(?:std::unique_ptr\s*<\s*)?(?:\w+::)*(\w+)\s*>?\s*[&*]?\s*\b{receiver}\b\s*[;=({{]",
+                    rf"auto\s*[&*]?\s*\b{receiver}\b\s*=\s*(?:std::)?make_unique\s*<\s*(?:\w+::)*(\w+)"):
+        match = re.search(pattern, blank)
+        if match and match.group(1) not in ("auto", "return", "const"):
+            return match.group(1)
+    return None
+
+
+def class_and_bases(name, bases):
+    order = [name]
+    for current in order:
+        for base in bases.get(current, []):
+            if base not in order:
+                order.append(base)
+    return order
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -531,22 +1257,40 @@ def compare(key, cs_path, cpp_paths, listed, renames):
 
     left_out = set()
     signatures = set()
+    pending = []
+    stale = []
+    unreadable = []
     for path, text, blank, comments in cpp_sources:
-        for block in comment_blocks(text, comments, path):
-            stripped = block.text.strip()
-            if stripped.startswith(("Not in the pilot:", "Skipped:")):
-                head = re.split(r",\s*(?:which|a helper|the|its|since|as)\b|\.\s", stripped, maxsplit=1)[0]
-                for name, parameters in re.findall(r"(\w+)\(([^)]*)\)", head):
+        bodies = [(start, end) for name, start, end, _ in cpp_definitions(text, blank) if not name.startswith("test:")]
+        for marker, note, line in marker_notes(text, comments, path):
+            position = len("\n".join(text.split("\n")[:line - 1]))
+            if marker in OMISSION_MARKERS and any(start < position < end for start, end in bodies):
+                # A statement left out inside a body names no member.
+                if marker == "Pending loading:":
+                    pending.append((os.path.basename(path), line, note[len(marker):].strip()))
+                continue
+            if marker in OMISSION_MARKERS:
+                member = omitted_member(note[len(marker):])
+                if member is None:
+                    unreadable.append(f"marker not read, {os.path.basename(path)} line {line}: the member must stand "
+                                      f"first, alone, before a comma or the final period: {quote(note)}")
+                    continue
+                name, parameters = member
+                if parameters is not None:
                     signatures.add((name, parameter_types(parameters)))
-                left_out.update(IDENTIFIER.findall(re.sub(r"\([^)]*\)", "", head)))
-            elif stripped.startswith(("Port:", "Port only")):
+                left_out.add(name)
+                if marker == "Pending loading:":
+                    pending.append((os.path.basename(path), line, name + ("(" + parameters + ")" if parameters else "")))
+            elif marker == "Not in the pilot:":
+                stale.append((os.path.basename(path), line, note))
+            elif marker in ("Port:", "Port only"):
                 # A Port: note that names a C# member it stands in for: the static class of free functions, or the
                 # static constructor folded into a definition.
-                if "the static class of" in stripped:
+                if "the static class of" in note:
                     left_out.add(os.path.basename(key))
-                if "the static constructor" in stripped:
+                if "the static constructor" in note:
                     left_out.add("static " + os.path.basename(key))
-                if "the implicit operator from" in stripped:
+                if "the implicit operator from" in note:
                     left_out.add("operator" + os.path.basename(key))
 
     is_spec = key.endswith("Spec")
@@ -568,33 +1312,51 @@ def compare(key, cs_path, cpp_paths, listed, renames):
             member.name = member.name + "(" + member.parameters + ")"
             left_out.add(member.name)
     excluded_ranges = [(m.start, m.end) for m in cs_members if m.name in left_out]
+    missing_members = []
     if not is_spec:
-        cs_names = collapse([normalize_member(m.name, {}) for m in cs_members if m.name not in left_out])
-        cpp_names = collapse([normalize_member(m.name, renames) for m in cpp_kept])
+        cs_kept = [m for m in cs_members if m.name not in left_out]
+        cs_names = [normalize_member(m.name, {}) for m in cs_kept]
+        # An overloaded name is reported with its parameters, so the report says which overload.
+        cs_shown = [n + ("(" + m.parameters + ")" if cs_names.count(n) > 1 else "") for n, m in zip(cs_names, cs_kept)]
+        cpp_entries = collapse([(normalize_member(m.name, renames), m) for m in cpp_kept])
+        cpp_names = [name for name, _ in cpp_entries]
         result["cs_members"] = len(cs_names) + len([m for m in cs_members if m.name in left_out])
         result["allowed_members"] = len([m for m in cs_members if m.name in left_out])
-        matcher = difflib.SequenceMatcher(None, cs_names, cpp_names, autojunk=False)
+        opcodes = settle_overloads(ordered_opcodes(cs_names, cpp_names), cs_kept, cs_names, cpp_entries)
         matched = 0
-        for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+        for tag, a1, a2, b1, b2 in opcodes:
             if tag == "equal":
                 matched += a2 - a1
                 continue
             if a2 > a1:
-                reported.append("member only in C# (or out of order): " + ", ".join(f"`{n}`" for n in cs_names[a1:a2]))
+                reported.append("member only in C# (or out of order): " + ", ".join(f"`{n}`" for n in cs_shown[a1:a2]))
+                missing_members.extend(cs_kept[a1:a2])
             if b2 > b1:
                 reported.append("member only in C++ (or out of order): " + ", ".join(f"`{n}`" for n in cpp_names[b1:b2]))
         result["matched_members"] = matched
+    else:
+        for member, line in missing_fixture_members(key, cs_text, cs_blank, cs_members, cpp_sources, renames, left_out):
+            kind = "fixture type" if member.origin == "type" else "fixture member"
+            reported.append(f"{kind} `{member.name}` (line {line}) has no C++ {kind.split()[1]} of that name")
+            missing_members.append(member)
 
     # Comments.
     def excluded(block):
         return any(start <= block.start < end for start, end in excluded_ranges)
 
     excluded_count = len([b for b in cs_blocks if excluded(b)])
-    cs_doc = [b for b in cs_blocks if b.kind == "///" and not excluded(b)]
-    cs_line = [b for b in cs_blocks if b.kind != "///" and not excluded(b)]
+    def with_missing_member(block):
+        return any(m.start <= block.start < m.end for m in missing_members)
+
+    ordered_cs = spec_order(cs_text, cs_members, cs_blocks) if is_spec else cs_blocks
+    # The comments of a member reported missing are reported with it, and take no part in the ordered match.
+    cs_doc = [b for b in ordered_cs if b.kind == "///" and not excluded(b) and not with_missing_member(b)]
+    cs_line = [b for b in ordered_cs if b.kind != "///" and not excluded(b) and not with_missing_member(b)]
     cpp_doc = []
     cpp_line = []
+    cpp_texts = {}
     for path, text, blank, comments in cpp_sources:
+        cpp_texts[path] = (text, blank)
         port_only = [(start, port_only_end(text, start, end)) for start, end, kind, body in comments
                      if body.strip().startswith("Port only") and "from here to the end of" in body + text[end:end + 200]]
         for block in comment_blocks(text, comments, path):
@@ -615,19 +1377,31 @@ def compare(key, cs_path, cpp_paths, listed, renames):
     for cs_list, cpp_list, label in ((cs_doc, cpp_doc, "doc comment"), (cs_line, cpp_line, "comment")):
         remaining = list(cs_list)
         unmatched_cpp = []
+        pairs = []
         sources = []
         for block in cpp_list:
             if block.source not in sources:
                 sources.append(block.source)
         for source in sources:
             these = [b for b in cpp_list if b.source == source]
-            matcher = difflib.SequenceMatcher(None, [b.key for b in remaining], [b.key for b in these], autojunk=False)
             used_cs = set()
             used_cpp = set()
-            for a, b, size in matcher.get_matching_blocks():
-                for offset in range(size):
-                    used_cs.add(a + offset)
-                    used_cpp.add(b + offset)
+            for tag, a1, a2, b1, b2 in ordered_opcodes([b.key for b in remaining], [b.key for b in these]):
+                if tag == "equal":
+                    for offset in range(a2 - a1):
+                        used_cs.add(a1 + offset)
+                        used_cpp.add(b1 + offset)
+                        pairs.append((remaining[a1 + offset], these[b1 + offset]))
+                elif tag == "replace":
+                    # A C++ comment at the C# comment's own place that only adds a Port: note or a listed sentence.
+                    b = b1
+                    for a in range(a1, a2):
+                        for candidate in range(b, b2):
+                            if ordered_extension(remaining[a], these[candidate], phrases):
+                                used_cs.add(a)
+                                used_cpp.add(candidate)
+                                b = candidate + 1
+                                break
             matched_blocks += len(used_cs)
             remaining = [blk for index, blk in enumerate(remaining) if index not in used_cs]
             unmatched_cpp.extend(blk for index, blk in enumerate(these) if index not in used_cpp)
@@ -636,8 +1410,6 @@ def compare(key, cs_path, cpp_paths, listed, renames):
             if excluded(block):
                 allowed_blocks += 1
             elif listed_phrase(block, phrases):
-                allowed_blocks += 1
-            elif any(block.key and block.key in other.key for other in unmatched_cpp):
                 allowed_blocks += 1
             else:
                 reported.append(f"{label} only in C# (or out of order), line {source_text.line_of(cs_text, block.start)}:"
@@ -651,17 +1423,76 @@ def compare(key, cs_path, cpp_paths, listed, renames):
                 continue
             if listed_phrase(block, phrases):
                 continue
-            if any(other.key and other.key in block.key for other in cs_list):
-                continue
-            cpp_text = source_text.read(block.source)
+            cpp_text = cpp_texts[block.source][0]
             reported.append(f"{label} only in C++ (or out of order), {os.path.basename(block.source)} line "
                             f"{source_text.line_of(cpp_text, block.start)}: {quote(block.text)}")
+
+        # A body comment that kept its order but stands before another statement.
+        if label == "comment":
+            for cs_block, cpp_block in pairs:
+                cs_words = anchor_words(cs_blank, cs_block)
+                cpp_text, cpp_blank = cpp_texts[cpp_block.source]
+                cpp_words = anchor_words(cpp_blank, cpp_block)
+                if cs_words and cpp_words and not cs_words & cpp_words:
+                    reported.append(f"comment moved: line {source_text.line_of(cs_text, cs_block.start)} stands before "
+                                    f"`{anchor_text(cs_blank, cs_block)}` in C#, and "
+                                    f"{os.path.basename(cpp_block.source)} line "
+                                    f"{source_text.line_of(cpp_text, cpp_block.start)} before "
+                                    f"`{anchor_text(cpp_blank, cpp_block)}`: {quote(cs_block.text)}")
+
+    # Local names.
+    checked, local_reports = check_local_names(key, cs_text, cs_blank, cs_members, cpp_sources, renames, left_out,
+                                               is_spec, missing_members)
+    reported.extend(local_reports)
+    result["local_names"] = checked
+
+    reported.extend(unreadable)
+    result["pending"] = pending
+    result["stale"] = stale
 
     result["cs_blocks"] = len(cs_blocks)
     result["matched_blocks"] = matched_blocks
     result["allowed_blocks"] = allowed_blocks
     result["reported"] = reported
     return result
+
+
+def ordered_opcodes(first, second):
+    """The opcodes of a longest common subsequence of two lists, in the form difflib gives them. difflib's matcher
+    takes the longest run first, which can pair a constructor with the class's own name across a gap; a longest
+    common subsequence pairs as many items as order allows."""
+    rows, columns = len(first), len(second)
+    lengths = [[0] * (columns + 1) for _ in range(rows + 1)]
+    for i in range(rows - 1, -1, -1):
+        for j in range(columns - 1, -1, -1):
+            if first[i] == second[j]:
+                lengths[i][j] = lengths[i + 1][j + 1] + 1
+            else:
+                lengths[i][j] = max(lengths[i + 1][j], lengths[i][j + 1])
+    pairs = []
+    i = j = 0
+    while i < rows and j < columns:
+        if first[i] == second[j]:
+            pairs.append((i, j))
+            i += 1
+            j += 1
+        elif lengths[i + 1][j] >= lengths[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    opcodes = []
+    a = b = 0
+    for i, j in pairs + [(rows, columns)]:
+        if i > a or j > b:
+            tag = "replace" if i > a and j > b else ("delete" if i > a else "insert")
+            opcodes.append((tag, a, i, b, j))
+        if i < rows and j < columns:
+            if opcodes and opcodes[-1][0] == "equal":
+                opcodes[-1] = ("equal", opcodes[-1][1], i + 1, opcodes[-1][3], j + 1)
+            else:
+                opcodes.append(("equal", i, i + 1, j, j + 1))
+        a, b = i + 1, j + 1
+    return opcodes
 
 
 def listed_phrase(block, rows):
@@ -677,13 +1508,68 @@ def listed_phrase(block, rows):
     return False
 
 
-def collapse(names):
-    """Drops a name that repeats the one before it, as a getter and its setter both read as the property."""
+def collapse(entries):
+    """Reads a C++ getter and the setter after it as the one C# property they port: drops an entry whose name repeats
+    the one before it when the two were spelled differently (GetX then SetX, IsX then SetIsX). Overloads, spelled the
+    same, are kept, so a C# overload the C++ leaves out is reported. Entries are (name, member)."""
     collapsed = []
-    for name in names:
-        if not collapsed or collapsed[-1] != name:
-            collapsed.append(name)
+    previous = None
+    for name, member in entries:
+        if previous and previous[0] == name and previous[1].name != member.name:
+            previous = None
+            continue
+        collapsed.append((name, member))
+        previous = (name, member)
     return collapsed
+
+
+def settle_overloads(opcodes, cs_kept, cs_names, cpp_entries):
+    """Where the C# has more overloads of a name than the C++, the ordered match pairs the C++ member with whichever
+    overload comes first. Pair it instead with the overload whose parameter names it shares, which the port keeps, so
+    the overload reported missing is the one that is."""
+    pairs = {}
+    for tag, a1, a2, b1, b2 in opcodes:
+        if tag == "equal":
+            for offset in range(a2 - a1):
+                pairs[a1 + offset] = b1 + offset
+    unmatched = [a for a in range(len(cs_names)) if a not in pairs]
+    changed = False
+    for a in list(pairs):
+        b = pairs[a]
+        cpp_parameters = set(re.findall(r"\w+", cpp_entries[b][1].parameters))
+        for other in unmatched:
+            if cs_names[other] != cs_names[a] or abs(other - a) > len(cs_names):
+                continue
+            mine = parameter_names(cs_kept[a].parameters)
+            theirs = parameter_names(cs_kept[other].parameters)
+            if len(theirs & cpp_parameters) > len(mine & cpp_parameters):
+                del pairs[a]
+                pairs[other] = b
+                unmatched.remove(other)
+                unmatched.append(a)
+                changed = True
+                break
+    if not changed:
+        return opcodes
+    # Rebuild the opcodes from the pairs, in C# order.
+    result = []
+    a = b = 0
+    for cs_index in sorted(pairs):
+        cpp_index = pairs[cs_index]
+        if cpp_index < b:
+            continue
+        if cs_index > a or cpp_index > b:
+            result.append(("replace", a, cs_index, b, cpp_index))
+        result.append(("equal", cs_index, cs_index + 1, cpp_index, cpp_index + 1))
+        a, b = cs_index + 1, cpp_index + 1
+    if a < len(cs_names) or b < len(cpp_entries):
+        result.append(("replace", a, len(cs_names), b, len(cpp_entries)))
+    return result
+
+
+def parameter_names(parameters):
+    return {match.group(1) for match in (re.search(r"(\w+)\s*(?:=.*)?$", p.strip()) for p in split_top_level(parameters))
+            if match}
 
 
 def quote(text):
