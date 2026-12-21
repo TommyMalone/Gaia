@@ -55,6 +55,7 @@ namespace Gaia::Core::HostSpecs
 
     HostRecordAction::HostRecordAction(AiString name, std::vector<std::string>& selections) : _selections(selections)
     {
+        // Port: _selections is a reference, so it is bound before the body, where the C# sets it after the name.
         SetName(name);
     }
 

@@ -78,13 +78,14 @@ namespace Gaia::Core::HostSpecs
             std::shared_ptr<SpecificationNode> root;
             REQUIRE(loader.TryParse(configurationText, "sniper.xml", root) == true);
 
+            // Port: the two lists the C# makes inline are named locals, since the game owns the lists it writes. They are
+            // declared before the brains, so they outlive the blackboard that names them.
+            std::vector<EntityBase*> targetsInKillZone;
+            std::vector<EntityBase*> threatsOnRetreatRoute;
+
             // The first brain, and the knowledge the host's sensors write for it.
             std::unique_ptr<Brain> first;
             REQUIRE(loader.TryLoadBrain(*root, first, nullptr, &sniper) == true);
-
-            // Port: the two lists the C# makes inline are named locals, since the game owns the lists it writes.
-            std::vector<EntityBase*> targetsInKillZone;
-            std::vector<EntityBase*> threatsOnRetreatRoute;
 
             Brain& original = *first;
             original.GetBlackboard().SetBool("IsUnderFire", false);

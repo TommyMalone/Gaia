@@ -165,6 +165,7 @@ namespace Gaia::Core::HostSpecs
 
             _brain->Update();
 
+            REQUIRE(monitor.GetReasonerMonitors().size() > 0);
             DecisionHistory& history = monitor.GetReasonerMonitors()[0]->GetHistory();
 
             CHECK(history.GetCycleCount() == 1);
