@@ -29,6 +29,11 @@ namespace Gaia::Core::Reasoners
         return _mutableOptions;
     }
 
+    const std::vector<std::unique_ptr<OptionBase>>& ReasonerBase::GetMutableOptions() const
+    {
+        return _mutableOptions;
+    }
+
     ILogSink& ReasonerBase::GetLogSink() const
     {
         return *_logSink;

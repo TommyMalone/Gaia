@@ -51,6 +51,10 @@ namespace Gaia::Core::Reasoners
         /// </remarks>
         std::vector<std::unique_ptr<Options::OptionBase>>& GetMutableOptions();
 
+        // Port only: the const overload, so that a const member, such as SequenceReasoner's IsDone, reads the concrete
+        // list as the C# reads MutableOptions.
+        const std::vector<std::unique_ptr<Options::OptionBase>>& GetMutableOptions() const;
+
         // Not in the pilot: Monitor, the ReasonerMonitor recording this reasoner's decisions.
 
         /// <summary>Where this reasoner reports the decisions it makes.</summary>

@@ -3,7 +3,7 @@
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Options/ConsiderationAndActionOption.h>
-#include <Reasoners/DualUtilityReasoner.h>
+#include <Reasoners/RuleBasedReasoner.h>
 #include <Strings/AiString.h>
 
 #include <memory>
@@ -11,7 +11,7 @@
 namespace Gaia::Core::Tests::Options
 {
     using namespace Gaia::Core::Options;
-    using Gaia::Core::Reasoners::DualUtilityReasoner;
+    using Gaia::Core::Reasoners::RuleBasedReasoner;
     using Gaia::Core::Strings::AiString;
     using Helpers::RecordingLogSink;
 
@@ -43,9 +43,7 @@ namespace Gaia::Core::Tests::Options
             ConsiderationAndActionOption& assembled = *ownedAssembled;
 
             // An assembled option gets its default tuning consideration from its reasoner at enable.
-            // Port: a DualUtilityReasoner stands in for the C#'s RuleBasedReasoner, which is not in the pilot. Both take
-            // Enable from ReasonerBase, which is what supplies the default.
-            DualUtilityReasoner reasoner;
+            RuleBasedReasoner reasoner;
             reasoner.AddOption(std::move(ownedAssembled));
             reasoner.Enable();
 

@@ -11,7 +11,8 @@
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Helpers/StubOption.h>
-#include <Reasoners/DualUtilityReasoner.h>
+#include <Reasoners/RuleBasedReasoner.h>
+#include <Reasoners/SequenceReasoner.h>
 
 #include <memory>
 #include <string>
@@ -24,7 +25,8 @@ namespace Gaia::Core::Tests::Brains
     using Gaia::Core::Blackboards::BrainBlackboard;
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::Entities::Actor;
-    using Gaia::Core::Reasoners::DualUtilityReasoner;
+    using Gaia::Core::Reasoners::RuleBasedReasoner;
+    using Gaia::Core::Reasoners::SequenceReasoner;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
@@ -37,8 +39,6 @@ namespace Gaia::Core::Tests::Brains
     ///     <see cref="RecordAction" />, so what is asserted is which lifecycle calls reached the action rather than anything
     ///     about how the reasoner decided.
     /// </remarks>
-    // Port: the reasoner is a DualUtilityReasoner, since RuleBasedReasoner is not in the pilot. With one always-valid
-    // option of weight 1 every roll lands on it, so it selects as the rule-based reasoner does.
     class BrainSpec
     {
     public:
@@ -56,7 +56,7 @@ namespace Gaia::Core::Tests::Brains
             auto option = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
                                                        MakeOwnedList<ActionBase>(std::move(action)));
 
-            auto reasoner = std::make_unique<DualUtilityReasoner>();
+            auto reasoner = std::make_unique<RuleBasedReasoner>();
             reasoner->AddOption(std::move(option));
             _reasoner = reasoner.get();
 
@@ -74,7 +74,7 @@ namespace Gaia::Core::Tests::Brains
         std::unique_ptr<StringList> _executed;
 
         // Port: the brain owns its reasoner, and the fixture keeps a pointer to read it.
-        DualUtilityReasoner* _reasoner = nullptr;
+        RuleBasedReasoner* _reasoner = nullptr;
         std::unique_ptr<Brain> _brain;
 
         std::unique_ptr<Actor> _guard;
@@ -102,8 +102,8 @@ namespace Gaia::Core::Tests::Brains
         {
             // Port: a brain owns its reasoner, so the fixture's reasoner, which its brain owns, cannot be handed to a
             // second brain. This test builds a reasoner of its own.
-            auto reasoner = std::make_unique<DualUtilityReasoner>();
-            DualUtilityReasoner* handedOver = reasoner.get();
+            auto reasoner = std::make_unique<RuleBasedReasoner>();
+            RuleBasedReasoner* handedOver = reasoner.get();
 
             Brain constructed(std::move(reasoner));
 
@@ -178,7 +178,50 @@ namespace Gaia::Core::Tests::Brains
             CHECK(*_executed == StringList{"Idle.Select", "Idle.Update"});
         }
 
-        // Skipped: EnablesOnlyOnce, which observes a restart through a SequenceReasoner, not in the pilot.
+        TEST_CASE_FIXTURE(BrainSpec, "EnablesOnlyOnce")
+        {
+            // A second Enable must not restart the reasoner. A SequenceReasoner makes that observable, since enabling one
+            // puts it back at its first option. The sequence here is mid-run on Third, having passed its instantaneous
+            // First and Second in the first cycle. A restart would set its position back to First, so stepping on once
+            // Third finishes would land on Second and replay it instead of finishing the sequence.
+            auto firstAction = std::make_unique<RecordAction>("First", *_executed);
+            auto secondAction = std::make_unique<RecordAction>("Second", *_executed);
+            auto thirdAction = std::make_unique<RecordAction>("Third", *_executed, false);
+            RecordAction* thirdActionRead = thirdAction.get();
+
+            auto firstStep = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
+                                                          MakeOwnedList<ActionBase>(std::move(firstAction)));
+            auto secondStep = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
+                                                           MakeOwnedList<ActionBase>(std::move(secondAction)));
+            auto thirdStep = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
+                                                          MakeOwnedList<ActionBase>(std::move(thirdAction)));
+
+            auto sequence = std::make_unique<SequenceReasoner>();
+            sequence->AddOption(std::move(firstStep));
+            sequence->AddOption(std::move(secondStep));
+            sequence->AddOption(std::move(thirdStep));
+
+            Brain brain;
+            brain.SetRootReasoner(std::move(sequence));
+
+            brain.Enable();
+            brain.Update();
+            brain.Update();
+
+            brain.Enable();
+
+            thirdActionRead->SetDone(true);
+            brain.Update();
+
+            CHECK(*_executed ==
+                  StringList{
+                      // @formatter:off
+                      "First.Select", "First.Deselect", "Second.Select", "Second.Deselect", "Third.Select", "Third.Update",
+                      "Third.Update",
+                      "Third.Deselect",
+                      // @formatter:on
+                  });
+        }
 
         TEST_CASE_FIXTURE(BrainSpec, "DoesNothingWithNoReasoner")
         {
