@@ -4,38 +4,45 @@ Written by `cpp/tools/count_specs.py`. A C# test is ported when a C++ test has i
 `// Skipped:` comment in the C++ names it, and missing otherwise. Assertions are counted as statements
 in the source, so a check inside a loop over `[TestCase]` rows counts once on each side.
 
-| Spec file | C# tests | `[TestCase]` rows | C++ tests | Skipped | Missing | C++ only | C# assertions (ported tests) | C++ assertions | Literal differences |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Blackboards/BlackboardSpec | 4 | 0 | 4 | 0 | 0 | 0 | 11 | 11 | 0 |
-| Brains/BrainSpec | 25 | 0 | 11 | 14 | 0 | 0 | 17 | 17 | 0 |
-| Considerations/EntityExistsConsiderationSpec | 8 | 0 | 7 | 1 | 0 | 0 | 12 | 12 | 0 |
-| Considerations/ExecutionHistoryConsiderationSpec | 27 | 0 | 22 | 5 | 0 | 0 | 38 | 38 | 0 |
-| Considerations/TuningConsiderationSpec | 4 | 0 | 1 | 3 | 0 | 0 | 1 | 1 | 0 |
-| Considerations/VariableConsiderationSpec | 18 | 0 | 7 | 11 | 0 | 0 | 12 | 12 | 0 |
-| Considerations/WeightedConsiderationBaseSpec | 6 | 0 | 6 | 0 | 0 | 0 | 10 | 10 | 0 |
-| DataStores/DataStoreBaseSpec | 32 | 0 | 32 | 0 | 0 | 0 | 69 | 69 | 0 |
-| Entities/EntitySpec | 13 | 0 | 13 | 0 | 0 | 0 | 28 | 28 | 0 |
-| Integration/AllocationSpec | 7 | 0 | 3 | 5 | 0 | 1 | 3 | 9 | 1 |
-| Integration/GuardSpec | 9 | 0 | 9 | 0 | 0 | 0 | 9 | 9 | 0 |
-| Options/ConsiderationAndActionOptionSpec | 13 | 0 | 1 | 12 | 0 | 0 | 2 | 2 | 0 |
-| Options/OptionBaseSpec | 7 | 0 | 6 | 1 | 0 | 0 | 6 | 6 | 0 |
-| Reasoners/DualUtilityReasonerSpec | 20 | 0 | 14 | 6 | 0 | 0 | 18 | 18 | 0 |
-| Services/Log/LogSinkSpec | 5 | 0 | 5 | 0 | 0 | 0 | 9 | 9 | 0 |
-| Services/Random/FixedRandomSourceSpec | 5 | 0 | 5 | 0 | 0 | 0 | 10 | 10 | 0 |
-| Services/Random/Xoshiro128RandomSourceSpec | 9 | 0 | 9 | 0 | 0 | 0 | 20 | 20 | 0 |
-| Services/Time/SecondsSpec | 12 | 0 | 11 | 1 | 0 | 0 | 19 | 19 | 0 |
-| Services/Time/SystemTimeSourceSpec | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 1 | 0 |
-| Spatial/RotationSpec | 17 | 0 | 16 | 1 | 0 | 0 | 12 | 12 | 0 |
-| Spatial/Vector3Spec | 2 | 0 | 2 | 0 | 0 | 0 | 9 | 7 | 2 |
-| Strings/AiStringSpec | 3 | 0 | 2 | 1 | 0 | 0 | 8 | 8 | 0 |
-| Strings/AiStringTableSpec | 2 | 0 | 2 | 0 | 0 | 0 | 5 | 5 | 0 |
-| WeightFunctions/BooleanWeightFunctionSpec | 5 | 0 | 2 | 3 | 0 | 0 | 5 | 5 | 0 |
-| WeightFunctions/ConstantWeightFunctionSpec | 11 | 0 | 2 | 9 | 0 | 0 | 7 | 7 | 0 |
-| WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 0 | 15 | 12 | 0 | 0 | 24 | 24 | 0 |
-| WeightFunctions/WeightValuesSpec | 9 | 0 | 7 | 2 | 0 | 0 | 19 | 19 | 0 |
-| Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 |
-| Porting/PortingSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 4 | 0 | 15 | 0 |
-| **Total** | 301 | 0 | 220 | 87 | 0 | 6 | 384 | 405 | 3 |
+| Spec file | C# tests | `[TestCase]` rows | C++ tests | Skipped | Missing | C++ only | C# assertions (ported tests) | C++ assertions | Literal differences | Cannot fail |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Blackboards/BlackboardSpec | 4 | 0 | 4 | 0 | 0 | 0 | 11 | 11 | 0 | 0 |
+| Brains/BrainSpec | 25 | 0 | 11 | 14 | 0 | 0 | 17 | 17 | 0 | 0 |
+| Considerations/EntityExistsConsiderationSpec | 8 | 0 | 7 | 1 | 0 | 0 | 12 | 12 | 0 | 0 |
+| Considerations/ExecutionHistoryConsiderationSpec | 27 | 0 | 22 | 5 | 0 | 0 | 38 | 38 | 0 | 0 |
+| Considerations/TuningConsiderationSpec | 4 | 0 | 1 | 3 | 0 | 0 | 1 | 1 | 0 | 0 |
+| Considerations/VariableConsiderationSpec | 18 | 0 | 7 | 11 | 0 | 0 | 12 | 12 | 0 | 0 |
+| Considerations/WeightedConsiderationBaseSpec | 6 | 0 | 6 | 0 | 0 | 0 | 10 | 10 | 0 | 0 |
+| DataStores/DataStoreBaseSpec | 32 | 0 | 32 | 0 | 0 | 0 | 69 | 69 | 0 | 0 |
+| Entities/EntitySpec | 13 | 0 | 13 | 0 | 0 | 0 | 28 | 28 | 0 | 0 |
+| Integration/AllocationSpec | 7 | 0 | 3 | 5 | 0 | 1 | 3 | 9 | 1 | 0 |
+| Integration/GuardSpec | 9 | 0 | 9 | 0 | 0 | 0 | 9 | 9 | 0 | 0 |
+| Options/ConsiderationAndActionOptionSpec | 13 | 0 | 1 | 12 | 0 | 0 | 2 | 2 | 0 | 0 |
+| Options/OptionBaseSpec | 7 | 0 | 6 | 1 | 0 | 0 | 6 | 6 | 0 | 0 |
+| Reasoners/DualUtilityReasonerSpec | 20 | 0 | 14 | 6 | 0 | 0 | 18 | 18 | 0 | 0 |
+| Services/Log/LogSinkSpec | 5 | 0 | 5 | 0 | 0 | 0 | 9 | 9 | 0 | 0 |
+| Services/Random/FixedRandomSourceSpec | 5 | 0 | 5 | 0 | 0 | 0 | 10 | 10 | 0 | 0 |
+| Services/Random/Xoshiro128RandomSourceSpec | 9 | 0 | 9 | 0 | 0 | 0 | 20 | 20 | 0 | 0 |
+| Services/Time/SecondsSpec | 12 | 0 | 11 | 1 | 0 | 0 | 19 | 19 | 0 | 0 |
+| Services/Time/SystemTimeSourceSpec | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 1 | 0 | 0 |
+| Spatial/RotationSpec | 17 | 0 | 16 | 1 | 0 | 0 | 12 | 12 | 0 | 0 |
+| Spatial/Vector3Spec | 2 | 0 | 2 | 0 | 0 | 0 | 9 | 7 | 2 | 0 |
+| Strings/AiStringSpec | 3 | 0 | 2 | 1 | 0 | 0 | 8 | 8 | 0 | 0 |
+| Strings/AiStringTableSpec | 2 | 0 | 2 | 0 | 0 | 0 | 5 | 5 | 0 | 0 |
+| WeightFunctions/BooleanWeightFunctionSpec | 5 | 0 | 2 | 3 | 0 | 0 | 5 | 5 | 0 | 0 |
+| WeightFunctions/ConstantWeightFunctionSpec | 11 | 0 | 2 | 9 | 0 | 0 | 7 | 7 | 0 | 0 |
+| WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 0 | 15 | 12 | 0 | 0 | 24 | 24 | 0 | 0 |
+| WeightFunctions/WeightValuesSpec | 9 | 0 | 7 | 2 | 0 | 0 | 19 | 19 | 0 | 0 |
+| Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 | 0 |
+| Porting/PortingSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 4 | 0 | 15 | 0 | 0 |
+| **Total** | 301 | 0 | 220 | 87 | 0 | 6 | 384 | 405 | 3 | 0 |
+
+## Assertions that cannot fail
+
+An assertion holding `true ||` or `|| true`, comparing a value with itself, or checking a bare literal,
+and a ported test with no assertion where its C# twin has some.
+
+None.
 
 ## Differences by file
 
