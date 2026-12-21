@@ -1,0 +1,44 @@
+#pragma once
+
+// Port only: this file has no C# twin. It gives doctest the printing and the comparisons NUnit has built in, so a
+// failed check shows the values it compared.
+
+#include <cmath>
+#include <sstream>
+#include <string>
+#include <vector>
+
+#include <doctest.h>
+
+namespace doctest
+{
+    template <>
+    struct StringMaker<std::vector<std::string>>
+    {
+        static String convert(const std::vector<std::string>& values)
+        {
+            std::ostringstream text;
+            text << "{ ";
+
+            for (std::size_t index = 0; index < values.size(); index++)
+            {
+                text << (index == 0 ? "\"" : ", \"") << values[index] << "\"";
+            }
+
+            text << " }";
+            return String(text.str().c_str());
+        }
+    };
+}
+
+namespace Gaia::Core::Tests::Helpers
+{
+    /// <summary>NUnit's Is.EqualTo(expected).Within(tolerance), an absolute tolerance on either side.</summary>
+    inline bool IsWithin(float actual, float expected, float tolerance)
+    {
+        return std::fabs(actual - expected) <= tolerance;
+    }
+
+    /// <summary>A list of texts as a C# array of strings is written, for comparing with a recorded list.</summary>
+    using Strings = std::vector<std::string>;
+}

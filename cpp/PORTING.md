@@ -1,0 +1,208 @@
+# Gaia C++ pilot port: the rules
+
+Written December 20, 2026, from Tommy Malone's decisions in the planning thread. The decisions and their reasons are in the Claude Doc "Gaia in Unreal: catch-up and planning map", https://claude.ai/artifact/DugBd2aQS3w9Q11Tia58rd.
+
+This page is the whole brief for the session that does the port. Commit a copy as `cpp/PORTING.md` in the first commit, and keep its "Calls made" section current.
+
+## The goal
+
+Port the smallest part of `Gaia.Core` that runs the guard, from C# to portable C++, with its specs. The guard is assembled in code, the way `Gaia.Core.Tests/Integration/GuardSpec.cs` assembles it. Nothing is loaded from XML.
+
+The pilot answers two questions for Tommy: what a port costs, and how good it comes out. He decides on the full port from the result. So the work must be honest about both. Do not go past the slice, and do not cut corners inside it.
+
+Tommy does not review this port line by line. Six checks stand in for his review. Each has its own section below.
+
+1. The ported specs pass.
+2. A counting script shows the specs were not weakened.
+3. The C++ guard makes the same choices as the C# guard, cycle for cycle, for the same seeds and the same events.
+4. A names and comments script shows the C# came across whole.
+5. The specs pass under the memory checkers.
+6. A fresh reader, who never saw the porting work, reads each C# file beside its C++ twin.
+
+**Model and effort.** Tommy sized this run on December 20, 2026: Opus at high effort for the port, and Opus at high effort for the fresh read. Do not use another model or effort level.
+
+## The first principle: a literal port
+
+Tommy's words: code structure, variable names and comments are "brought over wholesale" where possible. Port statement by statement. Keep every local variable name, the order of members in each file, the order of statements in each method, and every inline `//` comment at the same spot. Do this even where a C++ habit would be shorter or more idiomatic. Change only what C++ cannot express, and use the one fixed substitute this page gives for it, so the same C# always becomes the same C++.
+
+## Run without asking
+
+Tommy is asleep while this runs. Do not ask him questions and do not post decision cards. Where these rules leave a choice open, take the option closest to the C# and record it under "Calls made" in `cpp/PORTING.md`, with one line on why. Stop and report only if you cannot push, cannot build, or would have to change a C# file.
+
+## What is in the slice
+
+Port these, and whatever they need to compile. Follow the C# dependencies and stop at the edges named below.
+
+| Folder in `Gaia.Core` | Port |
+| --- | --- |
+| Strings | `AiString`, `AiStringTable` |
+| Services/Random | `IRandomSource`, `FixedRandomSource`, `Xoshiro128RandomSource` |
+| Services/Time | `ITimeSource`, `ManualTimeSource`, `Seconds` |
+| Services/Log | `ILogSink`, `LogSeverity`, `LogSinkExtensions`, `NullLogSink`, `TraceLogSink` |
+| Spatial | `Vector3`, `Rotation`, and only the helpers they use |
+| DataStores, Blackboards | all of both folders |
+| Entities | `EntityBase`, `Actor`, and `Contact` or `Threat` only if something in the slice needs them |
+| WeightFunctions | `WeightValues`, `WeightFunctionBase`, `BooleanWeightFunction`, `ConstantWeightFunction`, `FloatSequenceWeightFunction`, `FloatSequenceEntry` |
+| Considerations | `ConsiderationBase`, `ConsiderationSet`, `WeightedConsiderationBase`, `VariableConsiderationBase`, `FloatVariableConsideration`, `EntityExistsConsideration`, `ExecutionHistoryConsideration`, `TuningConsideration`, and the operator enums they use |
+| Actions | `ActionBase` |
+| Options | `OptionBase`, `ConsiderationAndActionOption` |
+| Reasoners | `ReasonerBase`, `DualUtilityReasoner` |
+| Brains | `Brain`, `FaultPolicy` only if it survives the errors rule below |
+
+**The edges.** Leave out everything that exists for loading from a file: `Init`, `OnInit`, `AiCreationData`, `SpecificationNode`, the XML reader, every `Description`, `DescriptionBuilder` and `AttributeDescription`, the factories and `GaiaLoader`. Leave out `Services/Diagnostics` and the brain's monitor. Leave out regions, targets, curves, the group considerations, the other reasoners and the subreasoner action.
+
+Where a ported class drops a member for one of these reasons, leave one comment in its header at that spot: `// Not in the pilot: <member>, <reason>.` The full port fills these in.
+
+## Layout and names
+
+- Everything goes under `cpp/` in the Gaia repository. Do not edit any C# file, `Gaia.sln`, or anything outside `cpp/`, with the one exception under "Building" below.
+- `cpp/Gaia.Core/<Folder>/<Class>.h` and `.cpp` mirror `Gaia.Core/<Folder>/<Class>.cs` one for one. `cpp/Gaia.Core.Tests/` mirrors the C# test project the same way.
+- The header declares the class, with members in the C# order and each doc comment on its declaration. The source file holds the method bodies in the same order, with their inline comments.
+- Anything templated uses a header and an `.inl` file: the header declares, and includes `<Class>.inl` at its end, and the `.inl` holds the template definitions. This is the pattern Tommy knows from his FIEAGameEngine repository (see `source/Library.Shared/RedBlackTree.h` and `.inl` there): the header's last line, after the namespace closes, is `#include "<Class>.inl"`; the `.inl` begins with `#include "<Class>.h"` and opens the same namespace; each definition is written `template <...> inline`. Do not put template bodies in the header itself.
+- Class, struct, enum, method and file names are the C# names, unchanged. Namespaces follow the C# ones in C++ spelling: `Gaia::Core::Reasoners`.
+- A C# property `Name` becomes `GetName()` and, where C# has a setter, `SetName(value)`. A yes-or-no property that already reads as a question, such as `IsEnabled`, `IsDone` or `HasTuning`, keeps its name as the getter, `IsEnabled()`, and its setter is `SetIsEnabled(value)`. A bare `Name()` is not used, since `Actor.Brain` and `EntityBase.Rotation` share their type's name.
+- A C# object initializer becomes the constructor call followed by the same setters in the same order.
+- A C# `internal` member becomes public in C++, under a line `// Internal to the library.` so the specs can reach it as they do in C#.
+- Private fields, parameters and local variables keep their C# names, underscore included.
+
+## Comments
+
+- Carry every doc comment across in its C# form: `///` lines with the `<summary>`, `<remarks>`, `<para>`, `<param>`, `<returns>`, `<see cref>` and `<seealso>` tags as written, and the same words. Keep each "Modular AI" citation.
+- Change a `cref` only where the name it points at changed under these rules, such as a property that became `GetName`.
+- Carry every inline `//` comment across in the same words at the same spot.
+- Some comments describe C# itself: a boxed enumerator, the garbage collector, `InternalsVisibleTo`, a `foreach` that allocates. A wholesale copy would make them false. Reword only those, as little as possible, so they are true of the C++.
+- Keep a running list of every comment you reworded or dropped, in `cpp/PORTING_COMMENTS.md`: the file, the member, the C# text, the C++ text and one line on why. Tommy will have this list reviewed afterwards, so it must be complete. A comment dropped because its member is outside the pilot is not listed.
+
+## The language rules
+
+- **Standard C++20.** No Unreal types, no platform headers, no third-party code in the library. The specs use doctest, one header, vendored under `cpp/third_party/doctest/` with its license.
+- **No exceptions and no RTTI in the library.** Unreal builds its modules without either. No `throw`, `try`, `dynamic_cast` or `typeid`. Where C# tests a type with `is`, use a virtual function or a kind enum.
+- **Errors.** There are three cases.
+  - *Misuse by a programmer* (C# throws `ArgumentException` and similar): a `GAIA_ASSERT(condition, message)` macro defined once in the library. It calls a handler the host can replace. After the assert, the function still returns a safe value, since asserts are compiled out of shipping builds.
+  - *Bad data and expected failure*: as in C#, a message to the log sink and a `false` return.
+  - *A game action that faults*: C# catches it in `Brain.Update` under the fault policy. C++ cannot. Drop the catch, and record what you did with `FaultPolicy` under "Calls made".
+- **Ownership.** C# has a garbage collector. Use these rules.
+  - A brain owns its root reasoner. A reasoner owns its options. An option owns its considerations and actions. A consideration owns its weight functions. Hold these in `std::unique_ptr`.
+  - The game owns what it shares with a brain: entities, entity lists, the world blackboard, the time source, the random source and the log sink. The library holds plain pointers or references to them and never deletes them. Say in the doc comment that the game must keep them alive longer than the brain.
+  - A value type in C# (`struct`) stays a value type.
+- **Nullable.** A nullable reference becomes a pointer that may be null. A nullable value (`Seconds?`) becomes `std::optional`.
+- **Strings.** `string` becomes `std::string`, and `std::string_view` for a parameter that is only read. The C# hashes UTF-16 text. Keep the hash identical for ASCII names, and record under "Calls made" what you did for anything else.
+- **Out parameters.** A C# `out` or `ref` parameter becomes a reference parameter of the same name, in the same position.
+- **Containers.** `List<T>` becomes `std::vector<T>`. Where the C# walks a `Dictionary` and the order can reach a spec or a decision, use a container that keeps insertion order, since that is what the C# gets. Otherwise `std::unordered_map`.
+- **No allocation in a steady cycle.** The C# guarantees it. Keep it: no containers or strings built inside `Update`, `Calculate` or `Think`.
+- **Threads.** A C# `lock` becomes `std::mutex`. `Interlocked` becomes `std::atomic`.
+- **Names that clash inside Unreal or Windows.** Do not define anything called `check`, `verify`, `ensure`, `TEXT`, `PI`, `min` or `max`. Write `(std::min)` and `(std::max)`.
+
+## Rules that keep decisions identical
+
+- Port `Xoshiro128RandomSource` bit for bit, with its seeding.
+- Port the `AiStringTable` hash bit for bit, since names feed seeds.
+- Use `float` where C# uses `float`, and keep the order of every arithmetic expression.
+- Build with floating-point contraction off and without fast-math: `-ffp-contract=off` on GCC and Clang, `/fp:precise` on MSVC.
+
+## The specs
+
+- Port every C# spec that tests a ported class, into a file of the same name. Each fixture becomes a doctest `TEST_SUITE` of the same name, and each test a `TEST_CASE` named as the C# method is. Keep every assertion and never change an expected value. A test that covers only left-out members is skipped.
+- `[TestCase]` rows become a loop or doctest subcases over the same rows. `Assert.Multiple` becomes consecutive checks.
+- A C# test that expects an exception becomes a test that expects the assert handler to be called. The test build installs a handler for that.
+- Port the test helpers the specs need, such as `RecordAction` and `RecordingLogSink`, without their loading parts.
+- Port `Integration/GuardSpec.cs` whole. It is the pilot's target.
+- Add one test with no C# twin: a steady guard cycle allocates nothing. Count calls to a replaced global `operator new` in the test program.
+- Keep a table in `cpp/PORTING.md`: each C# spec file, its test count, the C++ count, and each skipped test with its reason.
+
+## The matching check
+
+1. Install the .NET SDK in the cloud session with `apt-get install -y dotnet-sdk-10.0`. Run the C# specs for the slice first, so you know the reference is green.
+2. Write a small C# console project under `cpp/Reference/GuardTraces/`. It references `Gaia.Core`, is not added to `Gaia.sln`, and assembles the guard as `GuardSpec` does, with the real `Xoshiro128RandomSource`.
+3. It runs a fixed script of events (noises, alarms, threats appearing and leaving, the investigate action finishing) over at least 200 cycles, for at least 20 seeds. Make sure the script holds Investigate and Alarm at the same rank often, so weighted chance is exercised. It writes one text file per seed: per cycle, the selected option and each option's rank and weight.
+4. Commit the trace files under `cpp/Gaia.Core.Tests/Golden/`.
+5. A C++ test builds the same guard, runs the same script, and compares. The selected option must match exactly on every cycle. Ranks and weights must match exactly too. If one differs in the last bit, find out why before loosening anything, and record it.
+
+## The audit scripts
+
+Write both in Python with the standard library only, under `cpp/tools/`. Run them before the final report and commit their output under `cpp/audit/`.
+
+- **`count_specs.py`.** For each ported spec file it counts the tests and the assertions in the C# and in the C++, and lists every literal expected value that appears in one and not the other. A difference is either fixed or explained in `cpp/PORTING.md`.
+- **`compare_names_and_comments.py`.** For each ported C# file it lists, in order, every member and every comment, and checks that the C++ twin has the same members in the same order and the same comment text. Its only allowed differences are the members marked "Not in the pilot", the name changes these rules require, and the comments listed in `cpp/PORTING_COMMENTS.md`. Anything else it reports is fixed.
+
+## The memory checkers
+
+Build the spec program with AddressSanitizer and UndefinedBehaviorSanitizer (`-fsanitize=address,undefined`) on Clang, and run every spec and the matching check under it. C# cannot free an object twice, read past an array or use an object after it is gone. The port can. A finding here is a bug in the port and is fixed, never suppressed.
+
+## The fresh read
+
+When everything above passes, start readers with a fresh context: agents on Opus at high effort, which is what Tommy sized. Use one reader per folder of the slice.
+
+- Give a reader only the C# files, their C++ twins, this page, and the two lists `cpp/PORTING.md` "Calls made" and `cpp/PORTING_COMMENTS.md`. Do not give it your notes, your reasoning or your view of what is fine.
+- Ask it to read each pair side by side and report every place the C++ does something the C# does not, or leaves out something the C# does: a changed condition, a changed order, a lost edge case, a lifetime that can dangle, a comment that no longer matches its code.
+- Write its findings unedited to `cpp/audit/fresh_read.md`. Under each finding add what you did: fixed, with the commit, or not a defect, with the reason. Fix every real one and rerun all the checks.
+
+## Building
+
+- `cpp/CMakeLists.txt` builds the library and the spec program with CMake 3.28. Warnings are errors: `-Wall -Wextra -Wshadow -Wconversion` on GCC and Clang, `/W4` on MSVC.
+- Build and run the specs with both `g++` and `clang++` in the cloud. Also build the library alone with `-fno-exceptions -fno-rtti` to prove it holds.
+- Add `.github/workflows/cpp.yml`, which builds and runs the specs on Windows with MSVC and on Linux. This is the one file outside `cpp/` you may add. If the push of a workflow file is refused, leave it out, say so in the report, and carry on. Tommy will run the Windows check on his PC.
+
+## Commits and the pull request
+
+- Work on the branch your session was given. Before the first commit, fetch `origin/main`. Tommy may push three more commits to main during the run. Before the final report, fetch again and check whether any C# file in the slice changed. If one did, bring the C++ in line.
+- Commit in dependency order: strings and services first, then data stores, weight functions, considerations, actions, options, the reasoner, the brain, the guard spec, the matching check. Each commit builds and passes its specs.
+- A commit message is one sentence saying what the commit does, in the style of the repository's history, with a body where a choice needs explaining.
+- Tommy Malone is the author of each commit. Copy his name and address from the repository's existing commits. Each message ends with a co-author line naming the model that did the port. This replaces the repository's older rule of no attribution, for the C++ and Unreal work only, on his word of December 20, 2026.
+- Open one pull request to `main` when the checks pass. Do not merge it. Tommy merges it himself.
+
+## The report
+
+End with one reply in your thread. Lead with whether all six checks passed. Then give:
+
+- the C# files ported and the C++ lines written, code and specs separately;
+- spec counts, C# against C++, and what was skipped;
+- the matching check's result: seeds, cycles, and any difference found;
+- what the memory checkers and the fresh read found, and how many findings were real;
+- how many comments were reworded, with a link to the list;
+- the calls you made that these rules did not cover;
+- what was harder than a straight translation, and what the full port should do differently;
+- anything about how long the run took or how much it used, as far as you can see it.
+
+Keep the report under 300 words and link the pull request.
+
+## Calls made
+
+Choices these rules left open. Each took the option closest to the C#.
+
+### Layout and form
+
+- **Port support files.** `Gaia.Core/Porting/` holds the few files with no C# twin: `GaiaAssert` (the assert macro and its replaceable handler), `Invariant` (number formatting as .NET formats invariantly) and `Utf16` (reading UTF-8 as the UTF-16 code units C# hashes). The spec program's equivalents are `Main.cpp` and the `Helpers/AssertRecorder`, `Helpers/AllocationCounter` and `Helpers/SpecSupport` files. Keeping them apart keeps every other file a twin of its C# file.
+- **Three comment markers.** `// Not in the pilot: <member>, <reason>.` marks a member left out at the slice's edges, as the rules ask. `// Port only: <member>, <reason>.` marks a member or statement C++ needs that the C# does not have, such as a default constructor, a virtual destructor or the `std::hash` specialization. `// Port: <member>, <how>.` marks a C# member that C++ expresses another way, such as the implicit conversion operator, which becomes a constructor that is not `explicit`. The names script reads all three.
+- **Auto-property backing fields.** A C# auto-property has a hidden backing field. The C++ field is named as C# would name it by hand (`_name` for `Name`) and sits in a `private:` block at the end of the class, under `// Backing field(s) of the auto-properties above.`, so the members above it keep the C# order.
+- **Interfaces** become abstract classes with pure virtual functions and a defaulted virtual destructor. **Static classes** become classes with only static members and a deleted constructor. **Extension methods** (`LogSinkExtensions`) become free functions in the same namespace that take the sink by reference first, since C++ has no extension methods.
+- **Non-nullable references to things the game owns** (a log sink, a time source) are held as pointers and passed in and out as references: `GetLogSink()` returns `ILogSink&` and `SetLogSink(ILogSink&)` takes one, so the C# promise that the property is never null still shows in the types. Nullable references are pointers in both directions.
+- **Defaults the C# makes with `new`.** A `TraceLogSink` holds no state, so every default log sink points at one shared static `TraceLogSink` in the file that needs it. A default that holds state (a `Xoshiro128RandomSource`, a `SystemTimeSource`) is owned by the object in a private member, `_default<Property>`, and the property points at it until the game sets its own.
+- **Enum names.** C# prints an enum value's name in an interpolated string. Each ported enum gets a `ToString(<Enum>)` free function beside it that gives the same name.
+- **Number formatting.** `FormattableString.Invariant` and interpolation of a float or double become `Porting::FormatInvariant`, which gives the shortest round-trip digits, as .NET Core 3.0 and later do, and switches to `E` notation at the same exponents .NET does (checked against .NET 10 for floats and doubles from `1E-05` to `1E+15`). `Seconds.ToString` gives `2.5s`, as in C#.
+- **`Equals(object)` is not ported.** C++ has no common object type to box a value into. `Equals(<Type>)` and the operators are ported. A spec that covers only `Equals(object)` is skipped, and listed in the spec table.
+- **`double.Equals` and `ulong`/`double.GetHashCode`** are written out where the C# calls them, so `Seconds` treats NaN as equal to itself and `AiString.GetHashCode` is the low word XOR the high word, as .NET computes them.
+
+### Errors
+
+- **`GAIA_ASSERT`** is on unless `NDEBUG` is defined, and the CMake option `GAIA_ASSERTS` (on by default) sets it for the library and the specs. The default handler prints the failure to the standard error stream and aborts, as an unhandled exception would end the run. The spec program installs a handler that counts calls instead.
+- **After an assert, a safe value.** Where the C# throws for misuse, the C++ asserts and then returns a value a caller can survive: the empty range's bound from `NextInt(int)`, the lower bound from `NextInt(int, int)`. Each is marked `// Port only:` at the spot.
+- **`<exception cref="...">` tags** keep their text and point their `cref` at `GAIA_ASSERT`, since what the C# throws is what the C++ asserts. The list of comments changes these.
+
+### Strings
+
+- **Text is UTF-8, hashing is UTF-16.** `AiString` takes `std::string_view` (plus `const char*` and `const std::string&`, so a literal or a string converts in one step, as the C# implicit operator lets it). `AiStringTable.ComputeHash` reads the text as the UTF-16 code units C# would hold, without allocating, so every hash is bit for bit the C# hash for any text, ASCII or not. `char.ToLowerInvariant` is matched for A to Z and the Latin-1 capitals U+00C0 to U+00DE (except U+00D7). Other capitals, such as Greek or Cyrillic ones, are not lowered, so a name using them hashes differently from the C# and matches only in the same casing. No name in the slice uses them.
+- **`AiStringTable.Texts`** is a function holding the table as a local static, because `AiString::Empty` is a static in another file that registers its text during static initialization, and C++ does not order static initialization across files. `GetText` returns a `const std::string&` into the table, which never evicts and whose nodes never move, so reading text back allocates nothing.
+- **`TraceLogSink`** writes each entry as one line to `std::clog`, the standard library's log stream, since C++ has no `System.Diagnostics.Trace`. The spec captures it by putting its own buffer in place of `std::clog`'s, as the C# spec attaches a trace listener.
+
+### Services
+
+- **`SystemTimeSource`** is ported, though the slice table does not list it, because `ExecutionHistoryConsideration` makes one as its default `TimeSource`. Its `Stopwatch` becomes `std::chrono::steady_clock`.
+- **`Environment.TickCount`** becomes the steady clock's milliseconds wrapped into an int. The default seed's product is computed in `uint32_t`, since a signed overflow is undefined in C++ where unchecked C# wraps it. The bits come out the same.
+
+### Specs
+
+- **doctest fixtures.** A C# fixture becomes a class of the same name whose constructor runs its `[SetUp]` method and whose destructor runs its `[TearDown]` method, and each test is a `TEST_CASE_FIXTURE` inside a `TEST_SUITE` of the fixture's name. A fixture with no state is a `TEST_SUITE` of plain `TEST_CASE`s.
+- **`Throws.TypeOf<...>()`** becomes `CHECK_ASSERTS(expression)`, which checks that the assert handler was called. **`Throws.Nothing`** becomes `CHECK_NO_ASSERTS(expression)`.
+- **`try` and `finally`** in a spec become the same statements in sequence, since a doctest `CHECK` does not throw.
+- **Lists of expected strings** are `std::vector<std::string>`, compared whole, with a `StringMaker` so a failure prints both lists.
