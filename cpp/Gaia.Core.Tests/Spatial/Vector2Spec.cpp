@@ -83,8 +83,7 @@ namespace Gaia::Core::Tests::Spatial
             CHECK(edge.GetPerpendicular() == Vector2(-1.0f, 2.0f));
             CHECK_MESSAGE(Vector2::Dot(edge, edge.GetPerpendicular()) == 0.0f, "a quarter turn is at right angles");
             CHECK_MESSAGE(Vector2::Dot(edge.GetPerpendicular(), point) == Vector2::Cross(edge, point),
-                          "the dot with the perpendicular is the cross product, so the sign of either says which side "
-                          "of the edge the point lies on");
+                          "the dot with the perpendicular is the cross product, so the sign of either says which side of the edge the point lies on");
         }
     }
 }

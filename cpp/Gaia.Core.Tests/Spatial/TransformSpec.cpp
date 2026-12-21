@@ -161,13 +161,19 @@ namespace Gaia::Core::Tests::Spatial
         TEST_CASE_FIXTURE(TransformSpec, "MirrorsTheLocalTurnUnderAFlippedScale")
         {
             // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
-            const float rows[][3] = {{-1.0f, 1.0f, 1.0f}, {1.0f, -1.0f, 1.0f}, {1.0f, 1.0f, -1.0f}};
-
-            for (const auto& row : rows)
+            struct Row
             {
-                float scaleX = row[0];
-                float scaleY = row[1];
-                float scaleZ = row[2];
+                float scaleX;
+                float scaleY;
+                float scaleZ;
+            };
+            const Row rows[] = {{-1.0f, 1.0f, 1.0f}, {1.0f, -1.0f, 1.0f}, {1.0f, 1.0f, -1.0f}};
+
+            for (const Row& row : rows)
+            {
+                float scaleX = row.scaleX;
+                float scaleY = row.scaleY;
+                float scaleZ = row.scaleZ;
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);

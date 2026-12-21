@@ -15,6 +15,9 @@ Rows in the form of `cpp/PORTING_COMMENTS.md`, for the lead to merge there.
 | Curves/Curve | `AddKeyframe` assert message | `ArgumentException(message, nameof(keyframe))`, which appends " (Parameter 'keyframe')" | The message alone. | GAIA_ASSERT takes one message. A message, not a comment; listed so the change is reviewed. |
 | Tests WeightFunctions/CurveWeightFunctionSpec | `_risingCurve`, `_fallingCurve` | (no comment) | "Port: each curve is held here until a test hands it to the function, which owns it from then on." | Ownership rule. |
 | WeightFunctions/CurveWeightFunction | `SetAddendCurve`, `SetMultiplierCurve` | (none) | Repeat the summary and add "Port: the function owns the curve, and frees the one it held before." | Ownership rule. |
+| Targets/SelfTarget | `SetSelf` | (none) | Repeats the summary and adds "Port: the game owns the actor, and keeps it alive for as long as the target names it." | Ownership rule. |
+| Targets/ByNameTarget | `SetDataStore` | (none) | Repeats the summary and adds "Port: the game owns the store, and keeps it alive for as long as the target searches it." | Ownership rule. |
+| Tests Targets/TargetSpec | `ReportsTheSamePositionFromBothQuestions` | (the assert's message, `target.GetType().Name`) | "Pending loading: the message, target.GetType().Name, which needs IAiComponent's GetTypeName." | The message is left out until GetTypeName exists; a message, not a comment, listed so it is put back. |
 
 ## Exception tags
 
