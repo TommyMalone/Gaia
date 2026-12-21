@@ -38,6 +38,17 @@ What it allows, and nothing else:
 - an <exception> tag whose cref names GAIA_ASSERT, the blanket change PORTING_COMMENTS.md describes;
 - the renames listed in RENAMES below, each logged in cpp/PORTING.md "Calls made".
 
+Local names: every parameter and local of a ported C# member (declarations, out variables, pattern variables,
+deconstructions, lambda parameters) must appear, with the same name, in its C++ twin: the C++ overload with as many
+parameters, read from its definition where it has one, or every getter and setter of a property. In a spec file a
+test's twin is the doctest test of its name, every private field of the fixture must be a C++ field of the same name,
+and every other fixture member must have a C++ member of its name. A member reported missing is not read again here.
+The differences allowed are listed by name in ALLOWED_LOCALS and ALLOWED_FIXTURE_MEMBERS, each with its reason. In
+library files a private field is a member, compared in order with the rest.
+
+Overloads: a C# overload is its own member, so an overload the C++ leaves out is reported with its parameters. Only a
+C++ getter and the setter after it read as one name.
+
 Comments are matched in order only. A C# comment whose words appear elsewhere in the twin file, out of order, is
 reported, both where the C# has it and where the C++ has it. A body comment that keeps its order but stands before
 another statement is reported too: each matched line comment is compared by its anchor, the identifiers of the code
@@ -83,16 +94,17 @@ def main():
     summary = ["# Members and comments, C# against C++", "",
                "Written by `cpp/tools/compare_names_and_comments.py`. Members are compared for library files and spec",
                "helpers; spec files' tests are compared by `count_specs.py`. \"Allowed\" counts the differences the",
-               "script's rules accept; \"Reported\" counts the rest, each listed below.", "",
-               "| File | C# members | Matched | Allowed | C# comment blocks | Matched | Allowed | Reported |",
-               "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+               "script's rules accept; \"Local names\" counts the parameters, locals and spec fixture fields",
+               "checked; \"Reported\" counts the rest, each listed below.", "",
+               "| File | C# members | Matched | Allowed | C# comment blocks | Matched | Allowed | Local names | Reported |",
+               "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     details = []
-    totals = [0] * 7
+    totals = [0] * 8
 
     for key, cs_path, cpp_paths in pairs:
         result = compare(key, cs_path, cpp_paths, listed, RENAMES.get(key, {}))
         row = [result["cs_members"], result["matched_members"], result["allowed_members"], result["cs_blocks"],
-               result["matched_blocks"], result["allowed_blocks"], len(result["reported"])]
+               result["matched_blocks"], result["allowed_blocks"], result["local_names"], len(result["reported"])]
         totals = [a + b for a, b in zip(totals, row)]
         summary.append(f"| {key} | " + " | ".join(str(v) for v in row) + " |")
         if result["reported"]:
@@ -110,8 +122,8 @@ def main():
     os.makedirs(os.path.dirname(output), exist_ok=True)
     with open(output, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(summary).rstrip() + "\n")
-    print(f"{len(pairs)} file pairs compared, {totals[6]} differences reported; written to {os.path.relpath(output)}")
-    return 1 if totals[6] else 0
+    print(f"{len(pairs)} file pairs compared, {totals[7]} differences reported; written to {os.path.relpath(output)}")
+    return 1 if totals[7] else 0
 
 
 def find_pairs():
@@ -367,8 +379,8 @@ def member_name(header):
 def with_parameters(member, header):
     paren = header.find("(")
     if paren >= 0:
-        close = header.rfind(")")
-        member.parameters = header[paren + 1:close].strip()
+        close = source_text.matching_paren(header, paren)
+        member.parameters = header[paren + 1:close - 1].strip()
     return member
 
 
@@ -651,6 +663,282 @@ def is_test(cs_text, member):
 
 
 # ----------------------------------------------------------------------------------------------------------------
+# Local names
+
+# C# words that can stand where a declaration's type or name would, and are never a local's name.
+CS_KEYWORDS = set("""abstract as base bool break byte case catch char checked class const continue decimal default
+delegate do double else enum event explicit extern false finally fixed float for foreach goto if implicit in int
+interface internal is lock long namespace new null object operator out override params private protected public
+readonly ref return sbyte sealed short sizeof stackalloc static string struct switch this throw true try typeof uint
+ulong unchecked unsafe ushort using virtual void volatile while var get set nameof when and or not init required
+record with global yield await async scoped let""".split())
+
+# Names the C++ may leave out or spell otherwise, each with its reason. A key is a name alone, for a rule that holds
+# in every file, or (file, member, name) for one place.
+ALLOWED_LOCALS = {
+    "_": "the C# discard (`out _`, `_ =`), which C++ cannot write; the port names a local the code never reads, as "
+         "\"Out parameters in specs\" under \"Calls made\" says",
+    ("Gaia.Core.Tests/Integration/AllocationSpec", "MeasureEntryWalks", "entry"):
+        "the foreach's loop variable, which the C# never reads; a walk over a store is a MoveNext loop on its "
+        "enumerator, named walk (\"DataStoreEntryEnumerator\" under \"Calls made\")",
+    ("Gaia.Core.Tests/Reasoners/DualUtilityReasonerSpec", "BuildReasoner", "neutralTuning"):
+        "the one tuning the C# shares between both options; an option owns its considerations, so the C++ makes one in "
+        "each (\"DualUtilityReasonerSpec\" under \"Calls made\")",
+}
+
+# Spec fixture members the C++ fixture does not have, each with its reason, keyed (file, member).
+ALLOWED_FIXTURE_MEMBERS = {
+    ("Gaia.Core.Tests/Services/Log/LogSinkSpec", "Write"):
+        "a member of the C# trace listener; the C++ captures std::clog with a stream buffer instead (\"TraceLogSink\" "
+        "under \"Strings\" and \"LogSinkSpec's capture\" under \"After the fresh read\" in \"Calls made\")",
+    ("Gaia.Core.Tests/Services/Log/LogSinkSpec", "WriteLine"):
+        "a member of the C# trace listener, as Write above",
+}
+
+CS_DECLARATION = re.compile(
+    r"(?:^|(?<=[;{}(]))\s*(?:(?:const|ref|readonly|scoped|using|await)\s+)*"
+    r"(?P<type>[A-Za-z_][\w.]*(?:\s*<[^;{}()=]*?>)?(?:\s*\[[\s,]*\])*\??)\s+(?P<name>[A-Za-z_]\w*)\s*(?==[^=>]|;|,|\bin\b)")
+CS_OUT = re.compile(r"\bout\s+(?:var\s+|[\w.]+(?:<[^;{}()]*?>)?(?:\[\])?\??\s+)?(?P<name>[A-Za-z_]\w*)\b(?!\s*[.(\[])")
+CS_PATTERN = re.compile(
+    r"\b(?:is|case)\s+(?:not\s+)?(?P<type>[A-Za-z_][\w.]*(?:<[^;{}()]*?>)?|\{[^{}]*\})\s+(?P<name>[A-Za-z_]\w*)\b")
+CS_LAMBDA_ONE = re.compile(r"(?:^|(?<=[(,=]))\s*(?P<name>[A-Za-z_]\w*)\s*=>")
+CS_LAMBDA_LIST = re.compile(r"\((?P<names>[\w\s,]*)\)\s*=>")
+CS_DECONSTRUCTION = re.compile(r"\bvar\s*\((?P<names>[\w\s,]+)\)")
+
+
+def split_top_level(text, separator=","):
+    """Splits at separators outside (), <>, [] and {}."""
+    pieces = []
+    depth = 0
+    current = []
+    for ch in text:
+        if ch in "(<[{":
+            depth += 1
+        elif ch in ")>]}":
+            depth -= 1
+        if ch == separator and depth == 0:
+            pieces.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    pieces.append("".join(current))
+    return [piece.strip() for piece in pieces if piece.strip()]
+
+
+def csharp_parameter_names(parameters):
+    names = []
+    for parameter in split_top_level(parameters):
+        parameter = re.sub(r"\[[^\]]*\]", " ", parameter).split("=")[0].strip()
+        match = re.search(r"([A-Za-z_]\w*)\s*$", parameter)
+        if match and len(parameter.split()) > 1 and match.group(1) not in CS_KEYWORDS:
+            names.append(match.group(1))
+    return names
+
+
+def csharp_local_names(body):
+    """The locals a C# body declares, in order: declarations, out variables, pattern variables, deconstructions
+    and lambda parameters. body is masked text, so no comment or string can hold a name."""
+    found = []
+    for match in CS_DECLARATION.finditer(body):
+        if match.group("type").split(".")[0] not in CS_KEYWORDS or match.group("type") in ("var", "string", "bool",
+                                                                                           "int", "float", "double",
+                                                                                           "uint", "ulong", "long",
+                                                                                           "object", "char", "byte"):
+            found.append((match.start("name"), match.group("name")))
+    for pattern in (CS_OUT, CS_PATTERN, CS_LAMBDA_ONE):
+        for match in pattern.finditer(body):
+            found.append((match.start("name"), match.group("name")))
+    for pattern in (CS_LAMBDA_LIST, CS_DECONSTRUCTION):
+        for match in pattern.finditer(body):
+            for piece in split_top_level(match.group("names")):
+                words = piece.split()
+                if words:
+                    found.append((match.start("names"), words[-1]))
+    names = []
+    for _, name in sorted(found):
+        if name not in CS_KEYWORDS and name not in names:
+            names.append(name)
+    return names
+
+
+CPP_NOT_FUNCTIONS = {"if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "decltype", "static_assert",
+                     "noexcept", "requires", "TEST_SUITE", "TEST_CASE", "TEST_CASE_FIXTURE", "SUBCASE", "defined"}
+CPP_FUNCTION = re.compile(r"(?<![\w.>])(?P<name>~?[A-Za-z_]\w*(?:\s*::\s*~?[A-Za-z_]\w*)*|operator\s*[^\w\s(]+)\s*\(")
+CPP_TEST_HEAD = re.compile(r"\bTEST_CASE(?:_FIXTURE)?\s*\(\s*(?:[\w:]+\s*,\s*)?\"([^\"]+)\"")
+
+
+def cpp_definitions(text, blank):
+    """Every function body in a C++ file, as (name, start, end, parameters), and every doctest test as ("test:" + its
+    name, start, end, ""). Bodies inside a body found already (lambdas, local classes) belong to it."""
+    found = []
+    taken_until = -1
+    for match in CPP_FUNCTION.finditer(blank):
+        if match.start() < taken_until:
+            continue
+        name = re.sub(r"\s+", "", match.group("name"))
+        last = name.split("::")[-1]
+        if last in CPP_NOT_FUNCTIONS:
+            continue
+        open_paren = match.end() - 1
+        after = source_text.matching_paren(blank, open_paren)
+        body = cpp_body_start(blank, after)
+        if body is None:
+            continue
+        end = source_text.matching_brace(blank, body)
+        found.append((last, match.start(), end, blank[open_paren + 1:after - 1]))
+        taken_until = end
+    for match in CPP_TEST_HEAD.finditer(text):
+        if blank[match.start()] == " ":
+            continue
+        open_paren = text.find("(", match.start())
+        after = source_text.matching_paren(blank, open_paren)
+        body = blank.find("{", after)
+        if body >= 0:
+            found.append(("test:" + match.group(1), match.start(), source_text.matching_brace(blank, body), ""))
+    return found
+
+
+CPP_QUALIFIER = re.compile(r"(?:(?:const|override|final|noexcept|volatile|mutable)\b|&&|&)")
+
+
+def cpp_body_start(blank, position):
+    """Where a function body opens after its parameter list, past qualifiers and an initializer list, or None when
+    the declaration ends without a body."""
+    k = position
+    length = len(blank)
+    while True:
+        while k < length and blank[k].isspace():
+            k += 1
+        word = CPP_QUALIFIER.match(blank, k)
+        if word and word.end() > k:
+            k = word.end()
+            continue
+        break
+    if blank.startswith("->", k):
+        while k < length and blank[k] not in "{;=":
+            k += 1
+    if k < length and blank[k] == ":" and not blank.startswith("::", k):
+        k += 1
+        while k < length:
+            while k < length and blank[k].isspace():
+                k += 1
+            name = re.compile(r"[\w:<>,\s]*?(?=[({])").match(blank, k)
+            if not name:
+                return None
+            k = name.end()
+            k = (source_text.matching_paren(blank, k) if blank[k] == "(" else source_text.matching_brace(blank, k))
+            while k < length and blank[k].isspace():
+                k += 1
+            if k < length and blank[k] == ",":
+                k += 1
+                continue
+            break
+    return k if k < length and blank[k] == "{" else None
+
+
+def cpp_names_by_member(cpp_sources, renames):
+    """For each member name (Get and Set removed, renames applied), its C++ declarations and bodies, each as
+    (parameter count, has a body, identifiers); and the names of every C++ data member, for private fields."""
+    pieces = {}
+    fields = set()
+    for path, text, blank, comments in cpp_sources:
+        for member in cpp_header_members(text, blank, comments):
+            if member.origin == "member":
+                key = normalize_member(member.name, renames)
+                pieces.setdefault(key, []).append((len(split_top_level(member.parameters)), False,
+                                                   set(re.findall(r"[A-Za-z_]\w*", blank[member.start:member.end]))))
+                fields.add(member.name)
+        for name, start, end, parameters in cpp_definitions(text, blank):
+            key = name if name.startswith("test:") else normalize_member(name, renames)
+            pieces.setdefault(key, []).append((len(split_top_level(parameters)), True,
+                                               set(re.findall(r"[A-Za-z_]\w*", blank[start:end]))))
+    return pieces, fields
+
+
+def twin_identifiers(pieces, cs_parameter_count):
+    """The identifiers of a C# member's C++ twin. A method's twin is the C++ overload with as many parameters, read
+    from its body where it has one (so a parameter renamed in the definition is found though the header declares the
+    C# name), or from its declaration where it has none (an abstract member). A property's twin is every getter and
+    setter of its name."""
+    if cs_parameter_count is not None:
+        same = [p for p in pieces if p[0] == cs_parameter_count]
+        if same:
+            pieces = [p for p in same if p[1]] or same
+    names = set()
+    for _, _, identifiers in pieces:
+        names |= identifiers
+    return names
+
+
+def csharp_member_names(cs_text, cs_blank, member):
+    """A C# member's parameters and locals."""
+    head_end = member.end
+    body = cs_blank.find("{", member.start, member.end)
+    arrow = cs_blank.find("=>", member.start, member.end)
+    if arrow >= 0 and (body < 0 or arrow < body):
+        body = arrow
+    head_end = body if body >= 0 else member.end
+    names = [("parameter", name) for name in csharp_parameter_names(member.parameters)]
+    if body >= 0:
+        names.extend(("local", name) for name in csharp_local_names(cs_blank[body:member.end]))
+    return names
+
+
+def is_private_field(cs_blank, member):
+    """A field declared private, or with no access word, which C# reads as private."""
+    head = source_text.normalize_space(re.sub(r"\[[^\]]*\]", " ", cs_blank[member.start:member.end]))
+    if "(" in head.split("=")[0] or "{" in head.split("=")[0] or "=>" in head:
+        return False
+    words = head.split("=")[0].split()
+    if any(w in ("public", "internal", "protected", "event", "const") for w in words):
+        return False
+    return True
+
+
+def check_local_names(key, cs_text, cs_blank, cs_members, cpp_sources, renames, left_out, is_spec, missing_members):
+    """Reports each parameter, local and (in spec files) private field of a ported C# member that its C++ twin does
+    not hold under the same name. A member reported missing is not read. Returns (names checked, report lines)."""
+    identifiers, fields = cpp_names_by_member(cpp_sources, renames)
+    checked = 0
+    reported = []
+    types = [m for m in cs_members if m.origin == "type"]
+    for member in cs_members:
+        if member.origin != "member" or member.name in left_out or member in missing_members:
+            continue
+        if any(t.name in left_out and t.start <= member.start < t.end for t in types):
+            continue
+        line = source_text.line_of(cs_text, member.start + len(cs_blank[member.start:member.end]) -
+                                   len(cs_blank[member.start:member.end].lstrip()))
+        is_method = "(" in cs_blank[member.start:member.end].split("{")[0].split("=>")[0]
+        if is_spec and is_test(cs_text, member):
+            twin = identifiers.get("test:" + member.name)
+        else:
+            twin = identifiers.get(normalize_member(member.name, {}))
+        if twin is not None:
+            twin = twin_identifiers(twin, len(split_top_level(member.parameters)) if is_method else None)
+        if twin is None:
+            if is_spec and not is_test(cs_text, member) and not (member.parameters == "" and
+                                                                 is_private_field(cs_blank, member)) \
+                    and (key, member.name) not in ALLOWED_FIXTURE_MEMBERS:
+                reported.append(f"fixture member `{member.name}` (line {line}) has no C++ member of that name")
+            if is_spec and is_private_field(cs_blank, member) and "(" not in member.name:
+                checked += 1
+                if member.name not in fields and not allowed_local(key, member.name, member.name):
+                    reported.append(f"private field `{member.name}` (line {line}) is not a C++ field of that name")
+            continue
+        for kind, name in csharp_member_names(cs_text, cs_blank, member):
+            checked += 1
+            if name in twin or allowed_local(key, member.name, name):
+                continue
+            reported.append(f"{kind} `{name}` of `{member.name}` (line {line}) is not in its C++ twin")
+    return checked, reported
+
+
+def allowed_local(key, member, name):
+    return name in ALLOWED_LOCALS or (key, member, name) in ALLOWED_LOCALS
+
+
+# ----------------------------------------------------------------------------------------------------------------
 # One pair
 
 def compare(key, cs_path, cpp_paths, listed, renames):
@@ -704,9 +992,13 @@ def compare(key, cs_path, cpp_paths, listed, renames):
             member.name = member.name + "(" + member.parameters + ")"
             left_out.add(member.name)
     excluded_ranges = [(m.start, m.end) for m in cs_members if m.name in left_out]
+    missing_members = []
     if not is_spec:
-        cs_names = collapse([normalize_member(m.name, {}) for m in cs_members if m.name not in left_out])
-        cpp_names = collapse([normalize_member(m.name, renames) for m in cpp_kept])
+        cs_kept = [m for m in cs_members if m.name not in left_out]
+        cs_names = [normalize_member(m.name, {}) for m in cs_kept]
+        # An overloaded name is reported with its parameters, so the report says which overload.
+        cs_shown = [n + ("(" + m.parameters + ")" if cs_names.count(n) > 1 else "") for n, m in zip(cs_names, cs_kept)]
+        cpp_names = collapse([(normalize_member(m.name, renames), m.name) for m in cpp_kept])
         result["cs_members"] = len(cs_names) + len([m for m in cs_members if m.name in left_out])
         result["allowed_members"] = len([m for m in cs_members if m.name in left_out])
         matcher = difflib.SequenceMatcher(None, cs_names, cpp_names, autojunk=False)
@@ -716,7 +1008,8 @@ def compare(key, cs_path, cpp_paths, listed, renames):
                 matched += a2 - a1
                 continue
             if a2 > a1:
-                reported.append("member only in C# (or out of order): " + ", ".join(f"`{n}`" for n in cs_names[a1:a2]))
+                reported.append("member only in C# (or out of order): " + ", ".join(f"`{n}`" for n in cs_shown[a1:a2]))
+                missing_members.extend(cs_kept[a1:a2])
             if b2 > b1:
                 reported.append("member only in C++ (or out of order): " + ", ".join(f"`{n}`" for n in cpp_names[b1:b2]))
         result["matched_members"] = matched
@@ -787,6 +1080,9 @@ def compare(key, cs_path, cpp_paths, listed, renames):
         for block in remaining:
             if excluded(block):
                 allowed_blocks += 1
+            elif any(m.start <= block.start < m.end for m in missing_members):
+                # Reported with its member above.
+                continue
             elif listed_phrase(block, phrases):
                 allowed_blocks += 1
             else:
@@ -818,6 +1114,12 @@ def compare(key, cs_path, cpp_paths, listed, renames):
                                     f"{source_text.line_of(cpp_text, cpp_block.start)} before "
                                     f"`{anchor_text(cpp_blank, cpp_block)}`: {quote(cs_block.text)}")
 
+    # Local names.
+    checked, local_reports = check_local_names(key, cs_text, cs_blank, cs_members, cpp_sources, renames, left_out,
+                                               is_spec, missing_members)
+    reported.extend(local_reports)
+    result["local_names"] = checked
+
     result["cs_blocks"] = len(cs_blocks)
     result["matched_blocks"] = matched_blocks
     result["allowed_blocks"] = allowed_blocks
@@ -839,11 +1141,17 @@ def listed_phrase(block, rows):
 
 
 def collapse(names):
-    """Drops a name that repeats the one before it, as a getter and its setter both read as the property."""
+    """Reads a C++ getter and the setter after it as the one C# property they port: drops a name that repeats the
+    one before it when the two were spelled differently (GetX then SetX, IsX then SetIsX). Overloads, spelled the same,
+    are kept, so a C# overload the C++ leaves out is reported."""
     collapsed = []
-    for name in names:
-        if not collapsed or collapsed[-1] != name:
-            collapsed.append(name)
+    previous = None
+    for name, spelled in names:
+        if previous and previous[0] == name and previous[1] != spelled:
+            previous = None
+            continue
+        collapsed.append(name)
+        previous = (name, spelled)
     return collapsed
 
 
