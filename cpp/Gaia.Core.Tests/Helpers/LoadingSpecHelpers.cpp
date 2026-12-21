@@ -1,5 +1,7 @@
 #include "Helpers/LoadingSpecHelpers.h"
 
+#include <doctest.h>
+
 #include <Specifications/XmlSpecificationReader.h>
 
 namespace Gaia::Core::Tests::Helpers
@@ -13,9 +15,11 @@ namespace Gaia::Core::Tests::Helpers
                                                                        RecordingLogSink& logSink)
     {
         XmlSpecificationReader reader(logSink);
+        // Port only: the local the C# declares inside the call as out SpecificationNode? root.
         std::shared_ptr<SpecificationNode> root;
         reader.TryRead(snippet, "guard.xml", root);
 
+        REQUIRE(root != nullptr);
         auto factories = std::make_unique<FactorySet>();
         AiCreationData creationData(*root, *factories);
         creationData.SetLogSink(logSink);

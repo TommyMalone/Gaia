@@ -27,13 +27,7 @@ namespace Gaia::Core::Tests::Helpers
 
     /// <summary>Reads a whole field as a number, false when any of it is not part of one.</summary>
     template <typename TNumber>
-    bool Parse(const std::string& field, TNumber& value)
-    {
-        const char* last = field.data() + field.size();
-        std::from_chars_result result = std::from_chars(field.data(), last, value);
-
-        return result.ec == std::errc() && result.ptr == last;
-    }
+    bool Parse(const std::string& field, TNumber& value);
 
     /// <summary>
     ///     True when both fields read back as the same number, bit for bit. The C# and the C++ need not write a
@@ -41,14 +35,7 @@ namespace Gaia::Core::Tests::Helpers
     ///     the same, so the line it sits on is reported.
     /// </summary>
     template <typename TNumber, typename TBits>
-    bool SameNumber(const std::string& expected, const std::string& actual)
-    {
-        TNumber expectedValue{};
-        TNumber actualValue{};
-
-        return Parse(expected, expectedValue) && Parse(actual, actualValue) && std::isfinite(expectedValue) &&
-               std::bit_cast<TBits>(expectedValue) == std::bit_cast<TBits>(actualValue);
-    }
+    bool SameNumber(const std::string& expected, const std::string& actual);
 
     /// <summary>True when both fields read back as the same float, bit for bit, and the expected one is finite.</summary>
     bool SameFloat(const std::string& expected, const std::string& actual);
@@ -92,3 +79,5 @@ namespace Gaia::Core::Tests::Helpers
     /// </summary>
     bool SameFields(const std::string& expected, const std::string& actual, const std::vector<FieldKind>& kinds);
 }
+
+#include "Helpers/TraceComparison.inl"

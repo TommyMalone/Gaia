@@ -47,11 +47,13 @@ namespace Gaia::Core::Tests::Helpers
         ///     Creates an action a spec registers on a <see cref="FactorySet" /> for loading to build by type name, appending
         ///     to the given log under its loaded Name.
         /// </summary>
+        /// <remarks>Port: the spec owns the list, and keeps it alive longer than the action.</remarks>
         /// <param name="log">The shared list every lifecycle call is appended to. The spec owns it and reads it back.</param>
         explicit RecordAction(std::vector<std::string>& log);
 
         // Internal to the library.
         /// <summary>Creates an action that appends to the given log under the given name.</summary>
+        /// <remarks>Port: the spec owns the list, and keeps it alive longer than the action.</remarks>
         /// <param name="name">The prefix each recorded entry is written with, as name.Phase.</param>
         /// <param name="log">The shared list every lifecycle call is appended to. The spec owns it and reads it back.</param>
         /// <param name="isDone">
