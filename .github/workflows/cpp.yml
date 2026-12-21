@@ -68,8 +68,14 @@ jobs:
     name: Windows, MSVC
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      # The values check compares MSVC with .NET on the same machine, since both call the UCRT for MathF.Sin and the rest.
+      - name: Write the values golden files with .NET on Windows
+        run: dotnet run --project cpp/Reference/DotNetValues -c Release -- "${{ runner.temp }}/values-windows"
       - name: Configure
-        run: cmake -S cpp -B build
+        run: cmake -S cpp -B build "-DGAIA_VALUES_GOLDEN_DIRECTORY=${{ runner.temp }}/values-windows"
       - name: Build
         run: cmake --build build --config Debug --parallel
       - name: Run the specs

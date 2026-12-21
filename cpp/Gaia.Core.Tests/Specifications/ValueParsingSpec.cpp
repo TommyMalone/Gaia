@@ -29,7 +29,7 @@ namespace Gaia::Core::Tests::Specifications
         /// <summary>The choice the text matches, as the list spells it, or null when it matches none.</summary>
         inline std::optional<std::string> MatchOf(std::string_view text, const std::vector<std::string>& choices)
         {
-            std::string choice;
+            std::string_view choice;
             return ValueParsing::TryMatchChoice(text, choices, choice) ? std::optional<std::string>(choice)
                                                                        : std::nullopt;
         }
@@ -54,7 +54,7 @@ namespace Gaia::Core::Tests::Specifications
                 float ignoredPitch{};
                 float ignoredYaw{};
                 float ignoredRoll{};
-                std::string ignoredChoice;
+                std::string_view ignoredChoice;
 
                 // No function takes a sink and the spec makes none, so a function has nothing to report to. The text
                 // ture is true misspelled, and the empty text is an attribute typed with nothing between its quotes.

@@ -355,7 +355,7 @@ namespace Gaia::Core::Tests::Porting
     ValuesResult CompareValues(const ValuesItem& item)
     {
         ValuesResult result;
-        std::string path = std::string(GAIA_GOLDEN_DIRECTORY) + "/values/" + item.Name + ".txt";
+        std::string path = std::string(GAIA_VALUES_GOLDEN_DIRECTORY) + "/" + item.Name + ".txt";
         std::ifstream file(path, std::ios::binary);
 
         if (!file)

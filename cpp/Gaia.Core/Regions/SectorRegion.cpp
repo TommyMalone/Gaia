@@ -109,7 +109,7 @@ namespace Gaia::Core::Regions
 
     void SectorRegion::SetHalfHeight(float value)
     {
-        _halfHeight = std::fabs(value);
+        _halfHeight = Porting::Abs(value);
     }
 
     bool SectorRegion::OnInit(AiCreationData& creationData)
@@ -171,7 +171,7 @@ namespace Gaia::Core::Regions
         float squaredDistance = point.GetSquaredMagnitude();
 
         // Height is local Y, so the half height takes the tolerance along it.
-        if (std::fabs(height) > _halfHeight + GetToleranceAlongAxes().GetY() ||
+        if (Porting::Abs(height) > _halfHeight + GetToleranceAlongAxes().GetY() ||
             squaredDistance > MathHelpers::SquaredReach(GetRange(), GetToleranceInPlane()))
         {
             return false;
@@ -208,7 +208,7 @@ namespace Gaia::Core::Regions
         // half-angle's sine and cosine. The side's nearest point to it is the point's projection onto the side,
         // held between Origin and Range, so a point past either end is measured from that end, as PolygonRegionBase
         // measures a footprint's edge.
-        Vector2 folded(std::fabs(point.GetX()), point.GetY());
+        Vector2 folded(Porting::Abs(point.GetX()), point.GetY());
         Vector2 alongTheSide(_sineOfHalfAngle, _cosineOfHalfAngle);
         float distanceAlong = Porting::Max(Porting::Min(Vector2::Dot(folded, alongTheSide), GetRange()), 0.0f);
         float tolerance = GetToleranceInPlane();

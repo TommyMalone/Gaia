@@ -79,7 +79,7 @@ namespace Gaia::Core::Regions
 
     void CapsuleRegion::SetRadius(float value)
     {
-        _radius = std::fabs(value);
+        _radius = Porting::Abs(value);
     }
 
     bool CapsuleRegion::OnInit(AiCreationData& creationData)

@@ -81,7 +81,7 @@ namespace Gaia::Core::Spatial
         float yaw;
         float roll;
 
-        if (std::fabs(sinPitch) >= GimbalLockThreshold)
+        if (Porting::Abs(sinPitch) >= GimbalLockThreshold)
         {
             pitch = sinPitch > 0.0f ? std::numbers::pi_v<float> * 0.5f : -std::numbers::pi_v<float> * 0.5f;
             yaw = std::atan2(-2.0f * (GetX() * GetZ() - GetW() * GetY()), 1.0f - 2.0f * (GetY() * GetY() + GetZ() * GetZ()));

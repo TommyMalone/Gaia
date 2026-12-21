@@ -2,13 +2,15 @@
 
 #include <cmath>
 
+#include "Porting/Numbers.h"
+
 namespace Gaia::Core::Spatial
 {
     using Services::Random::IRandomSource;
 
     float MathHelpers::SquaredReach(float radius, float tolerance)
     {
-        float reach = std::fabs(radius) + tolerance;
+        float reach = Porting::Abs(radius) + tolerance;
 
         return reach * reach;
     }

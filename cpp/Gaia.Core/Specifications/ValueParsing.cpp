@@ -106,7 +106,7 @@ namespace Gaia::Core::Specifications
     }
 
     bool ValueParsing::TryMatchChoice(std::string_view text, const std::vector<std::string>& choices,
-                                      std::string& choice)
+                                      std::string_view& choice)
     {
         for (std::size_t index = 0; index < choices.size(); index++)
         {
@@ -117,7 +117,7 @@ namespace Gaia::Core::Specifications
             }
         }
 
-        choice = std::string();
+        choice = std::string_view();
         return false;
     }
 

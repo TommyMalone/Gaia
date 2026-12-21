@@ -1229,7 +1229,7 @@ namespace Gaia::Core::Tests::Porting
 
         TEST_CASE("TakesTheMagnitudeAsMathFAbsDoes")
         {
-            CheckValues(UnaryItem("math_abs", 113, PickAnyFloat, [](float value) { return std::fabs(value); }));
+            CheckValues(UnaryItem("math_abs", 113, PickAnyFloat, [](float value) { return Core::Porting::Abs(value); }));
         }
 
         TEST_CASE("TakesTheSquareRootAsMathFSqrtDoes")
@@ -1780,7 +1780,7 @@ namespace Gaia::Core::Tests::Porting
             };
             item.Compute = [](const GoldenLine& line)
             {
-                std::string choice = "unset";
+                std::string_view choice = "unset";
                 bool isMatched = Specifications::ValueParsing::TryMatchChoice(
                     Field::ToText(line.Inputs[1]), ChoiceLists[static_cast<std::size_t>(Field::ToInt(line.Inputs[0]))],
                     choice);

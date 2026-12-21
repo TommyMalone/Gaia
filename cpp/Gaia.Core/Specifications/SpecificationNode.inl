@@ -40,7 +40,7 @@ namespace Gaia::Core::Specifications
                                                        std::string_view text, TEnum& value) const
     {
         // Port only: the local the C# declares inside the call as out string choice.
-        std::string choice;
+        std::string_view choice;
 
         if (ValueParsing::TryMatchChoice(text, table.GetNames(), choice))
         {

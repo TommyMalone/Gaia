@@ -4,6 +4,7 @@
 
 #include "Factories/AiCreationData.h"
 #include "Factories/AttributeKind.h"
+#include "Porting/Numbers.h"
 #include "Spatial/MathHelpers.h"
 #include "Spatial/Vector2.h"
 #include "Specifications/SpecificationNode.h"
@@ -60,7 +61,7 @@ namespace Gaia::Core::Regions
 
     void ExtrudedPolygonRegion::SetHalfHeight(float value)
     {
-        _halfHeight = std::fabs(value);
+        _halfHeight = Porting::Abs(value);
     }
 
     bool ExtrudedPolygonRegion::OnInit(AiCreationData& creationData)
@@ -84,7 +85,7 @@ namespace Gaia::Core::Regions
         Vector2 point = InPlane(local, height);
 
         // Height is local Y, so the half height takes the tolerance along it.
-        return std::fabs(height) <= GetHalfHeight() + GetToleranceAlongAxes().GetY() && IsInFootprint(point);
+        return Porting::Abs(height) <= GetHalfHeight() + GetToleranceAlongAxes().GetY() && IsInFootprint(point);
     }
 
     bool ExtrudedPolygonRegion::TryGetRandomLocalPosition(Vector3& local)

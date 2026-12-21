@@ -111,4 +111,14 @@ namespace Gaia::Core::Porting
 
         return std::signbit(first) ? first : second;
     }
+
+    float Abs(float value)
+    {
+        std::uint32_t bits = 0;
+        std::memcpy(&bits, &value, sizeof(bits));
+        bits &= 0x7FFFFFFFu;
+        float result = 0.0f;
+        std::memcpy(&result, &bits, sizeof(result));
+        return result;
+    }
 }

@@ -77,6 +77,12 @@ add_executable(GaiaCoreTests ${GAIA_CORE_TEST_SOURCES})
 target_include_directories(GaiaCoreTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.Tests")
 target_include_directories(GaiaCoreTests SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/doctest")
 target_compile_definitions(GaiaCoreTests PRIVATE GAIA_GOLDEN_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.Tests/Golden")
+# The values check's golden files: by default the ones .NET wrote on Linux, under Golden/values. The Windows job writes
+# its own with .NET on Windows and points here, since there .NET and MSVC both call the UCRT for MathF.Sin and the rest.
+set(GAIA_VALUES_GOLDEN_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.Tests/Golden/values" CACHE PATH
+        "The directory of the values check's golden files")
+file(TO_CMAKE_PATH "${GAIA_VALUES_GOLDEN_DIRECTORY}" GAIA_VALUES_GOLDEN_PATH)
+target_compile_definitions(GaiaCoreTests PRIVATE GAIA_VALUES_GOLDEN_DIRECTORY="${GAIA_VALUES_GOLDEN_PATH}")
 # The C# project's own guard.xml and sniper.xml, which the specs read in place rather than copy.
 target_compile_definitions(GaiaCoreTests PRIVATE
         GAIA_INTEGRATION_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/../Gaia.Core.Tests/Integration")

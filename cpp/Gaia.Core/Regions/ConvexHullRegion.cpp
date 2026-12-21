@@ -236,7 +236,7 @@ namespace Gaia::Core::Regions
         Vector3 secondCrossThird = Vector3::Cross(second.GetNormal(), third.GetNormal());
         float determinant = Vector3::Dot(first.GetNormal(), secondCrossThird);
 
-        if (std::fabs(determinant) < ParallelTolerance)
+        if (Porting::Abs(determinant) < ParallelTolerance)
         {
             point = Vector3::Zero;
 

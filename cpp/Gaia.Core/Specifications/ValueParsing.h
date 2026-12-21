@@ -54,8 +54,11 @@ namespace Gaia::Core::Specifications
         ///     Only a whole choice matches, so a text holding a choice with spaces around it, two choices joined by a comma,
         ///     or the opening letters of a choice matches none. The choice handed back is spelled as the list spells it, and it is
         ///     the first in the list's order that matches.
+        ///     Port: the choice handed back views the list's own text, as the C# hands back the list's string, so reading
+        ///     an enumeration allocates nothing.
         /// </remarks>
-        static bool TryMatchChoice(std::string_view text, const std::vector<std::string>& choices, std::string& choice);
+        static bool TryMatchChoice(std::string_view text, const std::vector<std::string>& choices,
+                                   std::string_view& choice);
 
     private:
         /// <summary>Whether the text is the tuple form in parentheses, read into as many numbers as parts has room for.</summary>

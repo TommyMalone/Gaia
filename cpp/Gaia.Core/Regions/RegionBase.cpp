@@ -385,7 +385,7 @@ namespace Gaia::Core::Regions
 
     float RegionBase::ToleranceAlong(float scale)
     {
-        return scale == 0.0f ? 0.0f : BoundaryTolerance / std::fabs(scale);
+        return scale == 0.0f ? 0.0f : BoundaryTolerance / Porting::Abs(scale);
     }
 
     PolygonRegionBase* RegionBase::AsPolygonRegionBase()

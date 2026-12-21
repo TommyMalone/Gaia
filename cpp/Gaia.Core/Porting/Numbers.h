@@ -2,7 +2,7 @@
 
 // Port only: this file has no C# twin. It writes out what float and double give a C# value type for nothing: Equals,
 // which unlike == counts NaN equal to NaN, and GetHashCode; plus the (int) of a float as SaturatingToInt,
-// HashCode.Combine, and MathF.Max and MathF.Min.
+// HashCode.Combine, and MathF.Max, MathF.Min and MathF.Abs.
 
 namespace Gaia::Core::Porting
 {
@@ -49,4 +49,10 @@ namespace Gaia::Core::Porting
     ///     does.
     /// </summary>
     float Min(float first, float second);
+
+    /// <summary>
+    ///     MathF.Abs: the value with its sign bit cleared, and every other bit kept, a signaling NaN's included. Written
+    ///     out because MSVC's std::fabs quiets a signaling NaN, where .NET clears the bit alone on every platform.
+    /// </summary>
+    float Abs(float value);
 }
