@@ -219,6 +219,8 @@ namespace Gaia::Core::Tests::Options
 
             loaded.Calculate();
 
+            // Port only: the C# index throws on an empty list and ends the test, where a C++ index reads past it.
+            REQUIRE(!loaded.GetConsiderations().empty());
             // Port: the cast is static, since the port has no RTTI and the first consideration loaded is the group.
             auto* group = static_cast<GroupConsideration*>(loaded.GetConsiderations()[0].get());
 
@@ -248,6 +250,8 @@ namespace Gaia::Core::Tests::Options
             // Port: a REQUIRE, since the C# assert outside Assert.Multiple ends the test before the considerations are read.
             REQUIRE(loaded.Init(creationData) == true);
 
+            // Port only: the C# index throws on an empty list and ends the test, where a C++ index reads past it.
+            REQUIRE(!loaded.GetConsiderations().empty());
             // Port: the cast is static, since the port has no RTTI and the first consideration loaded is the group.
             auto* group = static_cast<GroupConsideration*>(loaded.GetConsiderations()[0].get());
 
@@ -255,7 +259,8 @@ namespace Gaia::Core::Tests::Options
             CHECK_MESSAGE(loaded.GetConsiderations().back()->GetTypeName() == "TuningConsideration",
                           "the default after the group");
             CHECK(loaded.GetConsiderations().size() == 2u);
-            CHECK(group->GetConsiderations()[0]->GetTypeName() == "ExecutionHistoryConsideration");
+            CHECK((!group->GetConsiderations().empty() &&
+                   group->GetConsiderations()[0]->GetTypeName() == "ExecutionHistoryConsideration"));
             CHECK_MESSAGE(group->GetConsiderations().size() == 1u, "the group gains no default of its own");
         }
 

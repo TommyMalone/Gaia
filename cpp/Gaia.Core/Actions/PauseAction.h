@@ -64,7 +64,10 @@ namespace Gaia::Core::Actions
 
         // Internal to the library.
         /// <summary>Where the action reads the current time from.</summary>
-        /// <remarks>Port: the game owns the source, and keeps it alive longer than the action.</remarks>
+        /// <remarks>
+        ///     Port: the source is the game's, which it keeps alive longer than the action, or the one Init sets from the
+        ///     creation data, whose default lives while a copy of that creation data, or the brain loaded with it, lives.
+        /// </remarks>
         void SetTimeSource(Services::Time::ITimeSource& value);
 
         /// <summary>True once Duration has passed since the action was selected, or while the action is not selected.</summary>

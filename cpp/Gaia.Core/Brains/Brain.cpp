@@ -143,11 +143,19 @@ namespace Gaia::Core::Brains
 
     void Brain::SetOwnedMonitor(std::unique_ptr<BrainMonitor> value)
     {
-        // Port only: the monitor held before is kept until the new one is attached, so no reasoner names a freed monitor
-        // meanwhile.
-        std::unique_ptr<BrainMonitor> previous = std::move(_ownedMonitor);
-        _ownedMonitor = std::move(value);
-        SetMonitor(_ownedMonitor.get());
+        // Port only: a monitor held before is kept until a new one is attached, so no reasoner names a freed monitor
+        // meanwhile. A null value keeps it for as long as the brain lives, since the reasoners still name the monitors it
+        // made and record through them, as the collector keeps them alive in C#.
+        BrainMonitor* monitor = value.get();
+        std::unique_ptr<BrainMonitor> previous;
+
+        if (monitor != nullptr)
+        {
+            previous = std::move(_ownedMonitor);
+            _ownedMonitor = std::move(value);
+        }
+
+        SetMonitor(monitor);
     }
 
     void Brain::SetOwnedRandomSource(std::unique_ptr<Services::Random::IRandomSource> value)
@@ -163,9 +171,6 @@ namespace Gaia::Core::Brains
         }
 
         SpecificationNode& node = creationData.GetNode();
-
-        // Port only: the share of the default sources, which the components loaded below may take.
-        _defaultSources = creationData.GetDefaultSources();
 
         SetLogSink(creationData.GetLogSink());
         SetLogChannel(creationData.GetSelf() != nullptr ? creationData.GetSelf()->GetName()
@@ -183,7 +188,7 @@ namespace Gaia::Core::Brains
             childData.SetLogChannel(GetLogChannel());
             childData.SetBrainBlackboard(&GetBlackboard());
 
-            // Port: the reasoner the C# declares inside the call as out ReasonerBase? rootReasoner is a named local.
+            // Port only: the local the C# declares inside the call as out ReasonerBase? rootReasoner.
             std::unique_ptr<ReasonerBase> rootReasoner;
 
             if (!creationData.GetFactories().GetReasoners().TryCreate(childData, rootReasoner))
@@ -192,6 +197,10 @@ namespace Gaia::Core::Brains
             }
 
             SetRootReasoner(std::move(rootReasoner));
+
+            // Port only: the share of the default sources the loaded reasoner may have taken, replaced only with the
+            // reasoner, so the brain always keeps the sources of the reasoner it holds.
+            _defaultSources = creationData.GetDefaultSources();
         }
 
         return Description().RefuseShortSlots(creationData);

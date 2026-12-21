@@ -20,6 +20,7 @@ namespace Gaia::Core::Options
 
     struct ConsiderationAndActionOption::StaticFields
     {
+        // Port: the builder is moved out of the chain, since it is never copied.
         DescriptionBuilder Builder = std::move(
             DescriptionBuilder(ConceptualAbstraction::Options,
                                "One thing the character could do, scored by its considerations and carried out by its "
@@ -91,7 +92,8 @@ namespace Gaia::Core::Options
             }
             else if (child->GetName() == ActionSlot().GetName())
             {
-                // Port: as above, for the action the C# declares inside the call as out ActionBase? action.
+                // Port: the child's creation data is a named local, since TryCreate takes it by reference, and so is the
+                // action the C# declares inside the call as out ActionBase? action.
                 AiCreationData childData = creationData.ForChild(*child);
                 std::unique_ptr<ActionBase> action;
 

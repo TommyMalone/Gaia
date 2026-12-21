@@ -85,7 +85,11 @@ namespace Gaia::Core::WeightFunctions
         ///     Only used by entries whose <see cref="FloatSequenceEntry.IsRandomized" /> is true, in
         ///     <see cref="FloatSequenceEntry.RollThreshold" />.
         /// </summary>
-        /// <remarks>The game owns a source it sets, and keeps it alive longer than the function.</remarks>
+        /// <remarks>
+        ///     Port: the source is the game's, which it keeps alive longer than the function, or the one Init sets from the
+        ///     creation data: a source the loader made for the brain, which the brain owns, or the creation data's default,
+        ///     which lives while a copy of that creation data, or the brain loaded with it, lives.
+        /// </remarks>
         Services::Random::IRandomSource& GetRandomSource() const;
 
         // Internal to the library.

@@ -227,4 +227,9 @@ namespace Gaia::Core::Regions
 
         return Vector2::SquaredDistance(nearestOnEdge, point) <= squaredTolerance;
     }
+
+    PolygonRegionBase* PolygonRegionBase::AsPolygonRegionBase()
+    {
+        return this;
+    }
 }

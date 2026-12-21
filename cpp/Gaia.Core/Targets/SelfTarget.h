@@ -12,7 +12,7 @@
 namespace Gaia::Core::Targets
 {
     /// <summary>The character the AI controls.</summary>
-    /// <remarks>Init reads Self from <see cref="AiCreationData.Self" />, and a host or a test sets it directly.</remarks>
+    /// <remarks>Init reads Self from <see cref="AiCreationData.GetSelf" />, and a host or a test sets it directly.</remarks>
     /// <seealso>"Modular AI", Section 8.5.5</seealso>
     class SelfTarget final : public TargetBase
     {

@@ -107,7 +107,7 @@ namespace Gaia::Core::Factories
     {
         brain = nullptr;
 
-        // Port: the root the C# declares inside the call as out SpecificationNode? root is a named local.
+        // Port only: the local the C# declares inside the call as out SpecificationNode? root.
         std::shared_ptr<SpecificationNode> root;
 
         if (!TryParse(configurationText, sourceDocumentName, root))

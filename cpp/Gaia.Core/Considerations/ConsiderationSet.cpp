@@ -120,8 +120,10 @@ namespace Gaia::Core::Considerations
 
     void ConsiderationSet::Add(std::unique_ptr<ConsiderationBase> consideration)
     {
-        // Port only: C# fails on a null consideration with a NullReferenceException. The C++ asserts, and refuses the
-        // null once the assert is compiled out, rather than dereference it.
+        // Port only: C# adds a null consideration to the list, then fails with a NullReferenceException at AttachTo
+        // when the set has an option, or later in Calculate, Select, Deselect or AttachTo when it has none, as in a
+        // group built in code. The C++ asserts, and refuses the null once the assert is compiled out, rather than
+        // dereference it.
         if (consideration == nullptr)
         {
             GAIA_ASSERT(consideration != nullptr, "A null consideration cannot be added.");

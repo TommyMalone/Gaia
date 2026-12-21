@@ -120,6 +120,11 @@ namespace Gaia::Core::Brains
         ///     the walk runs again at Enable so a tree finished after attaching is covered. Diagnostics are attached from code, by
         ///     a host or by <see cref="Factories.GaiaLoader" /> for every brain it loads when it carries a
         ///     <see cref="MonitorSettings" />, and never from configuration.
+        ///     <para>
+        ///         Port: a monitor the loader made is the brain's and is freed with it, so a host that keeps this pointer
+        ///         reads the monitor, and writes out its history, only while the brain lives, where in C# the holder keeps it
+        ///         alive.
+        ///     </para>
         /// </remarks>
         Services::Diagnostics::BrainMonitor* GetMonitor() const;
 
@@ -133,7 +138,8 @@ namespace Gaia::Core::Brains
         // Internal to the library.
         // Port only: SetOwnedMonitor, Monitor's setter for a monitor the library made, such as the one GaiaLoader makes
         // from its MonitorSettings. The brain owns that monitor and frees it with itself, where the game owns a monitor it
-        // sets through SetMonitor. In C# the collector keeps either alive.
+        // sets through SetMonitor. In C# the collector keeps either alive. A null value detaches it but keeps it until
+        // another is handed over or the brain dies, since the reasoners still name the monitors it made.
         void SetOwnedMonitor(std::unique_ptr<Services::Diagnostics::BrainMonitor> value);
 
         // Internal to the library.
@@ -157,8 +163,9 @@ namespace Gaia::Core::Brains
         ///     </para>
         /// </remarks>
         /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
-        // Port: Init also keeps in the brain a share of the creation data's default time and random sources, so a
-        // component loaded with either reads it for as long as the brain lives.
+        // Port: Init also keeps in the brain a share of the creation data's default time and random sources whenever it
+        // takes a loaded RootReasoner, so a component loaded with either reads it for as long as the brain holds that
+        // reasoner.
         bool Init(Factories::AiCreationData& creationData);
 
         /// <summary>Hands control to the brain, which starts RootReasoner deciding.</summary>
@@ -193,8 +200,9 @@ namespace Gaia::Core::Brains
         // state, so one serves them all.
         static Services::Log::TraceLogSink DefaultLogSink;
 
-        // Port only: the share of the default time and random sources of the creation data Init loaded from, kept so the
-        // components that took them can read them while the brain lives. In C# the collector keeps them alive.
+        // Port only: the share of the default time and random sources of the creation data Init loaded RootReasoner from,
+        // kept so the components that took them can read them while the brain holds it. In C# the collector keeps them
+        // alive.
         std::shared_ptr<Factories::AiCreationData::DefaultSources> _defaultSources;
 
         // Port only: the monitor SetOwnedMonitor handed over, which the brain owns. It is declared before the root

@@ -137,6 +137,11 @@ namespace Gaia::Core::Tests::Reasoners
         // Port: the random source the fixture sets, which the reasoner only refers to.
         std::unique_ptr<FixedRandomSource> _zeroRoll;
 
+        // Port only: the monitor and the roll the monitor tests attach to the fixture's reasoner, which the C# makes in a
+        // local or inline. They are declared before the reasoner, so they outlive it.
+        std::unique_ptr<ReasonerMonitor> _monitor;
+        std::unique_ptr<FixedRandomSource> _threeQuartersRoll;
+
         std::unique_ptr<DualUtilityReasoner> _dualUtilityReasoner;
 
         // Port: the reasoner owns its options and they own their considerations, and the fixture keeps a pointer to
@@ -154,6 +159,14 @@ namespace Gaia::Core::Tests::Reasoners
 
         WeightValues _highRankButLight;
         WeightValues _lowRankButHeavy;
+
+        // Port only: Has.One.Contains, the count of entries holding the text.
+        static long CountContaining(const RecordingLogSink& logSink, std::string_view text)
+        {
+            return static_cast<long>(std::count_if(logSink.GetEntries().begin(), logSink.GetEntries().end(),
+                                                   [text](const std::string& entry)
+                                                   { return entry.find(text) != std::string::npos; }));
+        }
 
         /// <summary>
         ///     Runs two cycles of a reasoner whose First option is selected at rank 10 on the first and loses that rank
@@ -427,14 +440,16 @@ namespace Gaia::Core::Tests::Reasoners
 
         TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "RecordsEachCyclesDecisionWhenAMonitorIsAttached")
         {
-            ReasonerMonitor monitor{MonitorSettings()};
+            // Port: the monitor is held in the fixture, which keeps it alive longer than the reasoner.
+            _monitor = std::make_unique<ReasonerMonitor>(MonitorSettings());
+            ReasonerMonitor& monitor = *_monitor;
             _dualUtilityReasoner->SetMonitor(&monitor);
             DecisionHistory& history = monitor.GetHistory();
 
             _firstConsideration->Set(_heavyWeight);
             _secondConsideration->Set(_vetoedWithALargeAddend);
-            FixedRandomSource threeQuartersRoll(0.75f);
-            _dualUtilityReasoner->SetRandomSource(threeQuartersRoll);
+            _threeQuartersRoll = std::make_unique<FixedRandomSource>(0.75f);
+            _dualUtilityReasoner->SetRandomSource(*_threeQuartersRoll);
 
             _dualUtilityReasoner->Update();
 
@@ -468,15 +483,13 @@ namespace Gaia::Core::Tests::Reasoners
                 _dualUtilityReasoner->AddOption(std::move(fillerOption));
             }
 
-            ReasonerMonitor monitor{MonitorSettings()};
-            _dualUtilityReasoner->SetMonitor(&monitor);
+            _monitor = std::make_unique<ReasonerMonitor>(MonitorSettings());
+            _dualUtilityReasoner->SetMonitor(_monitor.get());
 
             _dualUtilityReasoner->Update();
             _dualUtilityReasoner->Update();
 
-            CHECK_MESSAGE(std::count_if(_logSink->GetEntries().begin(), _logSink->GetEntries().end(),
-                                        [](const std::string& entry)
-                                        { return entry.find("the decision history records 8 of 9 options") != std::string::npos; }) == 1,
+            CHECK_MESSAGE(CountContaining(*_logSink, "the decision history records 8 of 9 options") == 1,
                           "a second cycle with the same options does not repeat the warning");
         }
 

@@ -387,4 +387,9 @@ namespace Gaia::Core::Regions
     {
         return scale == 0.0f ? 0.0f : BoundaryTolerance / std::fabs(scale);
     }
+
+    PolygonRegionBase* RegionBase::AsPolygonRegionBase()
+    {
+        return nullptr;
+    }
 }

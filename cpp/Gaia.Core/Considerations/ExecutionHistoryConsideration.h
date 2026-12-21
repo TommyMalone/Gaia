@@ -82,7 +82,10 @@ namespace Gaia::Core::Considerations
 
         // Internal to the library.
         /// <summary>Where the consideration reads the current time from.</summary>
-        /// <remarks>Port: the game owns the source, and keeps it alive longer than the consideration.</remarks>
+        /// <remarks>
+        ///     Port: the source is the game's, which it keeps alive longer than the consideration, or the one Init sets from the
+        ///     creation data, whose default lives while a copy of that creation data, or the brain loaded with it, lives.
+        /// </remarks>
         void SetTimeSource(Services::Time::ITimeSource& value);
 
         /// <summary>The rank the option had when it was most recently selected.</summary>

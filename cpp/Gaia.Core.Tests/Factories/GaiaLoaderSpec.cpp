@@ -88,16 +88,19 @@ namespace Gaia::Core::Tests::Factories
 
         std::unique_ptr<RecordingLogSink> _logSink;
         std::unique_ptr<ManualTimeSource> _timeSource;
-        std::unique_ptr<GaiaLoader> _loader;
 
-        // Port only: what the loader the fixture builds holds by address, and the sink the string table held before it.
+        // Port only: what the loader the fixture builds holds by address, declared before it so they outlive it, and the
+        // sink the string table held before it.
         std::unique_ptr<FixedRandomSource> _master;
         std::unique_ptr<FactorySet> _factories;
         ILogSink& _standingStringTableSink = AiStringTable::GetLogSink();
 
+        std::unique_ptr<GaiaLoader> _loader;
+
         /// <summary>The seed of the stream a loaded brain was given.</summary>
-        /// <remarks>A brain holds no source of its own, so what a spec can read is the one its load handed down to the reasoner.</remarks>
-        // Port: the two C# casts are static_casts, which the loads above them make safe.
+        /// <remarks>A brain hands out no source of its own, so what a spec can read is the one its load handed down to the reasoner.</remarks>
+        // Port: the two C# casts are static_casts, since the port has no RTTI. Each test hands this a brain its loader
+        // loaded over a DualUtility reasoner with a source derived from a Xoshiro128 master.
         static int SeedOf(Brain& brain)
         {
             return static_cast<Xoshiro128RandomSource&>(
@@ -302,6 +305,8 @@ namespace Gaia::Core::Tests::Factories
             // before it, here and below.
             std::shared_ptr<SpecificationNode> root;
             bool parsed = _loader->TryParse(snippet, SourceName, root);
+            // Port only: C# fails the test at the first read through the null root, where the C++ would crash.
+            REQUIRE(root != nullptr);
 
             std::unique_ptr<Brain> first;
             bool firstLoaded = _loader->TryLoadBrain(*root, first);
@@ -351,13 +356,20 @@ namespace Gaia::Core::Tests::Factories
 
             std::shared_ptr<SpecificationNode> root;
             bool parsed = seededLoader.TryParse(snippet, SourceName, root);
+            // Port only: C# fails the test at the first read through the null root, where the C++ would crash.
+            REQUIRE(root != nullptr);
 
             std::unique_ptr<Brain> first;
             bool firstLoaded = seededLoader.TryLoadBrain(*root, first);
             std::unique_ptr<Brain> second;
             bool secondLoaded = seededLoader.TryLoadBrain(*root, second);
 
-            // Port: the C# casts are static_casts, which the loads above make safe, here and below.
+            // Port only: C# fails the test at the first read through a null brain or root reasoner, where the C++
+            // would crash.
+            REQUIRE((first != nullptr && first->GetRootReasoner() != nullptr));
+            REQUIRE((second != nullptr && second->GetRootReasoner() != nullptr));
+            // Port: the C# casts are static_casts, since the port has no RTTI and the loads above made DualUtility
+            // reasoners, here and below.
             DualUtilityReasoner& firstReasoner = *static_cast<DualUtilityReasoner*>(first->GetRootReasoner());
             DualUtilityReasoner& secondReasoner = *static_cast<DualUtilityReasoner*>(second->GetRootReasoner());
 
@@ -366,7 +378,11 @@ namespace Gaia::Core::Tests::Factories
                           "the master seeds streams rather than being handed out");
             CHECK_MESSAGE(&firstReasoner.GetRandomSource() != &secondReasoner.GetRandomSource(),
                           "one character's rolls never shift another's");
-            CHECK_MESSAGE(firstReasoner.GetRandomSource().NextFloat() != secondReasoner.GetRandomSource().NextFloat(),
+            // Port: each draw is taken into a local first, since C++ leaves the order of an operator's operands open and
+            // C# draws from the first source, then the second.
+            float firstDraw = firstReasoner.GetRandomSource().NextFloat();
+            float secondDraw = secondReasoner.GetRandomSource().NextFloat();
+            CHECK_MESSAGE(firstDraw != secondDraw,
                           "the two sources were seeded from different draws of the master, so their streams differ");
         }
 
@@ -379,9 +395,14 @@ namespace Gaia::Core::Tests::Factories
 
             std::shared_ptr<SpecificationNode> root;
             bool parsed = _loader->TryParse(snippet, SourceName, root);
+            // Port only: C# fails the test at the first read through the null root, where the C++ would crash.
+            REQUIRE(root != nullptr);
             std::unique_ptr<Brain> brain;
             bool loaded = _loader->TryLoadBrain(*root, brain, nullptr, nullptr, nullptr, &scriptedRolls);
 
+            // Port only: C# fails the test at the first read through a null brain or root reasoner, where the C++
+            // would crash.
+            REQUIRE((brain != nullptr && brain->GetRootReasoner() != nullptr));
             DualUtilityReasoner& reasoner = *static_cast<DualUtilityReasoner*>(brain->GetRootReasoner());
 
             CHECK((parsed && loaded) == true);
@@ -414,6 +435,8 @@ namespace Gaia::Core::Tests::Factories
 
             std::shared_ptr<SpecificationNode> root;
             loaderWithAsterFirst.TryParse(snippet, SourceName, root);
+            // Port only: C# fails the test at the first read through the null root, where the C++ would crash.
+            REQUIRE(root != nullptr);
 
             // Port: the named argument self: is written positionally, and each brain the C# discards with out Brain? _
             // is a named local the test never reads.
@@ -427,6 +450,10 @@ namespace Gaia::Core::Tests::Factories
             std::unique_ptr<Brain> asterLoadedLast;
             loaderWithAsterLast.TryLoadBrain(*root, asterLoadedLast, nullptr, &aster);
 
+            // Port only: C# fails the test at the first read through a null brain or root reasoner, where the C++
+            // would crash.
+            REQUIRE((asterLoadedFirst != nullptr && asterLoadedFirst->GetRootReasoner() != nullptr));
+            REQUIRE((asterLoadedLast != nullptr && asterLoadedLast->GetRootReasoner() != nullptr));
             CHECK_MESSAGE(SeedOf(*asterLoadedFirst) == SeedOf(*asterLoadedLast),
                           "a named brain's stream comes from the master seed and its name, not its place in line");
         }
@@ -448,11 +475,17 @@ namespace Gaia::Core::Tests::Factories
 
             std::shared_ptr<SpecificationNode> root;
             loader.TryParse(snippet, SourceName, root);
+            // Port only: C# fails the test at the first read through the null root, where the C++ would crash.
+            REQUIRE(root != nullptr);
             std::unique_ptr<Brain> firstBrain;
             loader.TryLoadBrain(*root, firstBrain, nullptr, &firstActor);
             std::unique_ptr<Brain> secondBrain;
             loader.TryLoadBrain(*root, secondBrain, nullptr, &secondActor);
 
+            // Port only: C# fails the test at the first read through a null brain or root reasoner, where the C++
+            // would crash.
+            REQUIRE((firstBrain != nullptr && firstBrain->GetRootReasoner() != nullptr));
+            REQUIRE((secondBrain != nullptr && secondBrain->GetRootReasoner() != nullptr));
             CHECK_MESSAGE(SeedOf(*firstBrain) != SeedOf(*secondBrain),
                           "two unnamed brains get streams of their own rather than the one the empty name would derive");
         }
