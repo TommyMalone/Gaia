@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -137,6 +138,9 @@ namespace Gaia::Core::HostSpecs
         std::unique_ptr<ListLogSink> _logSink;
         // Port: the option owns the consideration, and the fixture keeps a pointer to read and set it.
         HostGateConsideration* _patrolGate = nullptr;
+        // Port only: the monitor a test attaches, which the game owns and keeps alive longer than the brain, so it is
+        // declared before the brain and freed after it.
+        std::optional<BrainMonitor> _monitor;
         std::unique_ptr<Brain> _brain;
     };
 
@@ -153,8 +157,9 @@ namespace Gaia::Core::HostSpecs
 
         TEST_CASE_FIXTURE(HandAssembledBrainHostSpec, "WatchesTheAssembledBrainThroughAMonitorTheHostAttaches")
         {
-            // Port: the game owns the monitor it attaches, here a local the brain names by address.
-            BrainMonitor monitor{MonitorSettings()};
+            // Port: the game owns the monitor it attaches, here held in the fixture and named by a local, so it outlives the
+            // brain.
+            BrainMonitor& monitor = _monitor.emplace(MonitorSettings());
             _brain->SetMonitor(&monitor);
             _brain->Enable();
 
