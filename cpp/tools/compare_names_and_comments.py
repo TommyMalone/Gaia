@@ -743,10 +743,11 @@ def ordered_extension(cs_block, cpp_block, phrases):
             added.append(" ".join(cpp_words[b1:b2]))
         elif tag != "equal":
             return False
-    if cpp_block.has_port_note:
-        return True
-    return all(piece.startswith("port:") or listed_phrase(Block("//", 0, 0, piece, "listed"), phrases)
-               or any(piece in row for row in phrases) for piece in added)
+    # The Port: notes of a C++ doc comment are already out of its key. Each added piece is a Port: note, or a phrase of four or more words quoted in the file's rows, so a word slipped
+    # into a comment ("not") is never taken for a listed sentence.
+    return all(piece.startswith("port:") or (len(piece.split()) >= 4 and
+                                             listed_phrase(Block("//", 0, 0, piece, "listed"), phrases))
+               for piece in added)
 
 
 def spec_order(cs_text, cs_members, blocks):
