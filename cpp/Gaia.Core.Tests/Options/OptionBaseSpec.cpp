@@ -2,6 +2,7 @@
 
 #include <Actions/ActionBase.h>
 #include <Considerations/ConsiderationBase.h>
+#include <Considerations/GroupConsideration.h>
 #include <Considerations/TuningConsideration.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
@@ -18,6 +19,7 @@ namespace Gaia::Core::Tests::Options
 {
     using Gaia::Core::Actions::ActionBase;
     using Gaia::Core::Considerations::ConsiderationBase;
+    using Gaia::Core::Considerations::GroupConsideration;
     using Gaia::Core::Considerations::TuningConsideration;
     using Gaia::Core::Options::OptionBase;
     using Gaia::Core::WeightFunctions::WeightValues;
@@ -112,8 +114,21 @@ namespace Gaia::Core::Tests::Options
             CHECK(late->GetOption() == _option.get());
         }
 
-        // Skipped: TellsTheConsiderationsInsideAGroupWhichOptionTheyBelongTo, which covers only GroupConsideration, not
-        // in the pilot.
+        TEST_CASE_FIXTURE(OptionBaseSpec, "TellsTheConsiderationsInsideAGroupWhichOptionTheyBelongTo")
+        {
+            // Port: the group owns the inner consideration and the option owns the group, so the test keeps a pointer
+            // to each.
+            auto ownedInnerConsideration = std::make_unique<StubConsideration>(WeightValues::Neutral);
+            StubConsideration* innerConsideration = ownedInnerConsideration.get();
+            auto ownedNestedGroup =
+                std::make_unique<GroupConsideration>(MakeOwnedList<ConsiderationBase>(std::move(ownedInnerConsideration)));
+            GroupConsideration* nestedGroup = ownedNestedGroup.get();
+
+            _option->AddConsideration(std::move(ownedNestedGroup));
+
+            CHECK(nestedGroup->GetOption() == _option.get());
+            CHECK(innerConsideration->GetOption() == _option.get());
+        }
 
         TEST_CASE_FIXTURE(OptionBaseSpec, "SetsTheOptionBeforeOnAttachRuns")
         {

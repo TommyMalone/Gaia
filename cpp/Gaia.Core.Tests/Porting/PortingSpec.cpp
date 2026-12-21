@@ -8,6 +8,7 @@
 #include <Porting/Utf16.h>
 #include <Services/Time/Seconds.h>
 
+#include <cmath>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -80,6 +81,22 @@ namespace Gaia::Core::Tests::Porting
             CHECK(truncated == std::vector<char16_t>{u'\xFFFD', u'A', u'\xFFFD'});
             CHECK(outOfRange == std::vector<char16_t>(11, u'\xFFFD'));
             CHECK(ReadUtf16("\xF0\x9F\x98\x80") == std::vector<char16_t>{u'\xD83D', u'\xDE00'});
+        }
+
+        TEST_CASE("TakesTheSmallerOfTwoFloatsAsDotNetDoes")
+        {
+            // .NET 10: MathF.Min(1, 2) is 1, MathF.Min(0, -0) and MathF.Min(-0, 0) are both -0, MathF.Min of NaN and 1
+            // is NaN in either order, and MathF.Min(float.MinValue, 3) is float.MinValue.
+            float nan = std::numeric_limits<float>::quiet_NaN();
+
+            CHECK(Min(1.0f, 2.0f) == 1.0f);
+            CHECK(Min(2.0f, 1.0f) == 1.0f);
+            CHECK(std::signbit(Min(0.0f, -0.0f)));
+            CHECK(std::signbit(Min(-0.0f, 0.0f)));
+            CHECK(std::isnan(Min(nan, 1.0f)));
+            CHECK(std::isnan(Min(1.0f, nan)));
+            CHECK(Min(-std::numeric_limits<float>::infinity(), 1.0f) == -std::numeric_limits<float>::infinity());
+            CHECK(Min((std::numeric_limits<float>::lowest)(), 3.0f) == (std::numeric_limits<float>::lowest)());
         }
     }
 }

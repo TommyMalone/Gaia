@@ -19,8 +19,8 @@ namespace Gaia::Core::Considerations
     {
     }
 
-    bool TuningConsideration::HoldsTuning() const
+    const TuningConsideration* TuningConsideration::AsTuningConsideration() const
     {
-        return true;
+        return this;
     }
 }

@@ -2,10 +2,13 @@
 
 #include <Actions/ActionBase.h>
 #include <Brains/Brain.h>
+#include <Considerations/BooleanOperator.h>
 #include <Considerations/ConsiderationBase.h>
 #include <Considerations/EntityExistsConsideration.h>
 #include <Considerations/ExecutionHistoryConsideration.h>
 #include <Considerations/FloatVariableConsideration.h>
+#include <Considerations/GroupConsideration.h>
+#include <Considerations/RankOperator.h>
 #include <Considerations/TuningConsideration.h>
 #include <DataStores/DataStoreBase.h>
 #include <DataStores/DataStoreEntryEnumerator.h>
@@ -14,12 +17,14 @@
 #include <Helpers/AllocationCounter.h>
 #include <Helpers/CountingAction.h>
 #include <Helpers/OwnedList.h>
+#include <Helpers/RecordingGroupConsideration.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Helpers/StubConsideration.h>
 #include <Helpers/StubDataStore.h>
 #include <Helpers/StubEntity.h>
 #include <Helpers/StubOption.h>
+#include <Porting/Invariant.h>
 #include <Reasoners/DualUtilityReasoner.h>
 #include <Reasoners/ReasonerBase.h>
 #include <Services/Random/FixedRandomSource.h>
@@ -43,10 +48,13 @@ namespace Gaia::Core::Tests::Integration
 {
     using Gaia::Core::Actions::ActionBase;
     using Gaia::Core::Brains::Brain;
+    using Gaia::Core::Considerations::BooleanOperator;
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::Considerations::EntityExistsConsideration;
     using Gaia::Core::Considerations::ExecutionHistoryConsideration;
     using Gaia::Core::Considerations::FloatVariableConsideration;
+    using Gaia::Core::Considerations::GroupConsideration;
+    using Gaia::Core::Considerations::RankOperator;
     using Gaia::Core::Considerations::TuningConsideration;
     using Gaia::Core::DataStores::DataStoreBase;
     using Gaia::Core::DataStores::DataStoreEntryEnumerator;
@@ -66,6 +74,7 @@ namespace Gaia::Core::Tests::Integration
     using Helpers::AllocationCounter;
     using Helpers::CountingAction;
     using Helpers::MakeOwnedList;
+    using Helpers::RecordingGroupConsideration;
     using Helpers::RecordingLogSink;
     using Helpers::StubConsideration;
     using Helpers::StubDataStore;
@@ -126,8 +135,8 @@ namespace Gaia::Core::Tests::Integration
     /// </remarks>
     // Port: the C++ counts the bytes asked of the replaced global operator new rather than bytes the collector sees, and
     // there is no tiered compilation to warm, though the warm-up still runs so any lazily made table is made outside the
-    // window. The monitor, PauseAction, the regions and the groups are not in the pilot, so the brain here has no
-    // monitor and the cases that need the rest are skipped. RunsASteadyGuardCycleWithoutAllocating, at the end, has no C#
+    // window. The monitor, PauseAction and the regions are not in the pilot, so the brain here has no monitor and the
+    // cases that need the rest are skipped. RunsASteadyGuardCycleWithoutAllocating, at the end, has no C#
     // twin.
     class AllocationSpec
     {
@@ -192,7 +201,29 @@ namespace Gaia::Core::Tests::Integration
 
         // Not in the pilot: MeasureRegionQueries, a helper for the skipped region cases.
 
-        // Not in the pilot: MeasureGroupCalculations, a helper for the skipped group case.
+        /// <summary>Runs the warm-up, then measures the thread-local bytes a thousand further calculations of a group allocate.</summary>
+        /// <param name="group">The group to calculate.</param>
+        /// <param name="addendsRead">The sum of the addends its rule read in the measured calculations.</param>
+        static long long MeasureGroupCalculations(RecordingGroupConsideration& group, float& addendsRead)
+        {
+            for (int pass = 0; pass < WarmUpCycles; pass++)
+            {
+                group.Calculate();
+            }
+
+            float sumBefore = group.GetAddendSum();
+            std::size_t bytesBefore = AllocationCounter::GetAllocatedBytes();
+
+            for (int pass = 0; pass < MeasuredCycles; pass++)
+            {
+                group.Calculate();
+            }
+
+            long long allocatedBytes = static_cast<long long>(AllocationCounter::GetAllocatedBytes() - bytesBefore);
+
+            addendsRead = group.GetAddendSum() - sumBefore;
+            return allocatedBytes;
+        }
 
         /// <summary>Runs the warm-up, then measures the thread-local bytes a thousand further cycles allocate.</summary>
         long long MeasureCycles(Brain& brain)
@@ -402,10 +433,63 @@ namespace Gaia::Core::Tests::Integration
         // Skipped: AsksASectorThatFollowsATargetWithoutAllocating, which covers only regions and targets, not in the
         // pilot.
 
-        // Skipped: CombinesAGroupWithoutAllocating, which covers only group considerations, not in the pilot.
+        TEST_CASE_FIXTURE(AllocationSpec, "CombinesAGroupWithoutAllocating")
+        {
+            const float addendsPerCalculation = 3.0f;
 
-        // Skipped: RunsACycleOfGroupsUnderOrAndNotWithoutAllocating, which covers only group considerations, not in the
-        // pilot.
+            auto first = std::make_unique<StubConsideration>(WeightValues(1.0f, 1.0f, 0.0f));
+            auto second = std::make_unique<StubConsideration>(WeightValues(2.0f, 1.0f, 0.0f));
+            RecordingGroupConsideration group(MakeOwnedList<ConsiderationBase>(std::move(first), std::move(second)));
+
+            float addendsRead = 0.0f;
+            long long allocatedBytes = MeasureGroupCalculations(group, addendsRead);
+
+            CHECK_MESSAGE(addendsRead == addendsPerCalculation * MeasuredCycles,
+                          "every measured calculation reads both addends by index");
+            CHECK_MESSAGE(allocatedBytes == 0,
+                          ("combining a group whose rule read " + Gaia::Core::Porting::FormatInvariant(addendsRead) +
+                           " in addends must not feed the collector"));
+        }
+
+        TEST_CASE_FIXTURE(AllocationSpec, "RunsACycleOfGroupsUnderOrAndNotWithoutAllocating")
+        {
+            auto enemyVisible = std::make_unique<StubConsideration>(WeightValues(3.0f, 1.0f, 1.0f));
+            auto heardShot = std::make_unique<StubConsideration>(WeightValues(2.0f, 1.0f, 2.0f));
+            auto tookDamage = std::make_unique<StubConsideration>(WeightValues(4.0f, 0.0f, 9.0f));
+            auto ownedAnyThreat = std::make_unique<GroupConsideration>(
+                MakeOwnedList<ConsiderationBase>(std::move(enemyVisible), std::move(heardShot), std::move(tookDamage)));
+            ownedAnyThreat->SetBooleanOperator(BooleanOperator::Or);
+            ownedAnyThreat->SetRankOperator(RankOperator::Sum);
+            GroupConsideration* anyThreat = ownedAnyThreat.get();
+
+            auto ownedCalm = std::make_unique<GroupConsideration>(
+                MakeOwnedList<ConsiderationBase>(std::make_unique<StubConsideration>(WeightValues::Vetoed)));
+            ownedCalm->SetBooleanOperator(BooleanOperator::Not);
+            ownedCalm->SetRankOperator(RankOperator::Min);
+            GroupConsideration* calm = ownedCalm.get();
+
+            auto threatened = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(std::move(ownedAnyThreat)),
+                                                           MakeOwnedList<ActionBase>());
+            threatened->SetName("Threatened");
+            auto resting = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(std::move(ownedCalm)),
+                                                        MakeOwnedList<ActionBase>());
+            resting->SetName("Resting");
+
+            FixedRandomSource zeroRoll(0.0f);
+            auto reasoner = std::make_unique<DualUtilityReasoner>();
+            reasoner->SetRandomSource(zeroRoll);
+            reasoner->AddOption(std::move(threatened));
+            reasoner->AddOption(std::move(resting));
+
+            std::unique_ptr<Brain> brain = BuildMonitoredBrain(std::move(reasoner));
+            long long allocatedBytes = MeasureCycles(*brain);
+
+            CHECK_MESSAGE(anyThreat->GetWeights() == WeightValues(5.0f, 1.0f, 3.0f),
+                          "the Or group combined the two threats that allow, its ranks summed");
+            CHECK_MESSAGE(calm->GetWeights().GetMultiplier() == 1.0f, "the Not group turned its vetoing consideration");
+            CHECK_MESSAGE(allocatedBytes == 0,
+                          "a warm cycle of groups under Or with Sum and Not with Min must not feed the collector");
+        }
 
         // Port only: no C# twin. The guard GuardSpec builds, held in each of its steady states, patrolling, walking to a
         // noise long after it faded with all of its rank retained, and fighting, makes no call to operator new across a

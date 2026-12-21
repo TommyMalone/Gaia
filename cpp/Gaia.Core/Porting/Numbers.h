@@ -41,4 +41,11 @@ namespace Gaia::Core::Porting
     ///     zeros, and a rank compared through it must come out bit for bit as the C# does.
     /// </summary>
     float Max(float first, float second);
+
+    /// <summary>
+    ///     MathF.Min: the smaller of the two, NaN when the first is NaN or when only the second is, and -0 under +0. Written
+    ///     out for the same reason as Max, since a group's rank compared through it must come out bit for bit as the C#
+    ///     does.
+    /// </summary>
+    float Min(float first, float second);
 }

@@ -36,7 +36,7 @@ namespace Gaia::Core::Considerations
         void Calculate() override;
 
         // Internal to the library.
-        // Port only: answers true, standing in for the type test in ConsiderationSet.Add.
-        bool HoldsTuning() const override;
+        // Port only: answers this consideration, standing in for the type test consideration is TuningConsideration.
+        const TuningConsideration* AsTuningConsideration() const override;
     };
 }
