@@ -59,7 +59,7 @@ namespace Gaia::Core::Options
         /// <summary>What this option is called, which is how a reasoner names it when it reports a decision.</summary>
         Strings::AiString GetName() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>What this option is called, which is how a reasoner names it when it reports a decision.</summary>
         void SetName(Strings::AiString value);
 

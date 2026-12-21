@@ -144,7 +144,7 @@ PLANTS = [
      replace_once("picks among the rest at random in proportion to weight.",
                   "picks among the rest at random in proportion to weight, or not at all.")),
     ("a host spec calling an internal member", "cpp/Gaia.Core.HostSpecs/HandAssembledBrainHostSpec.cpp", NAMES,
-     "`SetWeightScreeningFactor`", new_file(HOST_SPEC, HOST_TEST)),
+     "`DualUtilityReasoner::SetWeightScreeningFactor`, internal", new_file(HOST_SPEC, HOST_TEST)),
 ]
 
 

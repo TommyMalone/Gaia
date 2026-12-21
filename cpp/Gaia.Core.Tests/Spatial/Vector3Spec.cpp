@@ -32,15 +32,15 @@ namespace Gaia::Core::Tests::Spatial
                                                  Vector3(1.0f, 2.0f, 9.0f)};
 
             CHECK(value.Equals(same) == true);
-            // Port: the Equals(object) assert, "equality survives boxing", which C++ cannot make, since it has no
-            // common object type to box a value into.
+            // Not in C++: Equals(object), the assert "equality survives boxing", since C++ has no common object type
+            // to box a value into.
             CHECK((value == same) == true);
             CHECK((value != same) == false);
 
             for (Vector3 other : differingInOneComponent)
             {
                 CHECK_MESSAGE(value.Equals(other) == false, (other.ToString() + " through Equals"));
-                // Port: the Equals(object) assert, which C++ cannot make, as above.
+                // Not in C++: Equals(object), the assert through Equals(object), as above.
                 CHECK_MESSAGE((value == other) == false, (other.ToString() + " through =="));
                 CHECK_MESSAGE((value != other) == true, (other.ToString() + " through !="));
             }

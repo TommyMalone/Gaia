@@ -51,7 +51,8 @@ namespace Gaia::Core::Strings
 
         bool Equals(AiString other) const;
 
-        // Port: Equals(object), C++ has no common object type to compare against, so only Equals(AiString) is ported.
+        // Not in C++: Equals(object), C++ has no common object type to compare against, so only Equals(AiString) is
+        // ported.
 
         int GetHashCode() const;
 

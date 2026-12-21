@@ -60,7 +60,8 @@ namespace Gaia::Core::Spatial
 
         bool Equals(Vector3 other) const;
 
-        // Port: Equals(object), C++ has no common object type to compare against, so only Equals(Vector3) is ported.
+        // Not in C++: Equals(object), C++ has no common object type to compare against, so only Equals(Vector3) is
+        // ported.
 
         int GetHashCode() const;
 

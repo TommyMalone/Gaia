@@ -58,7 +58,7 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         WeightFunctions::WeightFunctionBase* GetWeightFunction() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>
         ///     The weight function this consideration hands its query result to. A consideration with none reports neutral
         ///     values.
@@ -76,7 +76,7 @@ namespace Gaia::Core::Considerations
         virtual std::string_view GetQueryPhrase() const = 0;
 
     public:
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>Builds a WeightFunction child element into <see cref="GetWeightFunction" />.</summary>
         /// <remarks>
         ///     The function's kind is checked here, at load, because a function that cannot convert what the consideration

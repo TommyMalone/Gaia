@@ -57,6 +57,7 @@ NOT_VALUES = re.compile(r"^[ \t]*#[ \t]*include[^\n]*$|\bTEST_SUITE\s*\(\s*\"[^\
 UNARY_BEFORE = set("(,=[{:?<>!&|+-*/%") | {""}
 PENDING = "pending loading"
 MARKERS = ("Skipped:", "Not in C++:", "Pending loading:", "Not in the pilot:", "Port", "Internal to the library.",
+           "Internal to the library, and protected to a game's derived class.",
            "Backing field")
 
 

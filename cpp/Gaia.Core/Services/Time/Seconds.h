@@ -47,7 +47,8 @@ namespace Gaia::Core::Services::Time
 
         bool Equals(Seconds other) const;
 
-        // Port: Equals(object), C++ has no common object type to compare against, so only Equals(Seconds) is ported.
+        // Not in C++: Equals(object), C++ has no common object type to compare against, so only Equals(Seconds) is
+        // ported.
 
         int GetHashCode() const;
 

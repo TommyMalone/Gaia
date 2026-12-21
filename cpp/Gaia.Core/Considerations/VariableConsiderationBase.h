@@ -63,7 +63,7 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         DataStores::DataStoreBase* GetDataStore() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>
         ///     The store to read from. The brain's or the world's blackboard, which the loaded Store attribute names. The
         ///     chapter's Listing 8.9 also reads a target's store, which Gaia does not.
@@ -74,7 +74,7 @@ namespace Gaia::Core::Considerations
         /// <summary>The name to read.</summary>
         Strings::AiString GetVariableName() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>The name to read.</summary>
         void SetVariableName(Strings::AiString value);
 
@@ -86,14 +86,14 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         WeightFunctions::WeightValues GetMissingVariableWeights() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>What to report when DataStore is null, or it has nothing under VariableName.</summary>
         void SetMissingVariableWeights(WeightFunctions::WeightValues value);
 
         /// <summary>Where the never-written warning goes. Loading pulls this from the creation data.</summary>
         Services::Log::ILogSink& GetLogSink() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>Where the never-written warning goes. Loading pulls this from the creation data.</summary>
         /// <remarks>Port: the game owns the sink, and keeps it alive for as long as the consideration may warn.</remarks>
         void SetLogSink(Services::Log::ILogSink& value);
@@ -101,7 +101,7 @@ namespace Gaia::Core::Considerations
         /// <summary>What the never-written warning is filed under, usually the character the option belongs to.</summary>
         Strings::AiString GetLogChannel() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>What the never-written warning is filed under, usually the character the option belongs to.</summary>
         void SetLogChannel(Strings::AiString value);
 

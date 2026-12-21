@@ -48,7 +48,7 @@ namespace Gaia::Core::Actions
         /// <summary>What this action is called, which is how its entries are recognized in the log.</summary>
         Strings::AiString GetName() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>What this action is called, which is how its entries are recognized in the log.</summary>
         void SetName(Strings::AiString value);
 

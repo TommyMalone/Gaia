@@ -60,7 +60,7 @@ namespace Gaia::Core::Reasoners
         /// </remarks>
         const std::vector<std::unique_ptr<Options::OptionBase>>& GetOptions() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>The same options as their concrete list, for the loops that run every cycle.</summary>
         /// <remarks>
         ///     In C#, iterating a List through IReadOnlyList boxes its enumerator, and iterating the concrete list does not.
@@ -71,6 +71,7 @@ namespace Gaia::Core::Reasoners
         /// </remarks>
         std::vector<std::unique_ptr<Options::OptionBase>>& GetMutableOptions();
 
+        // Internal to the library, and protected to a game's derived class.
         // Port only: the const overload, so that a const member, such as SequenceReasoner's IsDone, reads the concrete
         // list as the C# reads MutableOptions.
         const std::vector<std::unique_ptr<Options::OptionBase>>& GetMutableOptions() const;
@@ -118,14 +119,14 @@ namespace Gaia::Core::Reasoners
         void SetIsEnabled(bool value);
 
     public:
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>
         ///     The roll in [0, 1) that decided the current cycle, or 0 on a cycle with nothing rolled. A reasoner that rolls
         ///     sets it from Think, and its monitor reads it.
         /// </summary>
         float GetLastDecisionRoll() const;
 
-        // Internal to the library.
+        // Internal to the library, and protected to a game's derived class.
         /// <summary>
         ///     The roll in [0, 1) that decided the current cycle, or 0 on a cycle with nothing rolled. A reasoner that rolls
         ///     sets it from Think, and its monitor reads it.

@@ -26,9 +26,9 @@ What it allows, and nothing else:
 - C++ members and comments after a "// Port only" comment, up to the next blank line, or to the end of the
   enclosing scope when the comment says "from here to the end of"; backing fields after a "// Backing field"
   comment; destructors and using-declarations;
-- C++ line comments that begin with one of the port's markers (MARKERS): "Internal to the library.", "Not in C++:",
-  "Pending loading:", "Port only:", "Port:", "Backing fields", "Skipped:", and "Not in the pilot:", which is listed
-  apart as above;
+- C++ line comments that begin with one of the port's markers (MARKERS): "Internal to the library.", "Internal to
+  the library, and protected to a game's derived class.", "Not in C++:", "Pending loading:", "Port only:", "Port:",
+  "Backing fields", "Skipped:", and "Not in the pilot:", which is listed apart as above;
 - a C++ doc block that repeats a C# doc block's whole summary, or the whole block, as a setter repeats its property's;
 - "Port:" notes inside a C++ doc block, for a file with a row in cpp/PORTING_COMMENTS.md;
 - a comment listed for that file in cpp/PORTING_COMMENTS.md: a block holding a phrase of four or more words quoted
@@ -43,8 +43,24 @@ What it allows, and nothing else:
   "Specs"): in a spec file, the comments of a fixture's helper members (its methods, fields and nested types that
   are not tests) written below its first test are read as if they stood just above that first test, in their own
   order. Nothing else is read out of place.
+- a body comment standing among a spec test's [TestCase] attributes, whose C++ twin stands at the test's rows (the
+  rule "[TestCase] rows" in cpp/PORTING.md "Calls made", under "Specs": the attributes become a local array named
+  rows and a loop over it, so a comment among them moves with them); see among_test_case_rows;
 - an <exception> tag whose cref names GAIA_ASSERT, the blanket change PORTING_COMMENTS.md describes;
-- the renames listed in RENAMES below, each logged in cpp/PORTING.md "Calls made".
+- the renames listed in RENAMES below, each logged in cpp/PORTING.md "Calls made";
+- a C# file named in NOT_IN_CPP_FILES, with its reason, which has no C++ twin on purpose. It is listed in its own
+  section, "Not in C++"; any other C# file with no twin is listed under "Not yet ported" and fails the run.
+
+How declarations are read, so that a form of C# or C++ is not taken for a member:
+
+- a declaration's name is the identifier before its own parameter list. Parentheses inside angle brackets belong to a
+  type argument (C++ std::function<std::unique_ptr<TBase>()>, C# List<(SpecificationNode element, ...)>), and
+  parentheses whose closing one is followed by an identifier are a C# tuple type ("static (BrainMonitor,
+  BrainMonitor) RunFleetOnce()", "readonly (Vector3 OnTheBoundary, Vector3 Outward)[] BoxWaysOut"); neither is the
+  parameter list (parameter_paren). The element names of a C# tuple type are not locals (in_tuple_type);
+- a statement inside a function body, such as a call in a template's definition in an .inl file, is never read as a
+  free function's declaration;
+- a "Port only" comment under an access label marks the nested type below it, as it marks any other member.
 
 Local names: every parameter and local of a ported C# member (declarations, out variables, pattern variables,
 deconstructions, lambda parameters) must appear, with the same name, in its C++ twin: the C++ overload with as many
@@ -66,9 +82,12 @@ lines ANCHOR_SKIPPED and DECLARED_FOR_OUT name, each with the rule that allows i
 identifier is reported as moved.
 
 Besides the pairs, the output lists, each in its own section: the C# files with no C++ twin yet (a cpp/ folder that
-does not exist yet, as cpp/Gaia.Core.HostSpecs may not, lists all its project's files); every call in the host specs
-to a member declared under a "// Internal to the library." line (see host_internal_calls); every "// Not in the
-pilot:" line; and every "// Pending loading:" line.
+does not exist yet, as cpp/Gaia.Core.HostSpecs may not, lists all its project's files); the C# files NOT_IN_CPP_FILES
+leaves out, with their reasons; every call in the host specs to a member declared under a "// Internal to the
+library." line, or under "// Internal to the library, and protected to a game's derived class." (a C# protected
+internal member) reached other than from a derived host class (see host_internal_calls); every "// Not in the pilot:"
+line; and every "// Pending loading:" line. The run fails on anything reported, on a file not yet ported, on a host
+call to an internal member and on a "// Not in the pilot:" line.
 
 Everything else is reported. Run from anywhere: python3 cpp/tools/compare_names_and_comments.py [output.md].
 Standard library only.
@@ -95,8 +114,8 @@ RENAMES = {
 }
 
 # Markers a C++ comment line may begin with. A marker is never matched against the C# comments.
-MARKERS = ("Internal to the library.", "Not in C++:", "Pending loading:", "Port only", "Port:", "Backing field",
-           "Skipped:", "Not in the pilot:")
+MARKERS = ("Internal to the library.", "Internal to the library, and protected to a game's derived class.", "Not in C++:",
+           "Pending loading:", "Port only", "Port:", "Backing field", "Skipped:", "Not in the pilot:")
 # Markers that leave a C# member out: "// Not in C++: <member>, <reason>." for what C++ cannot express,
 # "// Pending loading: <member>." for the loading layer still being ported (listed apart, under "Pending loading"),
 # and "// Skipped: <TestName>, <reason>." for a spec test. "// Not in the pilot:" is no longer accepted: each such line
@@ -147,15 +166,26 @@ def main():
     summary.append("Each C# file with no C++ twin at the same path under `cpp/`.")
     summary.append("")
     unported = not_yet_ported()
+    left_out_files = []
     for project in PROJECTS:
-        files = unported.get(project, [])
+        files = [f for f in unported.get(project, []) if (project, f) not in NOT_IN_CPP_FILES]
+        left_out_files.extend((project, f) for f in unported.get(project, []) if (project, f) in NOT_IN_CPP_FILES)
         absent = "" if os.path.isdir(os.path.join(CPP_ROOT, project)) else f" `cpp/{project}/` does not exist yet."
         summary.append(f"- **{project}**: {len(files)} files.{absent} " + ", ".join(f"`{f}`" for f in files))
+        unported[project] = files
+    summary.append("")
+    summary.append("## Not in C++")
+    summary.append("")
+    summary.append("Each C# file with no C++ twin on purpose, with the reason the script's list gives.")
+    summary.append("")
+    summary.extend([f"- {project}/{name}: {NOT_IN_CPP_FILES[(project, name)]}." for project, name in left_out_files]
+                   or ["None."])
     summary.append("")
     summary.append("## Host specs calling internal members")
     summary.append("")
     summary.append("Each call in `cpp/Gaia.Core.HostSpecs/` to a member the library declares under")
-    summary.append("`// Internal to the library.`, which a host cannot reach in C#.")
+    summary.append("`// Internal to the library.`, which a host cannot reach in C#, or under `// Internal to the library,")
+    summary.append("and protected to a game's derived class.` reached other than from a host class derived from its own.")
     summary.append("")
     internal_calls = host_internal_calls()
     summary.extend(internal_calls or ["None."])
@@ -180,11 +210,25 @@ def main():
         handle.write("\n".join(summary).rstrip() + "\n")
     print(f"{len(pairs)} file pairs compared, {totals[7]} differences reported, {len(stale)} Not in the pilot lines, "
           f"{len(pending)} Pending loading lines; written to {os.path.relpath(output)}")
-    return 1 if totals[7] or stale or internal_calls else 0
+    return 1 if totals[7] or stale or internal_calls or any(unported.values()) else 0
 
 
 # The C# projects the port mirrors, each under cpp/ with the same name. cpp/Gaia.Core.HostSpecs may not exist yet.
 PROJECTS = ("Gaia.Core", "Gaia.Core.Tests", "Gaia.Core.HostSpecs")
+
+# C# files with no C++ twin on purpose, each with its reason, as (project, file): what "Not in C++" in cpp/PORTING.md
+# leaves out whole. Listed in the output under "Not in C++"; any other file with no twin is "Not yet ported" and
+# fails the run.
+NOT_IN_CPP_FILES = {
+    ("Gaia.Core", "Brains/FaultPolicy"):
+        "the enum Brain.FaultPolicy and GaiaLoader.FaultPolicy read, which are not in C++ since the port throws no "
+        "exception to catch (\"FaultPolicy, Fault, Contain and the catch in Brain.Update\" under \"The reasoner, the "
+        "brain and the actor\" in \"Calls made\"; the // Not in C++: lines in Brain.h and GaiaLoader.h)",
+    ("Gaia.Core.Tests", "Helpers/ThrowingAction"):
+        "an action that throws, used only by BrainSpec.BuildThrowingBrain for the four fault tests, which are skipped "
+        "and // Not in C++: since the port throws none (\"RecordAction\" under \"Actions and options\" in \"Calls "
+        "made\")",
+}
 
 
 def find_pairs():
@@ -483,7 +527,7 @@ def member_name(header):
         return "operator" + operator.group(1).strip()
     if re.search(r"\bthis\s*\[", header):
         return "this[]"
-    paren = header.find("(")
+    paren = parameter_paren(header)
     before = header[:paren] if paren >= 0 else header
     # A generic method's type parameters (Build<TEnum>) are not its name.
     previous = None
@@ -494,8 +538,42 @@ def member_name(header):
     return names[-1] if names else "?"
 
 
+# Words that may follow a parameter list's closing parenthesis. Any other identifier there means the parentheses
+# were a C# tuple type, as in "(BrainMonitor, BrainMonitor) RunFleetOnce()".
+PARAMETER_LIST_FOLLOWERS = {"where", "const", "override", "final", "noexcept", "volatile", "requires", "mutable",
+                            "throw", "base", "this"}
+
+
+def parameter_paren(header):
+    """Where a declaration's parameter list opens, or -1 for a field. Two forms are read past, so that the member's
+    name is the identifier before its own parameter list: parentheses inside angle brackets, which belong to a type
+    argument (C++ std::function<std::unique_ptr<TBase>()>, C# List<(SpecificationNode element, ...)>), and a C# tuple
+    type, whose closing parenthesis is followed by an identifier ("static (BrainMonitor, BrainMonitor) RunFleetOnce()",
+    "readonly (Vector3 OnTheBoundary, Vector3 Outward)[] BoxWaysOut")."""
+    operator = re.search(r"\boperator\s*(?:\(\)|[^\w\s(]+|\w+)\s*\(", header)
+    if operator:
+        return operator.end() - 1
+    depth = 0
+    k = 0
+    while k < len(header):
+        ch = header[k]
+        if ch == "<":
+            depth += 1
+        elif ch == ">" and depth > 0 and header[k - 1:k] != "-":
+            depth -= 1
+        elif ch == "(" and depth == 0:
+            close = source_text.matching_paren(header, k)
+            follower = re.match(r"[\s?\[\],]*([A-Za-z_]\w*)", header[close:])
+            if follower and follower.group(1) not in PARAMETER_LIST_FOLLOWERS:
+                k = close
+                continue
+            return k
+        k += 1
+    return -1
+
+
 def with_parameters(member, header):
-    paren = header.find("(")
+    paren = parameter_paren(header)
     if paren >= 0:
         close = source_text.matching_paren(header, paren)
         member.parameters = header[paren + 1:close - 1].strip()
@@ -550,8 +628,10 @@ def cpp_header_members(text, blank, comments):
         members.append(Member(type_match.group(2), type_match.start(), close, "type"))
         members.extend(scan_body(text, blank, open_brace, close, type_match.group(1).startswith("enum"), "cpp"))
 
-    # Free functions at namespace scope, which stand in for a static class of extension methods.
+    # Free functions at namespace scope, which stand in for a static class of extension methods. A statement inside a
+    # function body, such as a call in a template's definition in an .inl file, is not a declaration.
     covered = [(m.start, m.end) for m in members if m.origin == "type"]
+    covered.extend((start, end) for name, start, end, _ in cpp_definitions(text, blank) if not name.startswith("test:"))
     for match in re.finditer(r"^[ \t]*(?!return\b)[\w:<>,&*\s]+?\b(\w+)\s*\([^;{}]*\)\s*(?:const\s*)?;", blank,
                              re.MULTILINE):
         if any(start <= match.start() < stop for start, stop in covered):
@@ -579,10 +659,20 @@ def mark_port_only(text, comments, members):
         if stripped.startswith(("Port only", "Backing field")):
             stop = port_only_end(text, start, end)
             for member in members:
-                if member.origin == "type" and first_code(text, member, member.start) <= start < member.end:
+                # A comment inside a type's body marks the members it stands before, not the type. A nested type's
+                # start can lie before an access label ("public:") and the comment under it, so its body is taken to
+                # open at the first brace after its type keyword.
+                if member.origin == "type" and type_body_open(text, member) <= start < member.end:
                     continue
                 if start <= member.end and member.start < stop and first_code(text, member, end) < stop:
                     member.port_only = True
+
+
+def type_body_open(text, member):
+    """Where a type member's body opens: the first brace after its type keyword."""
+    keyword = TYPE_KEYWORD.search(text, first_code(text, member, member.start), member.end)
+    brace = text.find("{", keyword.end() if keyword else member.start, member.end)
+    return brace if brace >= 0 else member.start
 
 
 def port_only_end(text, start, end):
@@ -723,6 +813,23 @@ def anchor_words(blank, block):
     return words
 
 
+def among_test_case_rows(cs_blank, cs_block, cpp_words):
+    """True when a C# comment stands among a test's [TestCase] attributes (before one, or between the last one and the
+    method), and its C++ twin stands at the test's rows, which the port writes as a local array named rows and a loop
+    over it ("[TestCase] rows" under "Specs" in cpp/PORTING.md "Calls made"). The attributes become that array, so a
+    comment among them moves with them."""
+    lines = anchor_lines(cs_blank, cs_block)
+    if not lines:
+        return False
+    first = lines[0].strip()
+    before = cs_blank[:cs_block.start].rstrip()
+    # After the last attribute of a run: the text before ends with "]", and a [TestCase stands since the last ; { or }.
+    after_attributes = before.endswith("]") and \
+        before.rfind("[TestCase") > max(before.rfind(";"), before.rfind("{"), before.rfind("}"))
+    among = first.startswith("[TestCase") or (re.match(r"(?:public\s+)?void\s+\w+", first) and after_attributes)
+    return bool(among) and "rows" in cpp_words
+
+
 def anchor_text(blank, block):
     """The code line a comment's anchor is read from, for the report."""
     return " ".join(source_text.normalize_space(line) for line in anchor_lines(blank, block))
@@ -803,6 +910,18 @@ ALLOWED_LOCALS = {
     ("Gaia.Core.Tests/Reasoners/DualUtilityReasonerSpec", "BuildReasoner", "neutralTuning"):
         "the one tuning the C# shares between both options; an option owns its considerations, so the C++ makes one in "
         "each (\"DualUtilityReasonerSpec\" under \"Calls made\")",
+    ("Gaia.Core/Factories/SlotDescription", "SlotDescription", "inline"):
+        "a C++ keyword, so the parameter of both inline constructors is inline_, with a Port: line (\"Parameters named "
+        "min and max\" under \"Layout and form\" in \"Calls made\")",
+    ("Gaia.Core/Factories/DescriptionBuilder", "Slot", "inline"):
+        "a C++ keyword, so the parameter is inline_, as in SlotDescription above",
+    ("Gaia.Core.Tests/Specifications/XmlSpecificationReaderSpec", "ReportsAMalformedDocumentAndYieldsNoTree", "thrown"):
+        "the exception XDocument.Parse throws, which the C# holds to check its line and message; the port has no "
+        "XDocument, so the test checks Gaia's words only, with a Port: note (\"The report\" under \"Specifications "
+        "and XML\" in \"Calls made\")",
+    ("Gaia.Core.Tests/Specifications/XmlSpecificationReaderSpec",
+     "ReportsADocumentWithNoRootElementUsingTheParsersMessageAndNoLine", "thrown"):
+        "the exception XDocument.Parse throws, as in ReportsAMalformedDocumentAndYieldsNoTree above",
 }
 
 # Spec fixture members the C++ fixture does not have, each with its reason, keyed (file, member).
@@ -825,15 +944,16 @@ CS_LAMBDA_LIST = re.compile(r"\((?P<names>[\w\s,]*)\)\s*=>")
 CS_DECONSTRUCTION = re.compile(r"\bvar\s*\((?P<names>[\w\s,]+)\)")
 
 
-def split_top_level(text, separator=","):
-    """Splits at separators outside (), <>, [] and {}."""
+def split_top_level(text, separator=",", keep_empty=False):
+    """Splits at separators outside (), <>, [] and {}. The > of -> closes nothing. Empty pieces are dropped unless
+    keep_empty is set, for masked text where a string argument is blank."""
     pieces = []
     depth = 0
     current = []
-    for ch in text:
+    for k, ch in enumerate(text):
         if ch in "(<[{":
             depth += 1
-        elif ch in ")>]}":
+        elif ch in ")]}" or (ch == ">" and text[k - 1:k] != "-"):
             depth -= 1
         if ch == separator and depth == 0:
             pieces.append("".join(current))
@@ -841,7 +961,7 @@ def split_top_level(text, separator=","):
         else:
             current.append(ch)
     pieces.append("".join(current))
-    return [piece.strip() for piece in pieces if piece.strip()]
+    return [piece.strip() for piece in pieces if keep_empty or piece.strip()]
 
 
 def csharp_parameter_names(parameters):
@@ -859,6 +979,8 @@ def csharp_local_names(body):
     and lambda parameters. body is masked text, so no comment or string can hold a name."""
     found = []
     for match in CS_DECLARATION.finditer(body):
+        if in_tuple_type(body, match.start("type")):
+            continue
         if match.group("type").split(".")[0] not in CS_KEYWORDS or match.group("type") in ("var", "string", "bool",
                                                                                            "int", "float", "double",
                                                                                            "uint", "ulong", "long",
@@ -878,6 +1000,30 @@ def csharp_local_names(body):
         if name not in CS_KEYWORDS and name not in names:
             names.append(name)
     return names
+
+
+def in_tuple_type(body, position):
+    """True when a position stands inside the parentheses of a C# tuple type, such as the element names of
+    "List<(SpecificationNode element, ComponentDescription description)> elements": the parentheses open inside angle
+    brackets, or their closing parenthesis is followed by an identifier, "[]" or "?". A tuple element's name is not a
+    local."""
+    depth = 0
+    for k in range(position - 1, -1, -1):
+        ch = body[k]
+        if ch in ")]}":
+            depth += 1
+        elif ch in "([{":
+            if depth == 0:
+                if ch != "(":
+                    return False
+                before = body[:k].rstrip()
+                close = source_text.matching_paren(body, k)
+                after = body[close:]
+                follower = re.match(r"\s*(?:\[\s*\]|\?)?\s*([A-Za-z_]\w*)", after)
+                return before.endswith(("<", ",")) and bool(re.match(r"\s*[^;{}]*>", after)) or \
+                    bool(follower) and follower.group(1) not in PARAMETER_LIST_FOLLOWERS | {"in"}
+            depth -= 1
+    return False
 
 
 CPP_NOT_FUNCTIONS = {"if", "for", "while", "switch", "catch", "return", "sizeof", "alignof", "decltype", "static_assert",
@@ -1093,19 +1239,39 @@ def allowed_local(key, member, name):
 # Host specs calling internal members
 
 INTERNAL = "Internal to the library."
+# The mark of a C# protected internal member: internal to the library, and reachable as protected from a game's class
+# that derives from the member's class. It stands where "Internal to the library." would.
+PROTECTED_INTERNAL = "Internal to the library, and protected to a game's derived class."
 # White space, comments (already blank) and access labels before a member's declaration.
 DECLARATION_LEAD = re.compile(r"(?:\s+|(?:public|private|protected)\s*:(?!:))*")
+# Words before a member's name that are not part of the type it returns.
+SPECIFIERS = re.compile(r"\b(?:virtual|static|inline|explicit|constexpr|consteval|friend|extern|mutable)\b|\[\[[^\]]*\]\]")
 
 
-def library_declarations():
-    """Every member declared in the library's headers, as (class, name, fewest arguments, most arguments, internal),
-    and each class's bases."""
+class Declaration:
+    """A member a class declares: its class, its name, the fewest and most arguments it takes, how it is internal
+    ("internal", "protected internal", or "" when it is not), whether the host spec program declares it, and the type
+    it returns."""
+
+    def __init__(self, owner, name, fewest, most, internal, host, returns):
+        self.owner = owner
+        self.name = name
+        self.fewest = fewest
+        self.most = most
+        self.internal = internal
+        self.host = host
+        self.returns = returns
+
+
+def declarations_under(root, host):
+    """Every member declared under root, and each class's bases: the library's headers, or every file of the host
+    spec program, whose sources declare the specs' own classes."""
     declarations = []
     bases = {}
-    root = os.path.join(CPP_ROOT, "Gaia.Core")
+    extensions = (".h", ".inl", ".cpp") if host else (".h", ".inl")
     for folder, _, files in os.walk(root):
         for name in sorted(files):
-            if not name.endswith((".h", ".inl")):
+            if not name.endswith(extensions):
                 continue
             text = source_text.read(os.path.join(folder, name))
             code, blank, comments = source_text.mask(text, "cpp")
@@ -1114,27 +1280,42 @@ def library_declarations():
             for match in re.finditer(r"\b(?:class|struct)\s+(\w+)\s*(?:final\s*)?:\s*([^{;]+)\{", blank):
                 bases[match.group(1)] = re.findall(r"(?:public|protected|private)?\s*(?:[\w]+::)*(\w+)\s*(?:,|$)",
                                                    match.group(2).strip())
-            markers = [end for start, end, kind, body in comments if kind == "//" and body.strip() == INTERNAL]
+            markers = [(end, body.strip()) for start, end, kind, body in comments
+                       if kind == "//" and body.strip() in (INTERNAL, PROTECTED_INTERNAL)]
 
-            def marked(item):
+            def mark(item):
                 declaration = DECLARATION_LEAD.match(blank, item.start).end()
-                return any(marker <= declaration and only_comments_between(text, marker, declaration)
-                           for marker in markers)
+                found = [kind for marker, kind in markers
+                         if marker <= declaration and only_comments_between(text, marker, declaration)]
+                if not found:
+                    return ""
+                return "protected internal" if found[-1] == PROTECTED_INTERNAL else "internal"
 
             # A class under the marker (an internal class in C#) makes every member of it internal.
-            internal_types = [t for t in types if marked(t)]
+            internal_types = [(t, mark(t)) for t in types if mark(t)]
             for member in members:
                 if member.origin != "member":
                     continue
                 if re.search(r"=\s*delete\s*;", blank[member.start:member.end]):
                     continue
                 owner = max((t for t in types if t.start < member.start < t.end), key=lambda t: t.start, default=None)
-                internal = marked(member) or any(t.start < member.start < t.end for t in internal_types)
+                internal = mark(member) or next((kind for t, kind in internal_types if t.start < member.start < t.end),
+                                                "")
                 parameters = split_top_level(member.parameters)
                 defaults = len([p for p in parameters if "=" in p])
-                declarations.append((owner.name if owner else "", member.name, len(parameters) - defaults,
-                                     len(parameters), internal))
+                head = source_text.normalize_space(blank[DECLARATION_LEAD.match(blank, member.start).end():member.end])
+                paren = parameter_paren(head)
+                before = head[:paren] if paren >= 0 else head
+                at = before.rfind(member.name)
+                returns = source_text.normalize_space(SPECIFIERS.sub(" ", before[:at])) if at >= 0 else ""
+                declarations.append(Declaration(owner.name if owner else "", member.name, len(parameters) - defaults,
+                                                len(parameters), internal, host, returns))
     return declarations, bases
+
+
+def library_declarations():
+    """Every member declared in the library's headers, and each class's bases."""
+    return declarations_under(os.path.join(CPP_ROOT, "Gaia.Core"), False)
 
 
 def only_comments_between(text, start, end):
@@ -1143,23 +1324,48 @@ def only_comments_between(text, start, end):
     return all(not line.strip() or line.strip().startswith("//") for line in text[start:end].split("\n"))
 
 
+def count_arguments(code, blank, open_index, close):
+    """How many arguments an argument list holds. A string is blank in masked text, so the list is read from the code
+    to tell ("Patrol") from ()."""
+    if not code[open_index + 1:close - 1].strip():
+        return 0
+    return len(split_top_level(blank[open_index + 1:close - 1], keep_empty=True))
+
+
 def host_internal_calls():
     """Each call in the host specs to a member declared under an "Internal to the library." line, as a report line.
 
-    A call is a name followed by an argument list: x.Name(...), x->Name(...), Name(...), and for a constructor
-    std::make_unique<Name>(...), Name(...), Name{...} and a local declared as Name value(...), Name value{...} or
-    Name value;. When every library declaration of that name that takes as many arguments is internal, the call is
-    reported. When some are internal and some are not, the receiver's type is read from the host file (a local or
-    field declared as Name, Name&, Name*, std::unique_ptr<Name>, or auto with std::make_unique<Name>), and the member
-    is looked up in that class and then its bases; a receiver it cannot read is reported for a reader to check."""
+    A call is a name followed by an argument list: x.Name(...), x->Name(...), Owner::Name(...), Name(...), and for a
+    constructor std::make_unique<Name>(...), Name(...), Name{...} and a local declared as Name value(...), Name value{...}
+    or Name value;. The candidates are the library's and the host spec program's own declarations of that name that
+    take as many arguments. The class the call reaches is then read, where it can be:
+
+    - x.Name(...) and x->Name(...): the class of the expression x, read from the host file. A local or field declared
+      as Name, Name&, Name*, std::unique_ptr<Name> or auto with std::make_unique<Name> gives its class, and a chain of
+      calls and indexes after it (brain->GetRootReasoner()->GetOptions()[0]) is followed through the type each member
+      returns, a list's index giving its item and a smart pointer its object;
+    - Owner::Name(...): the class Owner;
+    - Name(...) with nothing before it: the class whose body, or whose member's definition (Owner::Method(...) { }),
+      holds the call, since C++ looks a bare name up in that class and its bases first.
+
+    The member is looked up in that class and then in its bases, the host's classes included, and the first class
+    that declares it decides: a member the host spec program declares, or one not under the internal line, is not
+    reported. A member under "Internal to the library, and protected to a game's derived class." (a C# protected
+    internal member) is not reported when reached by a bare name from inside a host class that derives from its class,
+    which is the protected access C# gives a game; reached through an object, it is reported as an internal one is.
+    Where the class cannot be read, the call is reported when every candidate is internal, and listed for a reader to
+    check when only some are."""
     host_root = os.path.join(CPP_ROOT, "Gaia.Core.HostSpecs")
     if not os.path.isdir(host_root):
         return []
-    declarations, bases = library_declarations()
+    library, library_bases = library_declarations()
+    hosted, host_bases = declarations_under(host_root, True)
+    bases = dict(library_bases)
+    bases.update(host_bases)
     by_name = {}
-    for owner, name, fewest, most, internal in declarations:
-        by_name.setdefault(name, []).append((owner, fewest, most, internal))
-    internal_names = {name for name, entries in by_name.items() if any(e[3] for e in entries)}
+    for declaration in library + hosted:
+        by_name.setdefault(declaration.name, []).append(declaration)
+    internal_names = {d.name for d in library if d.internal}
     reports = []
     for folder, _, files in os.walk(host_root):
         for file_name in sorted(files):
@@ -1169,7 +1375,8 @@ def host_internal_calls():
             text = source_text.read(path)
             code, blank, _ = source_text.mask(text, "cpp")
             relative = os.path.relpath(path, CPP_ROOT).replace(os.sep, "/")
-            for match in re.finditer(r"(?:(?P<receiver>[\w\]\)]+)\s*(?:\.|->)\s*)?\b(?P<name>[A-Za-z_]\w*)\s*"
+            classes = enclosing_classes(text, blank)
+            for match in re.finditer(r"(?P<access>\.|->|::)?\s*\b(?P<name>[A-Za-z_]\w*)\s*"
                                      r"(?:<[^<>;(){}]*>\s*)?(?P<open>[({])", blank):
                 name = match.group("name")
                 target = name
@@ -1180,55 +1387,177 @@ def host_internal_calls():
                     continue
                 close = (source_text.matching_paren(blank, match.start("open")) if match.group("open") == "("
                          else source_text.matching_brace(blank, match.start("open")))
-                arguments = len(split_top_level(blank[match.start("open") + 1:close - 1]))
-                verdict = internal_verdict(target, arguments, by_name, bases, match.group("receiver"), blank)
+                arguments = count_arguments(code, blank, match.start("open"), close)
+                access = match.group("access") if target == name else None
+                context = call_context(blank, match.start(), access, classes, by_name, bases)
+                verdict = internal_verdict(target, arguments, by_name, bases, context)
                 if verdict:
-                    line = source_text.line_of(text, match.start())
+                    line = source_text.line_of(text, match.start("name"))
                     reports.append(f"- {relative} line {line}: {verdict}: "
-                                   f"`{source_text.normalize_space(code[match.start():close])}`")
+                                   f"`{source_text.normalize_space(code[match.start('name'):close])}`")
             # A qualified name, Class::Name, read without a call: an internal constant or static.
             for match in re.finditer(r"\b(\w+)\s*::\s*(\w+)\b(?!\s*[({<])", blank):
                 owner, name = match.group(1), match.group(2)
-                if any(e[0] == owner and e[3] for e in by_name.get(name, [])):
+                if any(d.owner == owner and d.internal and not d.host for d in by_name.get(name, [])):
                     reports.append(f"- {relative} line {source_text.line_of(text, match.start())}: reads `{owner}::{name}`, "
                                    f"internal")
             # A local of a class whose default constructor is internal: "Name value;".
             for match in re.finditer(r"(?<![\w:.>])(\w+)\s+\w+\s*;", blank):
                 if match.group(1) in internal_names:
-                    verdict = internal_verdict(match.group(1), 0, by_name, bases, None, blank)
+                    verdict = internal_verdict(match.group(1), 0, by_name, bases, ("object", match.group(1)))
                     if verdict:
                         reports.append(f"- {relative} line {source_text.line_of(text, match.start())}: {verdict}: "
                                        f"`{source_text.normalize_space(code[match.start():match.end()])}`")
     return sorted(reports, key=lambda r: (r.split(" line ")[0], int(r.split(" line ")[1].split(":")[0])))
 
 
-def internal_verdict(name, arguments, by_name, bases, receiver, blank):
-    """Why a call is reported, or "" when it reaches a member that is not internal."""
-    fitting = [e for e in by_name.get(name, []) if e[1] <= arguments <= e[2]] or by_name.get(name, [])
-    if not any(e[3] for e in fitting):
-        return ""
-    owners = sorted({e[0] for e in fitting if e[3]})
-    if all(e[3] for e in fitting):
-        return f"calls `{name}`, internal in {', '.join(owners)}"
-    receiver_type = receiver_class(receiver, blank) if receiver else None
-    if receiver_type:
-        for owner in class_and_bases(receiver_type, bases):
-            here = [e for e in fitting if e[0] == owner]
-            if here:
-                return f"calls `{owner}::{name}`, internal" if any(e[3] for e in here) else ""
-    return (f"may call `{name}`, internal in {', '.join(owners)} and not internal in "
-            f"{', '.join(sorted({e[0] for e in fitting if not e[3]}))}; check the receiver by hand")
+def enclosing_classes(text, blank):
+    """The classes a host file's code stands in, as (start, end, class): each class body, and each member function
+    defined outside its class (Owner::Method(...) { })."""
+    found = []
+    for match in re.finditer(r"\b(?:class|struct)\s+(\w+)\b[^;{()]*\{", blank):
+        open_brace = match.end() - 1
+        found.append((open_brace, source_text.matching_brace(blank, open_brace), match.group(1)))
+    for match in re.finditer(r"(?<![\w:])(\w+)\s*::\s*~?\w+\s*\(", blank):
+        open_paren = match.end() - 1
+        body = cpp_body_start(blank, source_text.matching_paren(blank, open_paren))
+        if body is not None:
+            found.append((body, source_text.matching_brace(blank, body), match.group(1)))
+    return found
 
 
-def receiver_class(receiver, blank):
-    """The class a host file declares a receiver as, or None."""
-    receiver = re.sub(r"\W", "", receiver)
-    for pattern in (rf"(?:std::unique_ptr\s*<\s*)?(?:\w+::)*(\w+)\s*>?\s*[&*]?\s*\b{receiver}\b\s*[;=({{]",
-                    rf"auto\s*[&*]?\s*\b{receiver}\b\s*=\s*(?:std::)?make_unique\s*<\s*(?:\w+::)*(\w+)"):
-        match = re.search(pattern, blank)
-        if match and match.group(1) not in ("auto", "return", "const"):
-            return match.group(1)
+def call_context(blank, position, access, classes, by_name, bases):
+    """How a call at position reaches its member: ("bare", class) for a bare name inside a class, ("object", class)
+    through an object or a qualifier whose class is read, or None when the class cannot be read."""
+    if access == "::":
+        qualifier = re.search(r"(\w+)\s*::\s*$", blank[:position + 2])
+        return ("object", qualifier.group(1)) if qualifier else None
+    if access in (".", "->"):
+        receiver = receiver_expression(blank, position)
+        if receiver == "this":
+            inside = [c for c in classes if c[0] < position < c[1]]
+            return ("bare", max(inside)[2]) if inside else None
+        owner = expression_class(receiver, blank, position, by_name, bases)
+        return ("object", owner) if owner else None
+    inside = [c for c in classes if c[0] < position < c[1]]
+    return ("bare", max(inside)[2]) if inside else None
+
+
+def receiver_expression(blank, position):
+    """The expression before a . or -> at position, read back over names, calls, indexes, . and ->, and a leading *."""
+    k = position
+    while k > 0 and blank[k - 1] in " \t\n":
+        k -= 1
+    end = k
+    while k > 0:
+        ch = blank[k - 1]
+        if ch in ")]":
+            depth = 0
+            while k > 0:
+                k -= 1
+                if blank[k] in ")]":
+                    depth += 1
+                elif blank[k] in "([":
+                    depth -= 1
+                    if depth == 0:
+                        break
+            continue
+        if ch.isalnum() or ch == "_":
+            k -= 1
+            continue
+        if ch == "." or (ch == ">" and blank[k - 2:k] == "->"):
+            k -= 1 if ch == "." else 2
+            continue
+        break
+    return source_text.normalize_space(blank[k:end])
+
+
+def expression_class(expression, blank, position, by_name, bases):
+    """The class an expression's value is, read from the host file and the declarations, or None. The expression's
+    first name is a local or field of the host file, declared last before position, or a class whose constructor it
+    calls (DescriptionBuilder(...).Add(...)); each call after it gives the type its member returns, and an index gives a
+    list's item."""
+    expression = re.sub(r"^\*", "", expression.strip())
+    first = re.match(r"(\w+)", expression)
+    if not first:
+        return None
+    rest = expression[first.end():]
+    constructed = re.match(r"\s*\(", rest)
+    if constructed and any(d.owner == first.group(1) and d.name == first.group(1)
+                           for d in by_name.get(first.group(1), [])):
+        current = first.group(1)
+        rest = rest[source_text.matching_paren(rest, constructed.end() - 1):]
+    else:
+        current = declared_type(first.group(1), blank, position)
+    while current and rest:
+        call = re.match(r"\s*(?:\.|->)\s*(\w+)\s*\(", rest)
+        index = re.match(r"\s*\[", rest)
+        if call:
+            returned = None
+            for owner in class_and_bases(class_of(current), bases):
+                here = [d for d in by_name.get(call.group(1), []) if d.owner == owner and d.returns]
+                if here:
+                    returned = here[0].returns
+                    break
+            current = returned
+            rest = rest[source_text.matching_paren(rest, call.end() - 1):]
+        elif index:
+            item = re.search(r"\bvector\s*<(.*)>", current)
+            current = item.group(1) if item else None
+            close = rest.find("]")
+            rest = rest[close + 1:]
+        else:
+            return None
+    return class_of(current) if current else None
+
+
+def declared_type(name, blank, position):
+    """The type a host file declares a local or field as, the declaration nearest before position first, or None."""
+    for pattern in (rf"((?:const\s+)?(?:std::(?:unique_ptr|shared_ptr|optional)\s*<\s*)?(?:\w+::)*\w+\s*>?)\s*[&*]?\s*"
+                    rf"\b{name}\b\s*[;=({{]",
+                    rf"auto\s*[&*]?\s*\b{name}\b\s*=\s*(?:std::)?make_unique\s*<\s*((?:\w+::)*\w+)"):
+        matches = [m for m in re.finditer(pattern, blank)
+                   if class_of(m.group(1)) not in ("auto", "return", "const", None)]
+        before = [m for m in matches if m.start() < position]
+        if before or matches:
+            return (before or matches)[-1].group(1)
     return None
+
+
+def class_of(type_text):
+    """The class a type names: const, references, pointers, smart pointers and namespaces taken off."""
+    if not type_text:
+        return None
+    text = re.sub(r"\b(?:const|volatile)\b|[&*]", " ", type_text)
+    smart = re.search(r"\b(?:unique_ptr|shared_ptr|optional)\s*<(.*)>", text)
+    if smart:
+        text = smart.group(1)
+    names = re.findall(r"\w+", text)
+    return names[-1] if names else None
+
+
+def internal_verdict(name, arguments, by_name, bases, context):
+    """Why a call is reported, or "" when it reaches a member that is not internal, or one the host's own class
+    declares."""
+    fitting = [d for d in by_name.get(name, []) if d.fewest <= arguments <= d.most] or by_name.get(name, [])
+    if not any(d.internal for d in fitting):
+        return ""
+    if context:
+        how, start = context
+        for owner in class_and_bases(start, bases):
+            here = [d for d in fitting if d.owner == owner]
+            if not here:
+                continue
+            if any(d.host for d in here) or not all(d.internal for d in here):
+                return ""
+            if how == "bare" and owner != start and all(d.internal == "protected internal" for d in here):
+                return ""
+            return f"calls `{owner}::{name}`, {here[0].internal}"
+    owners = sorted({d.owner for d in fitting if d.internal})
+    if all(d.internal for d in fitting):
+        return f"calls `{name}`, internal in {', '.join(owners)}"
+    return (f"may call `{name}`, internal in {', '.join(owners)} and not internal in "
+            f"{', '.join(sorted({d.owner for d in fitting if not d.internal}))}; check the receiver by hand")
 
 
 def class_and_bases(name, bases):
@@ -1433,6 +1762,8 @@ def compare(key, cs_path, cpp_paths, listed, renames):
                 cs_words = anchor_words(cs_blank, cs_block)
                 cpp_text, cpp_blank = cpp_texts[cpp_block.source]
                 cpp_words = anchor_words(cpp_blank, cpp_block)
+                if is_spec and among_test_case_rows(cs_blank, cs_block, cpp_words):
+                    continue
                 if cs_words and cpp_words and not cs_words & cpp_words:
                     reported.append(f"comment moved: line {source_text.line_of(cs_text, cs_block.start)} stands before "
                                     f"`{anchor_text(cs_blank, cs_block)}` in C#, and "

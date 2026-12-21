@@ -60,8 +60,8 @@ namespace Gaia::Core::Tests::Spatial
             CHECK(value.Equals(same) == true);
             CHECK((value == same) == true);
             CHECK((value != other) == true);
-            // Not in C++: the Equals(object) assert, "equality survives boxing", since C++ has no common object type
-            // to box a value into.
+            // Not in C++: Equals(object), the assert "equality survives boxing", since C++ has no common object type to
+            // box a value into.
             CHECK(value.GetHashCode() == same.GetHashCode());
         }
 

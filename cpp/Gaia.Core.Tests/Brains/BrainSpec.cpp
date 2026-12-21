@@ -436,10 +436,10 @@ namespace Gaia::Core::Tests::Brains
 
         // Not in C++: BuildThrowingBrain, a helper for the skipped fault tests.
 
-        // Port only: a test with no C# twin. A loaded component given no time or random source of the host's reads the
-        // creation data's default one, which the C# collector keeps alive while the component holds it. The brain keeps
-        // a share of them, so the brain runs after every copy of the creation data is gone, which the memory checkers
-        // would report otherwise.
+        // Port only, from here to the end of the fixture: a test with no C# twin. A loaded component given no time or
+        // random source of the host's reads the creation data's default one, which the C# collector keeps alive while the
+        // component holds it. The brain keeps a share of them, so the brain runs after every copy of the creation data is
+        // gone, which the memory checkers would report otherwise.
         TEST_CASE_FIXTURE(BrainSpec, "KeepsTheDefaultSourcesItsLoadedComponentsRead")
         {
             const std::string_view snippet = "<Brain>\n"

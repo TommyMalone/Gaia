@@ -101,7 +101,8 @@ namespace Gaia::Core::Spatial
 
         bool Equals(Rotation other) const;
 
-        // Port: Equals(object), C++ has no common object type to compare against, so only Equals(Rotation) is ported.
+        // Not in C++: Equals(object), C++ has no common object type to compare against, so only Equals(Rotation) is
+        // ported.
 
         int GetHashCode() const;
 
