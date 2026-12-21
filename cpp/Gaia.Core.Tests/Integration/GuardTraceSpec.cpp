@@ -5,24 +5,24 @@
 
 #include <doctest.h>
 
+#include <Helpers/TraceComparison.h>
 #include <Integration/GuardTrace.h>
 #include <Porting/Invariant.h>
 #include <Services/Time/Seconds.h>
 
-#include <bit>
-#include <charconv>
-#include <cmath>
 #include <cstdint>
 #include <fstream>
 #include <sstream>
 #include <string>
-#include <string_view>
-#include <system_error>
 #include <vector>
 
 namespace Gaia::Core::Tests::Integration
 {
     using Gaia::Core::Services::Time::Seconds;
+    using Helpers::Parse;
+    using Helpers::SameLine;
+    using Helpers::SameNumber;
+    using Helpers::Split;
 
     namespace
     {
@@ -32,26 +32,6 @@ namespace Gaia::Core::Tests::Integration
         /// <summary>The rank retention factors the seeds take in turn, as cpp/Reference/GuardTraces gives them.</summary>
         constexpr float RankRetentionFactors[] = {0.0f, 0.6f, 1.0f};
 
-        /// <summary>Splits a line at every occurrence of the separator.</summary>
-        std::vector<std::string> Split(std::string_view text, char separator)
-        {
-            std::vector<std::string> pieces;
-            std::size_t start = 0;
-
-            while (true)
-            {
-                std::size_t end = text.find(separator, start);
-                pieces.emplace_back(text.substr(start, end == std::string_view::npos ? std::string_view::npos : end - start));
-
-                if (end == std::string_view::npos)
-                {
-                    return pieces;
-                }
-
-                start = end + 1;
-            }
-        }
-
         /// <summary>The result of replaying one seed's trace.</summary>
         struct Replay
         {
@@ -60,105 +40,6 @@ namespace Gaia::Core::Tests::Integration
             bool IsHeaderMatched = false;
             std::string FirstMismatch;
         };
-
-        /// <summary>Splits an option's name:rank:weight at its last two colons, or keeps it whole without them.</summary>
-        std::vector<std::string> SplitOption(const std::string& field)
-        {
-            std::size_t weightMark = field.rfind(':');
-
-            if (weightMark == std::string::npos || weightMark == 0)
-            {
-                return {field};
-            }
-
-            std::size_t rankMark = field.rfind(':', weightMark - 1);
-
-            if (rankMark == std::string::npos)
-            {
-                return {field};
-            }
-
-            return {field.substr(0, rankMark), field.substr(rankMark + 1, weightMark - rankMark - 1),
-                    field.substr(weightMark + 1)};
-        }
-
-        /// <summary>Reads a whole field as a number, false when any of it is not part of one.</summary>
-        template <typename TNumber>
-        bool Parse(const std::string& field, TNumber& value)
-        {
-            const char* last = field.data() + field.size();
-            std::from_chars_result result = std::from_chars(field.data(), last, value);
-
-            return result.ec == std::errc() && result.ptr == last;
-        }
-
-        /// <summary>
-        ///     True when both fields read back as the same number, bit for bit. The C# and the C++ need not write a
-        ///     number with the same text, so a number is compared by its value. A number that is not finite is never
-        ///     the same, so the line it sits on is reported.
-        /// </summary>
-        template <typename TNumber, typename TBits>
-        bool SameNumber(const std::string& expected, const std::string& actual)
-        {
-            TNumber expectedValue{};
-            TNumber actualValue{};
-
-            return Parse(expected, expectedValue) && Parse(actual, actualValue) && std::isfinite(expectedValue) &&
-                   std::bit_cast<TBits>(expectedValue) == std::bit_cast<TBits>(actualValue);
-        }
-
-        /// <summary>
-        ///     True when two cycle lines agree: the text that is not a number is the same, and every number has the
-        ///     same value. The cycle's length is a double; each option's rank and weight are floats.
-        /// </summary>
-        bool SameLine(const std::string& expected, const std::string& actual)
-        {
-            std::vector<std::string> expectedFields = Split(expected, '\t');
-            std::vector<std::string> actualFields = Split(actual, '\t');
-
-            if (expectedFields.size() != actualFields.size() || expectedFields.size() < 6)
-            {
-                return false;
-            }
-
-            int expectedCycle = 0;
-            int actualCycle = 0;
-
-            if (!Parse(expectedFields[0], expectedCycle) || !Parse(actualFields[0], actualCycle) ||
-                expectedCycle != actualCycle)
-            {
-                return false;
-            }
-
-            if (!SameNumber<double, std::uint64_t>(expectedFields[1], actualFields[1]))
-            {
-                return false;
-            }
-
-            for (std::size_t index = 2; index < 5; index++)
-            {
-                if (expectedFields[index] != actualFields[index])
-                {
-                    return false;
-                }
-            }
-
-            // Each option is name:rank:weight, so its last two colons mark off its numbers.
-            for (std::size_t index = 5; index < expectedFields.size(); index++)
-            {
-                std::vector<std::string> expectedParts = SplitOption(expectedFields[index]);
-                std::vector<std::string> actualParts = SplitOption(actualFields[index]);
-
-                if (expectedParts.size() != 3 || actualParts.size() != 3 || expectedParts[0] != actualParts[0] ||
-                    !SameNumber<float, std::uint32_t>(expectedParts[1], actualParts[1]) ||
-                    !SameNumber<float, std::uint32_t>(expectedParts[2], actualParts[2]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
 
         /// <summary>Replays the trace of one seed against the C++ guard, line by line.</summary>
         Replay ReplaySeed(int seed)

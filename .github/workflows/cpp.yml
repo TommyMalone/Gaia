@@ -1,5 +1,7 @@
-# Builds the C++ port under cpp/ and runs its specs: MSVC on Windows, g++ and clang++ on Linux, and clang++ with
-# AddressSanitizer and UndefinedBehaviorSanitizer. See cpp/PORTING.md.
+# Builds the C++ port under cpp/ and runs both of its spec programs, GaiaCoreTests and GaiaCoreHostSpecs: MSVC on
+# Windows; g++ and clang++ on Linux in Debug; clang++ with AddressSanitizer and UndefinedBehaviorSanitizer; g++ in
+# Release; and g++ with GAIA_ASSERTS off, where the spec programs skip the tests that expect an assert. See
+# cpp/PORTING.md.
 name: C++ port
 
 on:
@@ -21,22 +23,45 @@ jobs:
         include:
           - name: g++
             compiler: g++
+            build_type: Debug
             sanitize: "OFF"
+            asserts: "ON"
           - name: clang++
             compiler: clang++
+            build_type: Debug
             sanitize: "OFF"
+            asserts: "ON"
           - name: clang++ with sanitizers
             compiler: clang++
+            build_type: Debug
             sanitize: "ON"
+            asserts: "ON"
+          - name: g++ Release
+            compiler: g++
+            build_type: Release
+            sanitize: "OFF"
+            asserts: "ON"
+          - name: g++ with asserts off
+            compiler: g++
+            build_type: Debug
+            sanitize: "OFF"
+            asserts: "OFF"
     name: Linux, ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DGAIA_SANITIZE=${{ matrix.sanitize }}
+        run: >-
+          cmake -S cpp -B build
+          -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          -DCMAKE_CXX_COMPILER=${{ matrix.compiler }}
+          -DGAIA_SANITIZE=${{ matrix.sanitize }}
+          -DGAIA_ASSERTS=${{ matrix.asserts }}
       - name: Build
         run: cmake --build build --parallel
       - name: Run the specs
         run: ./build/GaiaCoreTests
+      - name: Run the host specs
+        run: ./build/GaiaCoreHostSpecs
 
   windows:
     runs-on: windows-latest
@@ -49,3 +74,5 @@ jobs:
         run: cmake --build build --config Debug --parallel
       - name: Run the specs
         run: build\Debug\GaiaCoreTests.exe
+      - name: Run the host specs
+        run: build\Debug\GaiaCoreHostSpecs.exe
