@@ -6,3 +6,4 @@ file and `TEST_CASE`s in its C++ twin.
 | Spec file | C# tests | C++ tests | Skipped, with the reason |
 | --- | ---: | ---: | --- |
 | Specifications/EnumerationTableSpec | 2 | 2 | None |
+| Specifications/ValueParsingSpec | 8 | 8 | None |

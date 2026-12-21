@@ -27,3 +27,15 @@ host spec program, and their items in the values check).
 - **Generic specs.** A `[TestCase(..., TypeArgs = ...)]` test becomes a template function of the test's name, holding
   its body, and a `TEST_CASE` that calls it once for each row, with the row's type and arguments, in row order. The test
   enums a C# fixture nests are declared in a helper namespace above the suite, each with its table and hook.
+
+### Reading values from text
+
+- **`ValueParsing`** is a class of static functions over `std::string_view`, each one call per C# call:
+  `Porting::EqualsOrdinalIgnoreCase` for `string.Equals(..., OrdinalIgnoreCase)`, `Porting::TryParseInvariantInt` and
+  `TryParseInvariantFloat` for `int.TryParse` and `float.TryParse` in the invariant culture, and `Porting::TrimWhiteSpace`
+  for `string.Trim()`. A `float[] parts` is a `float parts[N]` handed to `TryParseTuple` as a `std::span<float>`.
+- **`string.Split(',')`** is a port-only `Split` in `ValueParsing.cpp` that cuts the UTF-8 text at every comma byte and
+  keeps every piece, empty ones included, as .NET does. A comma byte is never part of a longer UTF-8 sequence, and a
+  malformed sequence reads in .NET as U+FFFD, never a comma, so the pieces are the ones .NET cuts. Byte length and code
+  unit length agree for the parenthesis test, since both ends are ASCII. The values check reads tuples, vectors and
+  rotations both ways.
