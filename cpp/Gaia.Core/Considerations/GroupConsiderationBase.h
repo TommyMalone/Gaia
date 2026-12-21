@@ -5,6 +5,7 @@
 
 #include "Considerations/ConsiderationBase.h"
 #include "Considerations/ConsiderationSet.h"
+#include "Factories/SlotDescription.h"
 #include "WeightFunctions/WeightValues.h"
 
 namespace Gaia::Core::Options
@@ -31,8 +32,21 @@ namespace Gaia::Core::Considerations
     /// <seealso>"Modular AI", Section 8.6.2.4</seealso>
     class GroupConsiderationBase : public ConsiderationBase
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
-        // Pending loading: ConsiderationSlot.
+        /// <summary>Describes the Consideration children a group holds, for a derived group's description to add.</summary>
+        /// <remarks>
+        ///     Public so that a group a game writes adds the piece its base reads rather than restating the element name in a
+        ///     description of its own.
+        /// </remarks>
+        static const Factories::SlotDescription& ConsiderationSlot();
 
     private:
         ConsiderationSet _set;
@@ -69,9 +83,13 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         WeightFunctions::WeightValues GetTotals() const;
 
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) final;
 
-        // Pending loading: OnGroupInit.
+        /// <summary>Loads the derived group's own configuration, once the considerations it holds are in.</summary>
+        /// <remarks>The base reports true, so a group with nothing of its own to load leaves this alone.</remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnGroupInit(Factories::AiCreationData& creationData);
 
         /// <inheritdoc />
         void OnAttach(Options::OptionBase& option) final;

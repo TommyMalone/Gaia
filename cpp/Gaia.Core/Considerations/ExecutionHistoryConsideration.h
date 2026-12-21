@@ -4,6 +4,10 @@
 #include <string_view>
 
 #include "Considerations/ConsiderationBase.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Services/Time/ITimeSource.h"
 #include "Services/Time/Seconds.h"
 #include "Services/Time/SystemTimeSource.h"
@@ -35,20 +39,25 @@ namespace Gaia::Core::Considerations
     class ExecutionHistoryConsideration final : public ConsiderationBase
     {
     private:
-        // Not in the pilot: Builder, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: RankRetentionFactorAttribute, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Not in the pilot: WhileRunningSlot, a description for loading from a file.
+        static const Factories::DescriptionBuilder& Builder();
 
-        // Not in the pilot: FinishedSlot, a description for loading from a file.
+        static const Factories::AttributeDescription& RankRetentionFactorAttribute();
 
-        // Not in the pilot: NeverRunSlot, a description for loading from a file.
-
-        // Not in the pilot: SinceLastRunSlot, a description for loading from a file.
+        static const Factories::SlotDescription& WhileRunningSlot();
+        static const Factories::SlotDescription& FinishedSlot();
+        static const Factories::SlotDescription& NeverRunSlot();
+        static const Factories::SlotDescription& SinceLastRunSlot();
 
     public:
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         /// <summary>The time the option was most recently deselected, meaningful once _hasRun is true.</summary>
@@ -156,7 +165,8 @@ namespace Gaia::Core::Considerations
         void SetSinceLastRunWeightFunction(std::unique_ptr<WeightFunctions::WeightFunctionBase> value);
 
     protected:
-        // Not in the pilot: OnInit, which loads the consideration from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
     public:
         /// <inheritdoc />
@@ -183,9 +193,18 @@ namespace Gaia::Core::Considerations
         static WeightFunctions::WeightValues Convert(WeightFunctions::WeightFunctionBase* weightFunction,
                                                      Services::Time::Seconds elapsedTime);
 
-        // Not in the pilot: RoleSlot, a description for loading from a file.
+        /// <summary>Describes and records one of the four role elements, each an optional weight function.</summary>
+        // Port: takes the builder the StaticFields are making, since the static Builder cannot be read through
+        // GetStaticFields while the StaticFields that hold it are still being made.
+        static Factories::SlotDescription RoleSlot(Factories::DescriptionBuilder& builder, std::string_view spelling);
 
-        // Not in the pilot: TryLoadRoleWeightFunction, which builds a role weight function from a file.
+        /// <summary>Builds one of the four role weight functions from its role-named element.</summary>
+        /// <remarks>The factory reads only the element's Type, so a role element is an ordinary weight function node.</remarks>
+        static bool TryLoadRoleWeightFunction(
+            Specifications::SpecificationNode& roleNode,
+            Factories::AiCreationData& creationData,
+            std::unique_ptr<WeightFunctions::WeightFunctionBase>& weightFunction);
+
 
         // Backing fields of the auto-properties above.
         Services::Time::ITimeSource* _timeSource = &_defaultTimeSource;

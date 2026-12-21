@@ -6,6 +6,7 @@
 #include "Considerations/VariableConsiderationBase.h"
 #include "DataStores/DataStoreBase.h"
 #include "Entities/EntityBase.h"
+#include "Factories/ComponentDescription.h"
 #include "WeightFunctions/WeightFunctionBase.h"
 #include "WeightFunctions/WeightValues.h"
 
@@ -19,8 +20,17 @@ namespace Gaia::Core::Considerations
     /// <seealso>"Modular AI", Section 8.5.1</seealso>
     class EntityExistsConsideration final : public VariableConsiderationBase
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Internal to the library.
         /// <summary>Creates a consideration that a configuration fills.</summary>

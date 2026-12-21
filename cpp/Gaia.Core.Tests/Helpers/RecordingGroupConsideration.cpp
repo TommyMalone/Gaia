@@ -73,7 +73,11 @@ namespace Gaia::Core::Tests::Helpers
         _addendSum = value;
     }
 
-    // Pending loading: OnGroupInit.
+    bool RecordingGroupConsideration::OnGroupInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        SetCountAtGroupInit(static_cast<int>(GetConsiderations().size()));
+        return GetGroupInitAnswer();
+    }
 
     WeightValues RecordingGroupConsideration::CombineWeights()
     {

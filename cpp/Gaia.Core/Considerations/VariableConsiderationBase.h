@@ -5,6 +5,10 @@
 
 #include "Considerations/WeightedConsiderationBase.h"
 #include "DataStores/DataStoreBase.h"
+#include "DataStores/DataStoreValueType.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/SlotDescription.h"
 #include "Services/Log/ILogSink.h"
 #include "Services/Log/TraceLogSink.h"
 #include "Strings/AiString.h"
@@ -22,9 +26,22 @@ namespace Gaia::Core::Considerations
     class VariableConsiderationBase : public WeightedConsiderationBase
     {
     private:
-        // Not in the pilot: MissingSlot, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: VariableAttribute, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        /// <summary>Describes the optional Missing child OnInit reads by, one set of weight values.</summary>
+        static const Factories::SlotDescription& MissingSlot();
+
+        /// <summary>Describes the Variable attribute OnInit reads by, which it reads as the text of a name.</summary>
+        /// <remarks>
+        ///     Each derived consideration reads the value that name stands for as a kind of its own, so
+        ///     <see cref="Describe" /> restates the attribute with that kind and takes the spelling and the summary from here.
+        /// </remarks>
+        static const Factories::AttributeDescription& VariableAttribute();
 
         bool _missingConfigured = false;
 
@@ -89,7 +106,8 @@ namespace Gaia::Core::Considerations
         void SetLogChannel(Strings::AiString value);
 
     protected:
-        // Not in the pilot: OnInit, which loads the consideration from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         WeightFunctions::WeightValues CalculateWeights(WeightFunctions::WeightFunctionBase& weightFunction) override;
@@ -125,11 +143,20 @@ namespace Gaia::Core::Considerations
         virtual WeightFunctions::WeightValues CalculateWeights(WeightFunctions::WeightFunctionBase& weightFunction,
                                                                DataStores::DataStoreBase& dataStore) = 0;
 
-        // Not in the pilot: Describe, a description for loading from a file.
-
-        // Not in the pilot: TryReadStore, which reads the Store attribute from a file.
+    public:
+        // Internal to the library.
+        /// <summary>
+        ///     Builds the description of a variable consideration that reads its variable as the given kind. Every variable
+        ///     consideration's description holds the Variable attribute naming the variable, the Store attribute, and the Missing
+        ///     and WeightFunction children.
+        /// </summary>
+        static Factories::ComponentDescription Describe(std::string_view summary,
+                                                        DataStores::DataStoreValueType variableKind);
 
     private:
+        /// <summary>Reads the optional Store attribute through the creation data, which owns the blackboards.</summary>
+        bool TryReadStore(Specifications::SpecificationNode& node, const Factories::AiCreationData& creationData);
+
         // Backing fields of the auto-properties above.
         DataStores::DataStoreBase* _dataStore = nullptr;
         Strings::AiString _variableName = Strings::AiString::Empty;

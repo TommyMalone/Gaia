@@ -1,10 +1,30 @@
 #include "Considerations/IntVariableConsideration.h"
 
+#include "DataStores/DataStoreValueType.h"
+
 namespace Gaia::Core::Considerations
 {
     using DataStores::DataStoreBase;
+    using DataStores::DataStoreValueType;
+    using Factories::ComponentDescription;
     using WeightFunctions::WeightFunctionBase;
     using WeightFunctions::WeightValues;
+
+    struct IntVariableConsideration::StaticFields
+    {
+        ComponentDescription Description = Describe("Reads a whole number from a blackboard.", DataStoreValueType::Int);
+    };
+
+    const IntVariableConsideration::StaticFields& IntVariableConsideration::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const ComponentDescription& IntVariableConsideration::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     IntVariableConsideration::IntVariableConsideration() = default;
 

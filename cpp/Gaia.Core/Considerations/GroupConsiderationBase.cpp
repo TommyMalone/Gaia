@@ -1,10 +1,32 @@
 #include "Considerations/GroupConsiderationBase.h"
 
+#include "Factories/AiCreationData.h"
+#include "Factories/ConceptualAbstraction.h"
+
 namespace Gaia::Core::Considerations
 {
+    using Factories::AiCreationData;
+    using Factories::ConceptualAbstraction;
+    using Factories::SlotDescription;
     using WeightFunctions::WeightValues;
 
-    // Pending loading: ConsiderationSlot.
+    struct GroupConsiderationBase::StaticFields
+    {
+        SlotDescription ConsiderationSlot = SlotDescription("Consideration", "Consideration",
+                                                            ConceptualAbstraction::Considerations, 0,
+                                                            SlotDescription::Unbounded);
+    };
+
+    const GroupConsiderationBase::StaticFields& GroupConsiderationBase::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const SlotDescription& GroupConsiderationBase::ConsiderationSlot()
+    {
+        return GetStaticFields().ConsiderationSlot;
+    }
 
     GroupConsiderationBase::GroupConsiderationBase() = default;
 
@@ -31,9 +53,20 @@ namespace Gaia::Core::Considerations
         return WeightValues(_set.GetAddend(), _set.GetMultiplier(), _set.GetRank());
     }
 
-    // Pending loading: OnInit.
+    bool GroupConsiderationBase::OnInit(AiCreationData& creationData)
+    {
+        if (!_set.Init(creationData))
+        {
+            return false;
+        }
 
-    // Pending loading: OnGroupInit.
+        return OnGroupInit(creationData);
+    }
+
+    bool GroupConsiderationBase::OnGroupInit([[maybe_unused]] AiCreationData& creationData)
+    {
+        return true;
+    }
 
     void GroupConsiderationBase::OnAttach(Options::OptionBase& option)
     {

@@ -4,6 +4,10 @@
 #include <string_view>
 
 #include "Considerations/WeightedConsiderationBase.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Targets/TargetBase.h"
 #include "WeightFunctions/WeightFunctionBase.h"
 #include "WeightFunctions/WeightValues.h"
@@ -21,18 +25,26 @@ namespace Gaia::Core::Considerations
     class DistanceConsideration final : public WeightedConsiderationBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: IgnoreHeightAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: FromSlot.
+        static const Factories::DescriptionBuilder& Builder();
 
-        // Pending loading: ToSlot.
+        static const Factories::AttributeDescription& IgnoreHeightAttribute();
 
-        // Pending loading: MissingSlot.
+        static const Factories::SlotDescription& FromSlot();
+
+        static const Factories::SlotDescription& ToSlot();
+
+        static const Factories::SlotDescription& MissingSlot();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Internal to the library.
         /// <summary>Creates a consideration that a configuration fills.</summary>
@@ -77,7 +89,8 @@ namespace Gaia::Core::Considerations
         /// <inheritdoc />
         std::string_view GetQueryPhrase() const override;
 
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         bool CanConvert(WeightFunctions::WeightFunctionBase& weightFunction) override;
@@ -86,7 +99,12 @@ namespace Gaia::Core::Considerations
         WeightFunctions::WeightValues CalculateWeights(WeightFunctions::WeightFunctionBase& weightFunction) override;
 
     private:
-        // Pending loading: TryLoadTarget.
+        /// <summary>Builds one end of the measurement from its role-named element.</summary>
+        /// <remarks>The factory reads only the element's Type, so a role element is an ordinary target node.</remarks>
+        static bool TryLoadTarget(
+            Specifications::SpecificationNode& roleNode,
+            Factories::AiCreationData& creationData,
+            std::unique_ptr<Targets::TargetBase>& target);
 
         // Backing fields of the auto-properties above.
         std::unique_ptr<Targets::TargetBase> _fromTarget;
