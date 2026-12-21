@@ -11,8 +11,19 @@
 
 #include <doctest.h>
 
+#include <WeightFunctions/WeightValues.h>
+
 namespace doctest
 {
+    template <>
+    struct StringMaker<Gaia::Core::WeightFunctions::WeightValues>
+    {
+        static String convert(const Gaia::Core::WeightFunctions::WeightValues& value)
+        {
+            return String(value.ToString().c_str());
+        }
+    };
+
     template <>
     struct StringMaker<std::vector<std::string>>
     {

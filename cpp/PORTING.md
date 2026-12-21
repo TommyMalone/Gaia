@@ -219,3 +219,13 @@ Choices these rules left open. Each took the option closest to the C#.
 - **Out parameters in specs.** `out bool isOfficer` declared inside an assert becomes a local declared just before the asserts. `out _` becomes a named local the test never reads.
 - **`GC.GetAllocatedBytesForCurrentThread`** becomes the spec program's replaced global `operator new`, which counts calls and bytes per thread. A C# spec that makes objects for the collector to reclaim frees each C++ object as soon as it is made.
 - **Lists of expected strings** are `std::vector<std::string>`, compared whole, with a `StringMaker` so a failure prints both lists.
+
+### Weight functions
+
+- **`ConvertsBool`, `ConvertsInt`, `ConvertsFloat` and `ConvertsString`** keep their names, since each reads as a question.
+- **The assert messages of `CalculateBool`, `CalculateFloat` and `CalculateString`** say "This weight function" where the C# names the derived type, since there is no RTTI. The safe value after each assert is `WeightValues::Neutral`, which contributes nothing.
+- **`FloatSequenceEntry`** with a maximum below its minimum asserts, and its safe value sets the maximum to the minimum, which makes an entry with a fixed threshold.
+- **`FloatSequenceWeightFunction` owns its entries** through `std::unique_ptr`. `AddEntry` takes one; an entry it refuses is freed when the call returns. The spec fixture holds its randomized entry until a test moves it in, and keeps a plain pointer to read it afterwards.
+- **The default random source** the C# makes with `new` in the property initializer is a `Xoshiro128RandomSource` member the function owns. `SetRandomSource` points the function at a source the game owns instead.
+- **A spec that writes `RandomSource = new FixedRandomSource(...)`** declares the source as a named local first (`highRoll`, `lowRoll`), since the function holds only a reference.
+- **`WeightFunctionConversionSpec`** is skipped whole: every test in it builds through `FactorySet`.
