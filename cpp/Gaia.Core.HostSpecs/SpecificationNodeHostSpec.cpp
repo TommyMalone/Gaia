@@ -1,5 +1,6 @@
 #include <doctest.h>
 
+#include <Factories/AttributeDescription.h>
 #include <Porting/EnumerationEntry.h>
 #include <Specifications/SpecificationNode.h>
 #include <Specifications/XmlSpecificationReader.h>
@@ -18,6 +19,7 @@
 
 namespace Gaia::Core::HostSpecs
 {
+    using Gaia::Core::Factories::AttributeDescription;
     using Gaia::Core::Specifications::SpecificationNode;
     using Gaia::Core::Specifications::XmlSpecificationReader;
     using Gaia::Core::Specifications::XmlSpecificationWriter;
@@ -229,7 +231,35 @@ namespace Gaia::Core::HostSpecs
             CHECK(lineByNode.at(_aim.get()) == 4);
         }
 
-        // Pending loading: ReadsAGamesOwnEnumerationThroughEitherTier.
+        TEST_CASE_FIXTURE(SpecificationNodeHostSpec, "ReadsAGamesOwnEnumerationThroughEitherTier")
+        {
+            using SpecificationNodeHostSpecHelpers::Stance;
+
+            // Port: nameof(Stance.Stand) is the text "Stand".
+            AttributeDescription stance = AttributeDescription::Enumeration<Stance>("Stance", "Stance", "Stand",
+                                                                                    "How the character holds itself.");
+            ListLogSink logSink;
+            XmlSpecificationReader reader(logSink);
+            std::shared_ptr<SpecificationNode> consideration;
+            reader.TryRead("<Consideration Stance=\"crouch\" Cover=\"Prone\"/>", "stance.xml", consideration);
+
+            Stance read{};
+            bool wasStanceRead = consideration->ReadEnumeration(stance.GetName(), read);
+            Stance cover{};
+            bool wasCoverRead = consideration->ReadEnumeration("Cover", cover);
+            Stance fallback{};
+            bool hasFallback = consideration->TryGetEnumeration("Fallback", fallback);
+
+            CHECK(stance.GetChoices().value_or(std::vector<std::string>()) == std::vector<std::string>{"Crouch", "Stand"});
+            CHECK(wasStanceRead == true);
+            CHECK(read == Stance::Crouch);
+            CHECK(wasCoverRead == false);
+            CHECK_MESSAGE(hasFallback == false, "the attribute is absent, which the silent tier does not report");
+            CHECK(logSink.GetEntries() ==
+                  std::vector<std::string>{
+                      "Error stance.xml Line 1, the Consideration element's Cover is not Crouch or Stand, it reads \"Prone\"",
+                  });
+        }
 
         TEST_CASE_FIXTURE(SpecificationNodeHostSpec, "RefusesFromOutsideWhatItRefusesFromInside")
         {

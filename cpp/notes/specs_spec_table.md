@@ -7,10 +7,10 @@ file and `TEST_CASE`s in its C++ twin.
 | --- | ---: | ---: | --- |
 | Specifications/EnumerationTableSpec | 2 | 2 | None |
 | Specifications/ValueParsingSpec | 8 | 8 | None |
-| Specifications/SpecificationNodeSpec | 43 | 42 | `ReadsEveryChoiceItsDescriptionLists`: pending loading, builds an AttributeDescription<br>`RefusesAnEnumerationAFileCannotNameMemberByMember` is ported, with its third assertion, on `AttributeDescription.Enumeration`, pending loading |
+| Specifications/SpecificationNodeSpec | 43 | 43 | None. `ReadsEveryChoiceItsDescriptionLists` and the third assertion of `RefusesAnEnumerationAFileCannotNameMemberByMember`, on `AttributeDescription.Enumeration`, are ported by the factories slice |
 | Specifications/XmlSpecificationReaderSpec | 26 | 26 | None |
 | Specifications/XmlSpecificationWriterSpec | 19 | 19 | None |
-| HostSpecs/SpecificationNodeHostSpec | 9 | 8 | `ReadsAGamesOwnEnumerationThroughEitherTier`: pending loading, builds an AttributeDescription |
+| HostSpecs/SpecificationNodeHostSpec | 9 | 9 | None. `ReadsAGamesOwnEnumerationThroughEitherTier` is ported by the factories slice |
 
 ### Differences the audit reports, explained
 

@@ -1,5 +1,6 @@
 #include <doctest.h>
 
+#include <Factories/AttributeDescription.h>
 #include <Helpers/AllocationCounter.h>
 #include <Helpers/AssertRecorder.h>
 #include <Helpers/RecordingLogSink.h>
@@ -24,6 +25,7 @@
 
 namespace Gaia::Core::Tests::Specifications
 {
+    using Gaia::Core::Factories::AttributeDescription;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector2;
     using Gaia::Core::Spatial::Vector3;
@@ -104,7 +106,7 @@ namespace Gaia::Core::Tests::Specifications
             }
         }
 
-        // Port only: the two generic calls and typeof(TEnum).Name of the generic test, for one type, so that the test's
+        // Port only: the three generic calls and typeof(TEnum).Name of the generic test, for one type, so that the test's
         // [TestCase] rows, each of its own type, share one loop.
         template <typename TEnum>
         static bool ReadEnumerationAs(const SpecificationNode& node, std::string_view name)
@@ -118,6 +120,13 @@ namespace Gaia::Core::Tests::Specifications
         {
             TEnum value{};
             return node.TryGetEnumeration(name, value);
+        }
+
+        template <typename TEnum>
+        static bool DescribeEnumerationAs()
+        {
+            static_cast<void>(AttributeDescription::Enumeration<TEnum>("Choice", "Choice", "Fast", "A choice."));
+            return true;
         }
 
         template <typename TEnum>
@@ -565,13 +574,14 @@ namespace Gaia::Core::Tests::Specifications
             {
                 bool (*readEnumeration)(const SpecificationNode&, std::string_view);
                 bool (*tryGetEnumeration)(const SpecificationNode&, std::string_view);
+                bool (*describeEnumeration)();
                 std::string (*typeNameOf)();
             };
 
             const Row rows[] = {
-                {&ReadEnumerationAs<Mask>, &TryGetEnumerationAs<Mask>, &TypeNameOf<Mask>},
-                {&ReadEnumerationAs<Empty>, &TryGetEnumerationAs<Empty>, &TypeNameOf<Empty>},
-                {&ReadEnumerationAs<Twins>, &TryGetEnumerationAs<Twins>, &TypeNameOf<Twins>},
+                {&ReadEnumerationAs<Mask>, &TryGetEnumerationAs<Mask>, &DescribeEnumerationAs<Mask>, &TypeNameOf<Mask>},
+                {&ReadEnumerationAs<Empty>, &TryGetEnumerationAs<Empty>, &DescribeEnumerationAs<Empty>, &TypeNameOf<Empty>},
+                {&ReadEnumerationAs<Twins>, &TryGetEnumerationAs<Twins>, &DescribeEnumerationAs<Twins>, &TypeNameOf<Twins>},
             };
 
             for (const Row& row : rows)
@@ -587,11 +597,27 @@ namespace Gaia::Core::Tests::Specifications
                 CHECK(AssertRecorder::GetLastMessage().find(typeName) != std::string::npos);
                 CHECK_ASSERTS(row.tryGetEnumeration(probe, "Absent"));
                 CHECK(AssertRecorder::GetLastMessage().find(typeName) != std::string::npos);
-                // Pending loading: AttributeDescription, whose Enumeration the third assertion calls.
+                CHECK_ASSERTS(row.describeEnumeration());
+                CHECK(AssertRecorder::GetLastMessage().find(typeName) != std::string::npos);
             }
         }
 
-        // Pending loading: ReadsEveryChoiceItsDescriptionLists.
+        TEST_CASE_FIXTURE(SpecificationNodeSpec, "ReadsEveryChoiceItsDescriptionLists")
+        {
+            AttributeDescription described = AttributeDescription::Enumeration<Pace>("Pace", "Pace", "Walk", "How fast.");
+            SpecificationNode probe("Probe");
+
+            CHECK(described.GetChoices().value_or(StringList()).size() == 3);
+
+            for (const std::string& choice : described.GetChoices().value_or(StringList()))
+            {
+                probe.SetAttribute("Pace", choice);
+
+                Pace pace{};
+                CHECK_MESSAGE(probe.ReadEnumeration("Pace", pace) == true, ("the choice " + choice + " reads"));
+                CHECK(ToString(pace) == choice);
+            }
+        }
 
         TEST_CASE_FIXTURE(SpecificationNodeSpec, "ReadsAnEnumerationWithoutAllocating")
         {

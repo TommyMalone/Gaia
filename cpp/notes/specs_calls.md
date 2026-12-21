@@ -191,7 +191,7 @@ host spec program, and their items in the values check).
   since the internal constructor shares the name; the call has one argument, so it is the public constructor.
   `WrittenOption.ReplaceLineEndings("\n")` is a port-only fixture member for CR LF, CR and LF, since the C# literal holds
   the line ends of its source file and the C++ literal holds line feeds. `ReadsAGamesOwnEnumerationThroughEitherTier`
-  builds an `AttributeDescription` and is pending loading; its `Stance` enumeration is declared with its table and hook,
+  builds an `AttributeDescription` and is ported by the factories slice; its `Stance` enumeration is declared with its table and hook,
   as a game would declare its own.
 
 ### The values check
