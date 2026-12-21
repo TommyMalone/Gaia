@@ -5,6 +5,9 @@
 #include <vector>
 
 #include <Actions/ActionBase.h>
+#include <Factories/AttributeDescription.h>
+#include <Factories/ComponentDescription.h>
+#include <Factories/DescriptionBuilder.h>
 
 namespace Gaia::Core::Tests::Helpers
 {
@@ -17,12 +20,22 @@ namespace Gaia::Core::Tests::Helpers
     class RecordAction final : public Actions::ActionBase
     {
     private:
-        // Not in the pilot: Builder, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: DoneAttribute, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        /// <summary>Describes the optional Done attribute OnInit reads by.</summary>
+        static const Factories::AttributeDescription& DoneAttribute();
 
     public:
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        /// <summary>Describes the action for a spec that registers it, the Name every action reads and the optional Done.</summary>
+        static const Factories::ComponentDescription& Description();
 
     private:
         std::vector<std::string>& _log;
@@ -51,7 +64,8 @@ namespace Gaia::Core::Tests::Helpers
         bool IsDone() const override;
 
     protected:
-        // Not in the pilot: OnInit, which reads the Done attribute from a file.
+        /// <summary>Takes an optional Done attribute for actions that keep running.</summary>
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <summary>Records "Name.Select".</summary>
         void OnSelect() override;

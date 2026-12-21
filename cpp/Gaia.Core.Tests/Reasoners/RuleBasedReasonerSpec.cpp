@@ -5,6 +5,8 @@
 #include <Actions/ActionBase.h>
 #include <Considerations/ConsiderationBase.h>
 #include <Considerations/ExecutionHistoryConsideration.h>
+#include <Factories/AiCreationData.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
@@ -13,6 +15,7 @@
 #include <Helpers/StubOption.h>
 #include <Reasoners/RuleBasedReasoner.h>
 #include <Services/Time/ManualTimeSource.h>
+#include <Strings/AiString.h>
 #include <WeightFunctions/ConstantWeightFunction.h>
 #include <WeightFunctions/WeightValues.h>
 
@@ -26,9 +29,12 @@ namespace Gaia::Core::Tests::Reasoners
     using Gaia::Core::Actions::ActionBase;
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::Considerations::ExecutionHistoryConsideration;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Services::Time::ManualTimeSource;
+    using Gaia::Core::Strings::AiString;
     using Gaia::Core::WeightFunctions::ConstantWeightFunction;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
@@ -337,10 +343,76 @@ namespace Gaia::Core::Tests::Reasoners
             CHECK(_ruleBasedReasoner->GetOptions().empty());
         }
 
-        // Pending loading: LoadsItsOptionsAndRunsTheFirstValidOne.
+        TEST_CASE_FIXTURE(RuleBasedReasonerSpec, "LoadsItsOptionsAndRunsTheFirstValidOne")
+        {
+            const std::string_view snippet = "<Reasoner Type=\"RuleBased\">\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Patrol\">\n"
+                                             "        <Consideration Type=\"Tuning\" Multiplier=\"0\"/>\n"
+                                             "    </Option>\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "</Reasoner>";
+            // Port: the parsed snippet holds the root and the factories the creation data points at, here and below.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: WarnsWhenTwoLoadedOptionsShareAName.
+            AiString idleName = "Idle";
+            RuleBasedReasoner loaded;
 
-        // Pending loading: WarnsOnceForEachLaterOptionThatSharesAName.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK_MESSAGE((_logSink->GetEntries() ==
+                              StringList{
+                                  "Warning  Line 2, the Option element's fixed values sum to a weight of 0 or less, a reasoner that selects by weight can never select it",
+                              }),
+                          "a Tuning with Multiplier 0 is one way a file switches an option off, so the one warning is expected");
+
+            loaded.Enable();
+            loaded.Update();
+
+            // The loaded tuning vetoes Patrol, so the first valid rule is Idle.
+            CHECK(loaded.GetSelectedOption() != nullptr);
+            // Port: a null selection fails the check rather than being read.
+            CHECK((loaded.GetSelectedOption() != nullptr && loaded.GetSelectedOption()->GetName() == idleName));
+        }
+
+        TEST_CASE_FIXTURE(RuleBasedReasonerSpec, "WarnsWhenTwoLoadedOptionsShareAName")
+        {
+            const std::string_view snippet = "<Reasoner Type=\"RuleBased\">\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "</Reasoner>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            RuleBasedReasoner loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK_MESSAGE((_logSink->GetEntries() ==
+                              StringList{
+                                  "Warning  Line 3, the Option element shares the name Idle with an earlier option, their log lines and records cannot be told apart",
+                              }),
+                          "log lines and history records identify options by name alone, and the second Idle is the one named");
+        }
+
+        TEST_CASE_FIXTURE(RuleBasedReasonerSpec, "WarnsOnceForEachLaterOptionThatSharesAName")
+        {
+            // Each option is compared with the ones before it and warns at most once, so three options sharing a name
+            // warn twice, on the second and the third, and never for the first.
+            const std::string_view snippet = "<Reasoner Type=\"RuleBased\">\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "</Reasoner>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            RuleBasedReasoner loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Warning  Line 3, the Option element shares the name Idle with an earlier option, their log lines and records cannot be told apart",
+                      "Warning  Line 4, the Option element shares the name Idle with an earlier option, their log lines and records cannot be told apart",
+                  });
+        }
     }
 }

@@ -2,6 +2,7 @@
 
 #include <string_view>
 
+#include "Factories/ComponentDescription.h"
 #include "Reasoners/ReasonerBase.h"
 
 namespace Gaia::Core::Reasoners
@@ -10,8 +11,17 @@ namespace Gaia::Core::Reasoners
     /// <seealso>"Modular AI", Section 8.5.3</seealso>
     class RuleBasedReasoner : public ReasonerBase
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Port only: the public constructor, which C# gives the class without declaring one.
         RuleBasedReasoner();

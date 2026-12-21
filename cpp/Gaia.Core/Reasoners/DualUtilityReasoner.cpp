@@ -1,12 +1,60 @@
 #include "Reasoners/DualUtilityReasoner.h"
 
+#include <string>
+
+#include "Factories/AiCreationData.h"
+#include "Factories/AttributeKind.h"
+#include "Factories/ConceptualAbstraction.h"
+#include "Specifications/SpecificationNode.h"
 #include "WeightFunctions/WeightValues.h"
 
 namespace Gaia::Core::Reasoners
 {
+    using Factories::AiCreationData;
+    using Factories::AttributeDescription;
+    using Factories::AttributeKind;
+    using Factories::ComponentDescription;
+    using Factories::ConceptualAbstraction;
+    using Factories::DescriptionBuilder;
     using Options::OptionBase;
     using Services::Random::IRandomSource;
+    using Specifications::SpecificationNode;
     using WeightFunctions::WeightValues;
+
+    struct DualUtilityReasoner::StaticFields
+    {
+        DescriptionBuilder Builder = DescriptionBuilder(
+            ConceptualAbstraction::Reasoners,
+            "Picks among the options of the highest rank at random, in proportion to their weights.");
+
+        AttributeDescription WeightScreeningFactorAttribute = Builder.Optional(
+            "WeightScreeningFactor", AttributeKind::Float, "0",
+            "How close to the best weight an option must come to stay in the pick, from 0 for no screening to 1 for the "
+            "best alone.");
+
+        ComponentDescription Description = Builder.Add(OptionSlot()).Build();
+    };
+
+    const DualUtilityReasoner::StaticFields& DualUtilityReasoner::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const DescriptionBuilder& DualUtilityReasoner::Builder()
+    {
+        return GetStaticFields().Builder;
+    }
+
+    const AttributeDescription& DualUtilityReasoner::WeightScreeningFactorAttribute()
+    {
+        return GetStaticFields().WeightScreeningFactorAttribute;
+    }
+
+    const ComponentDescription& DualUtilityReasoner::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     DualUtilityReasoner::DualUtilityReasoner() = default;
 
@@ -28,6 +76,37 @@ namespace Gaia::Core::Reasoners
     void DualUtilityReasoner::SetWeightScreeningFactor(float value)
     {
         _weightScreeningFactor = value;
+    }
+
+    bool DualUtilityReasoner::OnInit(AiCreationData& creationData)
+    {
+        SpecificationNode& node = creationData.GetNode();
+
+        SetRandomSource(creationData.GetRandomSource());
+
+        if (node.HasAttribute(WeightScreeningFactorAttribute().GetName()))
+        {
+            // Port only: the local the C# declares inside the call as out float weightScreeningFactor.
+            float weightScreeningFactor = 0.0f;
+
+            if (!node.ReadFloat(WeightScreeningFactorAttribute().GetName(), weightScreeningFactor))
+            {
+                return false;
+            }
+
+            if (weightScreeningFactor < 0.0f || weightScreeningFactor > 1.0f)
+            {
+                // Port only: the local the C# declares inside the call as out string factorText.
+                std::string factorText;
+                node.TryGetString(WeightScreeningFactorAttribute().GetName(), factorText);
+                node.ReportMalformed(WeightScreeningFactorAttribute().GetName(), factorText, "between 0 and 1");
+                return false;
+            }
+
+            SetWeightScreeningFactor(weightScreeningFactor);
+        }
+
+        return true;
     }
 
     void DualUtilityReasoner::Think()

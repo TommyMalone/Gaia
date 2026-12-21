@@ -4,6 +4,8 @@
 #include <Considerations/ConsiderationBase.h>
 #include <Considerations/ExecutionHistoryConsideration.h>
 #include <Considerations/TuningConsideration.h>
+#include <Factories/AiCreationData.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
@@ -25,6 +27,7 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Reasoners
@@ -34,6 +37,7 @@ namespace Gaia::Core::Tests::Reasoners
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::Considerations::ExecutionHistoryConsideration;
     using Gaia::Core::Considerations::TuningConsideration;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Options::OptionBase;
     using Gaia::Core::Services::Diagnostics::DecisionCycle;
     using Gaia::Core::Services::Diagnostics::DecisionHistory;
@@ -46,6 +50,7 @@ namespace Gaia::Core::Tests::Reasoners
     using Gaia::Core::Strings::AiString;
     using Gaia::Core::WeightFunctions::WeightValues;
     using Helpers::GetPointers;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
@@ -475,12 +480,73 @@ namespace Gaia::Core::Tests::Reasoners
                           "a second cycle with the same options does not repeat the warning");
         }
 
-        // Skipped: RefusesAScreeningFactorOutsideZeroToOne, which covers only OnInit, loading from a file.
+        TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "RefusesAScreeningFactorOutsideZeroToOne")
+        {
+            const std::string_view snippet = "<Reasoner Type=\"DualUtility\" WeightScreeningFactor=\"1.5\"/>";
+            // Port: the parsed snippet holds the root and the factories the creation data points at, here and below.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: RefusesAScreeningFactorThatIsNotANumber, which covers only OnInit, loading from a file.
+            DualUtilityReasoner loaded;
 
-        // Skipped: LoadsItsScreeningFactorAndRandomSource, which covers only OnInit, loading from a file.
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Reasoner element's WeightScreeningFactor is not between 0 and 1, it reads \"1.5\"",
+                  });
+        }
 
-        // Skipped: LoadsAScreeningFactorOfZeroAndOfOne, which covers only OnInit, loading from a file.
+        TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "RefusesAScreeningFactorThatIsNotANumber")
+        {
+            const std::string_view snippet = "<Reasoner Type=\"DualUtility\" WeightScreeningFactor=\"most\"/>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            DualUtilityReasoner loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Reasoner element's WeightScreeningFactor is not a number, it reads \"most\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "LoadsItsScreeningFactorAndRandomSource")
+        {
+            const std::string_view snippet = "<Reasoner Type=\"DualUtility\" WeightScreeningFactor=\"0.6\"/>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            FixedRandomSource randomSource(0.5f);
+            creationData.SetRandomSource(randomSource);
+
+            DualUtilityReasoner loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetWeightScreeningFactor() == 0.6f);
+            CHECK(&loaded.GetRandomSource() == &randomSource);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "LoadsAScreeningFactorOfZeroAndOfOne")
+        {
+            // The two ends of the range loading accepts. 0 screens out nothing, and 1 keeps the best weight alone.
+            const std::string_view noScreeningSnippet = "<Reasoner Type=\"DualUtility\" WeightScreeningFactor=\"0\"/>";
+            const std::string_view bestAloneSnippet = "<Reasoner Type=\"DualUtility\" WeightScreeningFactor=\"1\"/>";
+            LoadingSpecHelpers::LoadedSnippet noScreeningParsed =
+                LoadingSpecHelpers::ParseForLoad(noScreeningSnippet, *_logSink);
+            LoadingSpecHelpers::LoadedSnippet bestAloneParsed = LoadingSpecHelpers::ParseForLoad(bestAloneSnippet, *_logSink);
+            AiCreationData& noScreeningData = noScreeningParsed.CreationData;
+            AiCreationData& bestAloneData = bestAloneParsed.CreationData;
+
+            DualUtilityReasoner screensNothing;
+            DualUtilityReasoner keepsTheBestAlone;
+
+            CHECK(screensNothing.Init(noScreeningData) == true);
+            CHECK(screensNothing.GetWeightScreeningFactor() == 0.0f);
+            CHECK(keepsTheBestAlone.Init(bestAloneData) == true);
+            CHECK(keepsTheBestAlone.GetWeightScreeningFactor() == 1.0f);
+            CHECK(_logSink->GetEntries().empty());
+        }
     }
 }

@@ -5,6 +5,10 @@
 
 #include "Actions/ActionBase.h"
 #include "Actions/SubreasonerCompletion.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Reasoners/ReasonerBase.h"
 
 namespace Gaia::Core::Actions
@@ -19,16 +23,24 @@ namespace Gaia::Core::Actions
     class SubreasonerAction final : public ActionBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: DoneWhenAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: NothingEligibleCycleLimitAttribute.
+        static const Factories::DescriptionBuilder& Builder();
 
-        // Pending loading: ReasonerSlot.
+        static const Factories::AttributeDescription& DoneWhenAttribute();
+
+        static const Factories::AttributeDescription& NothingEligibleCycleLimitAttribute();
+
+        static const Factories::SlotDescription& ReasonerSlot();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         /// <summary>Counted for the NothingEligible rule, and restarted by any cycle that selects something.</summary>
@@ -93,7 +105,8 @@ namespace Gaia::Core::Actions
         bool IsDone() const override;
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <summary>Calls Enable on Reasoner so that it begins making decisions, and restarts the nothing-eligible count.</summary>
         void OnSelect() override;

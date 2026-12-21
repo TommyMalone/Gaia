@@ -2,8 +2,35 @@
 
 #include <cstddef>
 
+#include "Factories/ConceptualAbstraction.h"
+#include "Factories/DescriptionBuilder.h"
+
 namespace Gaia::Core::Reasoners
 {
+    using Factories::ComponentDescription;
+    using Factories::ConceptualAbstraction;
+    using Factories::DescriptionBuilder;
+
+    struct SequenceReasoner::StaticFields
+    {
+        ComponentDescription Description =
+            DescriptionBuilder(ConceptualAbstraction::Reasoners,
+                               "Runs its options one after another, each until it is done.")
+                .Add(OptionSlot())
+                .Build();
+    };
+
+    const SequenceReasoner::StaticFields& SequenceReasoner::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const ComponentDescription& SequenceReasoner::Description()
+    {
+        return GetStaticFields().Description;
+    }
+
     SequenceReasoner::SequenceReasoner() = default;
 
     bool SequenceReasoner::IsDone() const
