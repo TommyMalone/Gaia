@@ -351,6 +351,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::TryGetBool(AiString name, bool& value) const
     {
         value = false;
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseBool(name, text, value);
     }
@@ -358,6 +359,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::ReadBool(AiString name, bool& value) const
     {
         value = false;
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -372,6 +374,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::TryGetFloat(AiString name, float& value) const
     {
         value = 0.0f;
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseFloat(name, text, value);
     }
@@ -379,6 +382,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::ReadFloat(AiString name, float& value) const
     {
         value = 0.0f;
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -393,6 +397,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::TryGetInt(AiString name, int& value) const
     {
         value = 0;
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseInt(name, text, value);
     }
@@ -400,6 +405,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::ReadInt(AiString name, int& value) const
     {
         value = 0;
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -413,6 +419,7 @@ namespace Gaia::Core::Specifications
 
     bool SpecificationNode::TryGetString(AiString name, std::string& value) const
     {
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (TryGetText(name, text))
@@ -439,6 +446,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::TryGetVector2(AiString name, Spatial::Vector2& value) const
     {
         value = Spatial::Vector2();
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseVector2(name, text, value);
     }
@@ -446,6 +454,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::ReadVector2(AiString name, Spatial::Vector2& value) const
     {
         value = Spatial::Vector2();
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -460,6 +469,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::TryGetVector3(AiString name, Spatial::Vector3& value) const
     {
         value = Spatial::Vector3();
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseVector3(name, text, value);
     }
@@ -467,6 +477,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::ReadVector3(AiString name, Spatial::Vector3& value) const
     {
         value = Spatial::Vector3();
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -481,6 +492,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::TryGetRotation(AiString name, Spatial::Rotation& value) const
     {
         value = Spatial::Rotation();
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseRotation(name, text, value);
     }
@@ -488,6 +500,7 @@ namespace Gaia::Core::Specifications
     bool SpecificationNode::ReadRotation(AiString name, Spatial::Rotation& value) const
     {
         value = Spatial::Rotation();
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -556,6 +569,7 @@ namespace Gaia::Core::Specifications
 
     bool SpecificationNode::TryParseRotation(AiString name, std::string_view text, Spatial::Rotation& value) const
     {
+        // Port only: the locals the C# declares inside the call as out float pitch, out float yaw and out float roll.
         float pitch = 0.0f;
         float yaw = 0.0f;
         float roll = 0.0f;
@@ -642,8 +656,9 @@ namespace Gaia::Core::Specifications
 
     bool SpecificationNode::IsTypeName(std::string_view name)
     {
-        // Port only: the Type's name is registered before the name asked about, as the C# static field is before any
-        // member of the class runs, so that AiStringTable keeps the casing Type.
+        // Port only: the Type's name is registered before the name asked about, so that AiStringTable meets the casing
+        // Type first. The C# static field is set before IsTypeName runs, which a constructor registering a name may
+        // precede, and the C++ promises no more than that.
         const AiString typeAttribute = TypeAttribute();
         AiString identity = name;
         return identity == typeAttribute;
@@ -688,17 +703,15 @@ namespace Gaia::Core::Specifications
     std::optional<std::string> SpecificationNode::TextProblem(std::string_view text)
     {
         // Port only: text that is not well-formed UTF-8 is the C++ form of a C# string holding a lone surrogate, the one
-        // kind of text a C# string holds and no XML document can, so it is refused before the characters are read.
-        if (Porting::FindIllFormedUtf8(text) != text.size())
-        {
-            return "holds bytes that are not UTF-8, which XML cannot carry";
-        }
+        // kind of text a C# string holds and no XML document can. The characters before the first such byte are read
+        // first, so a character XML cannot carry that stands before it is named, as the C# names it.
+        std::size_t illFormed = Porting::FindIllFormedUtf8(text);
 
         // Port: the text is read into the UTF-16 code units C# indexes, so the loop can look one unit ahead as the C#
         // does.
         std::u16string units;
 
-        for (Porting::Utf16Reader reader(text); reader.MoveNext();)
+        for (Porting::Utf16Reader reader(text.substr(0, illFormed)); reader.MoveNext();)
         {
             units.push_back(reader.GetCurrent());
         }
@@ -722,6 +735,12 @@ namespace Gaia::Core::Specifications
 
             return "holds U+" + Porting::FormatInvariantHex(static_cast<int>(character), 4) +
                    ", a character XML cannot carry";
+        }
+
+        // Port only: the bytes that are not UTF-8, which the C# meets as the lone surrogate.
+        if (illFormed != text.size())
+        {
+            return "holds bytes that are not UTF-8, which XML cannot carry";
         }
 
         return std::nullopt;

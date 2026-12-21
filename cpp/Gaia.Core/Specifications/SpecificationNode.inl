@@ -13,6 +13,7 @@ namespace Gaia::Core::Specifications
     {
         const EnumerationTable<TEnum>& table = EnumerationTable<TEnum>::Readable();
         value = TEnum{};
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
         return TryGetText(name, text) && TryParseEnumeration(table, name, text, value);
     }
@@ -22,6 +23,7 @@ namespace Gaia::Core::Specifications
     {
         const EnumerationTable<TEnum>& table = EnumerationTable<TEnum>::Readable();
         value = TEnum{};
+        // Port only: the local the C# declares inside the call as out string? text.
         std::string_view text;
 
         if (!TryGetText(name, text))
@@ -37,6 +39,7 @@ namespace Gaia::Core::Specifications
     inline bool SpecificationNode::TryParseEnumeration(const EnumerationTable<TEnum>& table, Strings::AiString name,
                                                        std::string_view text, TEnum& value) const
     {
+        // Port only: the local the C# declares inside the call as out string choice.
         std::string choice;
 
         if (ValueParsing::TryMatchChoice(text, table.GetNames(), choice))

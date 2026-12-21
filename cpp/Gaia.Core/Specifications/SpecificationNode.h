@@ -25,9 +25,9 @@ namespace Gaia::Core::Specifications
     /// <remarks>
     ///     <para>
     ///         A node is parsed from a document by <see cref="XmlSpecificationReader" /> or built in code through the
-    ///         constructor, and either kind is edited through the same members. Each member that changes the node throws
-    ///         rather than hold what <see cref="XmlSpecificationWriter" /> could not write and the reader give back, and its
-    ///         exception tag says what it refuses.
+    ///         constructor, and either kind is edited through the same members. Each member that changes the node asserts and
+    ///         leaves the node unchanged rather than hold what <see cref="XmlSpecificationWriter" /> could not write and the
+    ///         reader give back, and its exception tag says what it refuses.
     ///     </para>
     ///     <para>
     ///         A name matches in any casing, since its identity is an <see cref="AiString" />, and the node keeps the
@@ -114,7 +114,11 @@ namespace Gaia::Core::Specifications
         const std::string& GetTypeSpelling() const;
 
         /// <summary>The node whose <see cref="GetChildren" /> hold this one, or null for a root and for a node not yet added.</summary>
-        /// <remarks>Set by AddChild, InsertChild and RemoveChild and by no other member, so a node has one parent at most.</remarks>
+        /// <remarks>
+        ///     Set by AddChild, InsertChild and RemoveChild and by no other member, so a node has one parent at most. Port:
+        ///     the destructor of a parent also sets it, to null, in each child still held elsewhere, so a node whose parent was
+        ///     freed reports null and can be added under another parent, where the C# parent lives on and the node is refused.
+        /// </remarks>
         SpecificationNode* GetParent() const;
 
         /// <summary>The document this node came from, as it was named to the reader. Empty for a node built in code.</summary>
@@ -168,6 +172,11 @@ namespace Gaia::Core::Specifications
         void InsertChild(int index, std::shared_ptr<SpecificationNode> child);
 
         /// <summary>Removes a child node, leaving it without a <see cref="GetParent" />.</summary>
+        /// <remarks>
+        ///     Port: the node lets go of its std::shared_ptr to the child, so a child that nothing else holds is freed before
+        ///     this returns. A caller that means to put it back holds a std::shared_ptr to it first, from
+        ///     <see cref="GetChildren" />, rather than a reference reached through <see cref="GetParent" />.
+        /// </remarks>
         /// <returns>
         ///     The index the child stood at, which InsertChild takes to put it back, or -1 when it is not a child of this
         ///     node.
@@ -414,6 +423,10 @@ namespace Gaia::Core::Specifications
 
     private:
         /// <summary>Asks whether an attribute value or a Type holds only characters XML can carry.</summary>
+        /// <remarks>
+        ///     Port: bytes that are not well formed UTF-8, the C++ form of a lone surrogate, are named as bytes rather than
+        ///     as a character, when no character XML cannot carry stands before them.
+        /// </remarks>
         /// <returns>
         ///     Null for text that passes. Otherwise the rest of a sentence whose subject is the text, naming the first
         ///     character that is wrong.

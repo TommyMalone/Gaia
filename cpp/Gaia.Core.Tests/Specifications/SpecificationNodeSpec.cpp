@@ -134,6 +134,23 @@ namespace Gaia::Core::Tests::Specifications
         {
             return std::string(DescribeEnumeration(TEnum{}).TypeName);
         }
+
+        // Port only: Replace, string.Replace with an ordinal search.
+        static std::string Replace(std::string_view text, std::string_view oldValue, std::string_view newValue)
+        {
+            std::string replaced;
+            std::size_t start = 0;
+
+            for (std::size_t found = text.find(oldValue); found != std::string_view::npos;
+                 found = text.find(oldValue, start))
+            {
+                replaced.append(text.substr(start, found - start)).append(newValue);
+                start = found + oldValue.size();
+            }
+
+            replaced.append(text.substr(start));
+            return replaced;
+        }
     };
 
     namespace SpecificationNodeSpecHelpers
@@ -341,6 +358,7 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             reader.TryRead("<gIZMO Armed=\"yes\" Rank=\"1\" Veto=\"true\"/>", SourceName, root);
 
+            REQUIRE(root != nullptr);
             bool armed{};
             root->ReadBool("Armed", armed);
             float height{};
@@ -478,10 +496,10 @@ namespace Gaia::Core::Tests::Specifications
             reader.TryRead("<Region Marked=\"True\" Guarded=\"FALSE\"/>", SourceName, root);
 
             bool marked{};
-            CHECK(root->ReadBool("Marked", marked) == true);
+            CHECK((root != nullptr && root->ReadBool("Marked", marked) == true));
             CHECK(marked == true);
             bool guarded{};
-            CHECK(root->ReadBool("Guarded", guarded) == true);
+            CHECK((root != nullptr && root->ReadBool("Guarded", guarded) == true));
             CHECK(guarded == false);
             CHECK(_logSink->GetEntries().empty());
         }
@@ -510,7 +528,7 @@ namespace Gaia::Core::Tests::Specifications
                 std::shared_ptr<SpecificationNode> probe = ParseProbe("<Probe Pace=\"" + text + "\"/>");
 
                 Pace pace{};
-                CHECK(probe->ReadEnumeration("Pace", pace) == true);
+                CHECK((probe != nullptr && probe->ReadEnumeration("Pace", pace) == true));
                 CHECK(ToString(pace) == member);
                 CHECK(_logSink->GetEntries().empty());
             }
@@ -531,7 +549,7 @@ namespace Gaia::Core::Tests::Specifications
                 std::shared_ptr<SpecificationNode> probe = ParseProbe("<Probe Pace=\"" + text + "\"/>");
 
                 Pace pace{};
-                CHECK(probe->ReadEnumeration("Pace", pace) == false);
+                CHECK((probe != nullptr && probe->ReadEnumeration("Pace", pace) == false));
                 CHECK(_logSink->GetEntries() ==
                       StringList{
                           "Error guard.xml Line 1, the Probe element's Pace is not Walk, Run or Sprint, it reads \"" + text + "\"",
@@ -545,10 +563,10 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> probe = ParseProbe("<Probe Later=\"Second\" Earlier=\"First\"/>");
 
             Order later{};
-            CHECK(probe->ReadEnumeration("Later", later) == true);
+            CHECK((probe != nullptr && probe->ReadEnumeration("Later", later) == true));
             CHECK(static_cast<int>(later) == 2);
             Order earlier{};
-            CHECK(probe->ReadEnumeration("Earlier", earlier) == true);
+            CHECK((probe != nullptr && probe->ReadEnumeration("Earlier", earlier) == true));
             CHECK(static_cast<int>(earlier) == 1);
         }
 
@@ -557,13 +575,13 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> probe = ParseProbe("<Probe Floor=\"Bottom\" Ground=\"low\" Top=\"High\"/>");
 
             Level floor{};
-            CHECK(probe->ReadEnumeration("Floor", floor) == true);
+            CHECK((probe != nullptr && probe->ReadEnumeration("Floor", floor) == true));
             CHECK(static_cast<int>(floor) == 0);
             Level ground{};
-            CHECK(probe->ReadEnumeration("Ground", ground) == true);
+            CHECK((probe != nullptr && probe->ReadEnumeration("Ground", ground) == true));
             CHECK(static_cast<int>(ground) == 0);
             Level top{};
-            CHECK(probe->ReadEnumeration("Top", top) == true);
+            CHECK((probe != nullptr && probe->ReadEnumeration("Top", top) == true));
             CHECK(static_cast<int>(top) == 1);
             CHECK(_logSink->GetEntries().empty());
         }
@@ -779,12 +797,7 @@ namespace Gaia::Core::Tests::Specifications
                 const std::string& reason = row.reason;
                 CAPTURE(reason);
 
-                std::string comment = escapedComment;
-
-                for (std::size_t at = comment.find("\\r"); at != std::string::npos; at = comment.find("\\r", at))
-                {
-                    comment.replace(at, 2, "\r");
-                }
+                std::string comment = Replace(escapedComment, "\\r", "\r");
 
                 SpecificationNode region("Region");
 
