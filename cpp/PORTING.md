@@ -2,7 +2,7 @@
 
 Written December 21, 2026, by the review thread, from Tommy Malone's word that night: "I'd like the rest of the port run overnight, according to the procedure we've established." It is the pilot's brief (`cpp/PORTING.md` on the pilot branch) carried forward, with the scope widened to the whole library and with what the pilot and its review taught. The review is the Claude Doc "Guard C++ port: review of the pilot", https://claude.ai/artifact/H77zDpsHHewS1c7Xq9pHDS. The planning decisions are in "Gaia in Unreal: catch-up and planning map", https://claude.ai/artifact/DugBd2aQS3w9Q11Tia58rd.
 
-This page is the whole brief for the session that does the port. In your first commit, replace the rules at the top of `cpp/PORTING.md` with this page. Keep that file's "Spec table" and "Calls made" sections and keep them current. Sections marked **(as in the pilot)** are unchanged from the pilot's brief.
+This page is the whole brief for the session that does the port. In your first commit, replace the rules at the top of `cpp/PORTING.md` with this page. Keep that file's "Spec table" and "Calls made" sections and keep them current. Sections marked **(as in the pilot)** are unchanged from the pilot's brief. Revised at 12:30 AM Pacific on December 21 for Tommy's decision on number text: read "Number text: the one loosened rule" before anything that prints a number.
 
 ## The goal
 
@@ -119,7 +119,7 @@ Set up the two audit scripts (tightened as below) and the values check early and
 - **Enums.** C++ cannot list an enum's names. Each enum declares its names once, beside its `ToString`, in a table that `EnumerationTable` reads. The table is the one place a new value is added. `[Flags]` becomes a constant beside the table.
 - **Delegates.** A `Func<...>` or `Action<...>` stored in a field becomes `std::function`. One passed in and called at once becomes a template parameter or a function reference. Neither may be created inside a steady cycle.
 - **Lists handed out.** `IReadOnlyList<T>` becomes a `const std::vector<T>&`. An `IEnumerable<T>` built with `yield` becomes a small enumerator struct with `MoveNext` and `GetCurrent`, as `DataStoreEntryEnumerator` is.
-- **Text out.** `StringBuilder` becomes `std::string`. A `TextWriter` parameter becomes `std::ostream&`. Output must match the C# byte for byte, with `\n` line ends wherever the C# writes `\n`, and the values check compares it.
+- **Text out.** `StringBuilder` becomes `std::string`. A `TextWriter` parameter becomes `std::ostream&`. Output must match the C#, with `\n` line ends wherever the C# writes `\n`, apart from how a number is spelled (see "Number text" below), and the checks compare it.
 - **Type names in messages.** With no RTTI, a message that prints `GetType().Name` needs the name from somewhere. Give `IAiComponent` a virtual `GetTypeName()` that each class answers with its C# name, marked `// Port only:`, and use it wherever the C# prints a type's name. Go back and use it in the three `WeightFunctionBase` messages the pilot reworded, so they match the C# again.
 
 ## Rules that keep decisions identical (as in the pilot)
@@ -130,9 +130,22 @@ Set up the two audit scripts (tightened as below) and the values check early and
 - Build with floating-point contraction off and without fast-math: `-ffp-contract=off` on GCC and Clang, `/fp:precise` on MSVC.
 - Regions, targets and rotations put sine, cosine and square roots on the decision path. `std::sqrt` is exact everywhere. `std::sin`, `std::cos`, `std::atan2` and `std::asin` can differ from .NET's in the last bit, and from one compiler to another. Do not paper over this. If the matching check differs on any platform, find the operation, and record under "Calls made" what differs, on which platform, and what you did. Loosening a comparison is the last resort, is limited to the columns that need it, and is named in the report.
 
+## Number text: the one loosened rule
+
+Tommy's word, December 21, 2026: "I would prefer C++ not to imitate .NET's number text in this way. It's rather insignificant." He also asked that the review confirm these are the only places the rules were loosened. So this section is the whole of the loosening. Nothing else on this page bends.
+
+- **The C++ writes a number its own way.** `Porting::FormatInvariant` keeps its name and its three signatures, so callers do not change. For a float or a double its body is one plain `std::to_chars(first, last, value)`, the shortest text that reads back to the same value, and nothing more. No code lays the digits out as .NET does, picks `E` notation at .NET's exponents, or spells `Infinity` and `NaN`. So where .NET writes `1E-05`, `-3.4028235E+38` and `Infinity`, the C++ writes `1e-05`, `-3.4028235e+38` and `inf`. Ordinary values such as `2.5`, `3` and `0.25` come out the same in both.
+- **Where a spec's expected value holds number text that now differs,** the C++ spec expects the C++ text. Put `// Port: number text, the C# expects "<the C# text>".` on the line above, and add a row to a table "Number text differences" in `cpp/PORTING.md`: the spec file, the test, the C# text and the C++ text. `count_specs.py` reads that table and allows exactly those literals. Any other changed expected value is still reported and still fixed.
+- **Where a check compares the C++ with text .NET wrote** (the trace files of the matching check, the text of `DecisionHistoryWriter`, the XML writer's output), compare everything that is not a number as text, exactly as before, and compare each number by value: read the number from the .NET text with `std::from_chars` and require the same float or double, bit for bit. This is stricter about the value and silent about its spelling. A number in a golden file that is not finite is reported, not parsed.
+- **Text the library reads back must still load.** What `XmlSpecificationWriter` writes must load in the C++ and in the C#. If a value that is not finite can reach the writer, and plain `to_chars` text for it would not load in the C#, write the word .NET reads at that one place, mark it `// Port:`, and record it under "Calls made". This is about files both libraries share, not about matching printed text.
+- **Reading numbers is not loosened.** `ValueParsing` still accepts and refuses exactly the texts .NET does, since that decides what a brain file means.
+- **In the report,** list every place this section was used: the rows of the table, and each check that compares a number by value.
+
+The pilot's thread is making this change on pull request 1's own branch while you work, at Tommy's request: the plain `FormatInvariant`, the matching check comparing numbers by value, and its port-only infinity test removed. It will message you when that is pushed. Then run `git fetch origin claude/project-thread-3dmtsd && git merge --no-edit FETCH_HEAD`. Until then, do not edit `Porting/Invariant.*`, `Integration/GuardTrace.*`, `Integration/GuardTraceSpec.cpp` or `Porting/PortingSpec.cpp`, so the merge is clean. Write all new code to this section from the start.
+
 ## The specs
 
-- Port every C# spec, into a file of the same name. Each fixture becomes a doctest `TEST_SUITE` of the same name, and each test a `TEST_CASE` named as the C# method is. Keep every assertion and never change an expected value.
+- Port every C# spec, into a file of the same name. Each fixture becomes a doctest `TEST_SUITE` of the same name, and each test a `TEST_CASE` named as the C# method is. Keep every assertion and never change an expected value. The one exception is number text, under the section above.
 - No test is skipped unless it covers only something under "What still stays out". Every test the pilot skipped for another reason is ported now, and its `// Skipped:` line is removed.
 - `[TestCase]` rows become a loop or doctest subcases over the same rows. `Assert.Multiple` becomes consecutive checks.
 - A C# test that expects an exception becomes a test that expects the assert handler to be called.
@@ -146,20 +159,20 @@ Set up the two audit scripts (tightened as below) and the values check early and
 The pilot's check stays: the guard assembled in code, 24 seeds, 240 cycles, under `cpp/Reference/GuardTraces/`. Add to it, in the same tool and the same file format:
 
 1. The guard loaded from `guard.xml`, and the sniper loaded from `sniper.xml`, each for at least 20 seeds and 200 cycles, with a scripted run of events that makes every option of each brain win at some point. Say in "Calls made" how often each option won.
-2. For each loaded brain, with a monitor attached, the text `DecisionHistoryWriter` writes for the run. The C++ must write the same text.
+2. For each loaded brain, with a monitor attached, the text `DecisionHistoryWriter` writes for the run. The C++ must write the same text, with each number compared by value.
 
-The C++ loads the same XML files and replays the same events. The selected option must match exactly on every cycle, and so must every rank and weight. Check the header's seed. As in the pilot, if a value differs in the last bit, find out why before loosening anything, and record it.
+The C++ loads the same XML files and replays the same events. The selected option must match exactly on every cycle, and so must every rank and weight, each compared by value, bit for bit, as "Number text" above says. Check the header's seed. As in the pilot, if a value differs in the last bit, find out why before loosening anything, and record it.
 
 ## The values check
 
-New since the pilot. The pilot's one defect was in `Porting/Invariant.cpp`, a support file with no C# twin, where a number between 0.00001 and 0.0001 is written `0.00001` and .NET writes `1E-05`. Nothing compared those files with .NET.
+New since the pilot. The pilot's support files in `Porting/` have no C# twin, and nothing compared them with .NET. The review did, and found the one place they differed.
 
 1. Write a C# console project under `cpp/Reference/DotNetValues/`, set up like `GuardTraces`. It writes text files of inputs and what .NET gives for them. Commit them under `cpp/Gaia.Core.Tests/Golden/values/`.
 2. A C++ spec computes the same values with the port's own code and compares line by line.
-3. Cover every file in `Porting/`, and every place the C++ stands in for a .NET library call. At least: number to text for floats, doubles and ints; text to number and to bool, with texts .NET accepts and texts it refuses; enum names both ways; text hashing, including damaged UTF-8 decoded as .NET decodes it; lower-casing and case-blind comparison; `MathF.Max`, `Min`, `Clamp` and whatever else of `Math` the library calls; float and double equality and hash codes; float to int conversion; the random source for many seeds, every method; derived seeds; the XML reader over a set of documents, good and bad, giving accepted or refused, the line reported and the tree read; the XML writer's output.
+3. Cover every file in `Porting/`, and every place the C++ stands in for a .NET library call. At least: text to number and to bool, with texts .NET accepts and texts it refuses; enum names both ways; text hashing, including damaged UTF-8 decoded as .NET decodes it; lower-casing and case-blind comparison; `MathF.Max`, `Min`, `Clamp` and whatever else of `Math` the library calls; float and double equality and hash codes; float to int conversion; the random source for many seeds, every method; derived seeds; the XML reader over a set of documents, good and bad, giving accepted or refused, the line reported and the tree read; the XML writer's output.
 4. Use special values, the edges of every threshold, and at least a thousand random values for each numeric item, from a generator written the same way on both sides. Write a NaN by its bits on both sides, since .NET's `float.NaN` and C++'s `quiet_NaN` differ in the sign bit.
 5. The review's two programs are a starting point: `/mnt/project-files/gaia-unreal/pilot_review/dotnet_compare/`.
-6. Fix the number text defect as part of this: in `FormatShortest`, `exponent >= -5` becomes `exponent >= -4`. Correct the comment above it and the sentence about `1E-05` in "Calls made".
+6. Number to text is not part of this check. See "Number text" above. The XML writer's output is compared with each number by value.
 7. A difference is fixed. The one kind that may stay is the pilot's recorded limit on capital letters outside ASCII and Latin-1, and the check lists those lines by name so nothing else hides among them.
 
 ## The audit scripts
@@ -210,6 +223,7 @@ End with one reply in your thread. Lead with whether all seven checks passed. Th
 - the values check's result: how many values, and any line that still differs;
 - what the memory checkers and the fresh read found, and how many findings were real;
 - how many comments were reworded, with a link to the list;
+- every place the "Number text" section was used, so the review can confirm nothing else was loosened;
 - the calls you made that these rules did not cover, and first among them the XML parser;
 - what was harder than a straight translation;
 - how long the run took and how much it used, as far as you can see it.
