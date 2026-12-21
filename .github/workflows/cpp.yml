@@ -1,0 +1,51 @@
+# Builds the C++ port under cpp/ and runs its specs: MSVC on Windows, g++ and clang++ on Linux, and clang++ with
+# AddressSanitizer and UndefinedBehaviorSanitizer. See cpp/PORTING.md.
+name: C++ port
+
+on:
+  push:
+    paths:
+      - "cpp/**"
+      - ".github/workflows/cpp.yml"
+  pull_request:
+    paths:
+      - "cpp/**"
+      - ".github/workflows/cpp.yml"
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: g++
+            compiler: g++
+            sanitize: "OFF"
+          - name: clang++
+            compiler: clang++
+            sanitize: "OFF"
+          - name: clang++ with sanitizers
+            compiler: clang++
+            sanitize: "ON"
+    name: Linux, ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S cpp -B build -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DGAIA_SANITIZE=${{ matrix.sanitize }}
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Run the specs
+        run: ./build/GaiaCoreTests
+
+  windows:
+    runs-on: windows-latest
+    name: Windows, MSVC
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S cpp -B build
+      - name: Build
+        run: cmake --build build --config Debug --parallel
+      - name: Run the specs
+        run: build\Debug\GaiaCoreTests.exe

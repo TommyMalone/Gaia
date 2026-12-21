@@ -73,6 +73,12 @@ namespace Gaia::Core::Tests::Integration
 
             while (std::getline(file, expected))
             {
+                // A checkout that turns line ends into CRLF leaves a carriage return on every line read here.
+                if (!expected.empty() && expected.back() == '\r')
+                {
+                    expected.pop_back();
+                }
+
                 if (expected.empty() || expected[0] == '#')
                 {
                     continue;
