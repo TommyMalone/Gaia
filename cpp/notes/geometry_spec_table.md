@@ -8,3 +8,4 @@ Rows in the form of PORTING.md's spec table, for the lead to merge there. A `[Te
 | Spatial/TransformSpec | 14 | 13 | `EqualsTheSameTransformArrivingBoxed`: covers only Equals(object), and C++ has no common object type to box a value into |
 | Spatial/Vector2Spec | 6 | 6 | None. The Equals(object) assert inside `HoldsTheEqualityContract` is not made, marked `// Not in C++:` |
 | Curves/CurveSpec | 18 | 18 | None |
+| WeightFunctions/CurveWeightFunctionSpec | 16 | 8 | Pending loading: `LoadsItsCurvesAndRank`, `LoadsEveryAttributeItsDescriptionNames`, `StraightensACurveMarkedLinear`, `WarnsAboutAMultiplierCurveAuthoredBelowZero`, `RefusesACurveThatRepeatsAnInput` (Init); `RefusesAnAttributeOnAKeyframe`, `RefusesACurveElementWithNoKeyframes`, `RefusesEachMalformedPieceOfACurve` (the factory) |
