@@ -132,7 +132,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(ExtrudedPolygonRegionSpec, "HoldsItsEndsWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -149,6 +150,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 Vector3 onTheTop(2.0f, 1.5f, 2.0f);
                 Vector3 onTheBottom(2.0f, -1.5f, 2.0f);

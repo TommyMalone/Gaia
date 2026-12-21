@@ -124,7 +124,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(CapsuleRegionSpec, "HoldsItsTipsWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -141,6 +142,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 // A distance from the segment mixes all three axes, so the tolerance is taken along the axis with the smallest
                 // scale, up in each case here, and is 1 mm in the world out from either tip.

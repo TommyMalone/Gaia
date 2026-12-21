@@ -125,7 +125,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(CylinderRegionSpec, "HoldsAPositionExactlyTheTolerancePastItsSideOrAnEnd")
         {
-            // Port: the two [TestCase] rows, each run in turn as x and y.
+            // Port: the two [TestCase] rows, each run in turn as x and y. Each row starts with BuildRegion, as NUnit
+            // runs SetUp before each row.
             struct Row
             {
                 float x;
@@ -140,6 +141,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(x);
                 CAPTURE(y);
 
+                BuildRegion();
+
                 // At the world's origin and unturned, a position comes into the cylinder's own coordinates unchanged, so this
                 // one lies exactly where the cylinder's comparison of its side or its top falls, the radius or the half height
                 // and the tolerance added in float, which only an inclusive comparison holds.
@@ -153,7 +156,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(CylinderRegionSpec, "HoldsItsSurfaceWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -170,6 +174,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 // The top and the bottom take the tolerance along local Y. A distance from the axis mixes local X and Z, so it
                 // takes the tolerance along the one with the smaller scale, Z in each case here, and is 1 mm in the world along
@@ -308,7 +314,7 @@ namespace Gaia::Core::Tests::Regions
 
             // The factory refuses the second child before Init runs, so the test loads through the factory rather than
             // calling Init.
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 

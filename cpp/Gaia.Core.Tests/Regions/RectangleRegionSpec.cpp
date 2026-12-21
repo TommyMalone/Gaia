@@ -114,7 +114,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(RectangleRegionSpec, "HoldsAPositionExactlyTheTolerancePastAnEdge")
         {
-            // Port: the two [TestCase] rows, each run in turn as x and z.
+            // Port: the two [TestCase] rows, each run in turn as x and z. Each row starts with BuildRegion, as NUnit
+            // runs SetUp before each row.
             struct Row
             {
                 float x;
@@ -129,6 +130,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(x);
                 CAPTURE(z);
 
+                BuildRegion();
+
                 // At the world's origin and unturned, a position comes into the rectangle's plane unchanged, so this one's
                 // coordinate on its axis is exactly the sum the rectangle compares with, its extent and the tolerance added in
                 // float, which only an inclusive comparison holds.
@@ -140,7 +143,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(RectangleRegionSpec, "HoldsItsEdgesWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -157,6 +161,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 std::vector<Vector3> outwardFromEachEdge = {
                     Vector3(1.0f, 0.0f, 0.0f), Vector3(-1.0f, 0.0f, 0.0f), Vector3(0.0f, 0.0f, 1.0f),
@@ -294,7 +300,7 @@ namespace Gaia::Core::Tests::Regions
 
             // The factory refuses the attribute before Init runs, so the test loads through the factory rather than
             // calling Init.
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 

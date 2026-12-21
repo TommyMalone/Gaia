@@ -95,7 +95,7 @@ namespace Gaia::Core::Tests::Regions
                 LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, logSink);
                 AiCreationData& creationData = parsed.CreationData;
 
-                // Port: the region the C# declares inside the call as out RegionBase? loaded.
+                // Port only: the local the C# declares inside the call as out RegionBase? loaded.
                 std::unique_ptr<RegionBase> loaded;
                 bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
