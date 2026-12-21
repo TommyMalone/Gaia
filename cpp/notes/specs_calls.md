@@ -69,13 +69,16 @@ host spec program, and their items in the values check).
 - **`XmlConvert.IsStartNCNameChar`, `IsNCNameChar`, `IsXmlChar` and `IsXmlSurrogatePair`** are `Porting/XmlCharacters`,
   over the UTF-16 code units `Porting::Utf16Reader` reads from the UTF-8. The two name classes are tables of ranges read
   from .NET 10 itself for every code unit, which are XML 1.0's fourth-edition letters and name characters, and the values
-  check compares all four functions with .NET for every code unit. `NameProblem` walks the reader as the C# indexes the
+  check (`xml_characters`) compares the three classes with .NET for every code unit, and `IsXmlSurrogatePair` for every
+  pair of fifteen code units at the surrogate ranges' edges and a thousand random pairs. `NameProblem` walks the reader as the C# indexes the
   string. `TextProblem` reads the text into a `std::u16string` first, since the C# looks one unit ahead.
 - **Text that is not well-formed UTF-8.** A C# string can hold a lone surrogate, which no XML document can carry, and
   the node refuses it. Its C++ form is UTF-8 that is not well formed (a surrogate encoded on its own, `ED A0 80`, among
   others), which `Utf16Reader` reads as U+FFFD, a character XML carries. So `TextProblem` refuses it first, port only, with
   "holds bytes that are not UTF-8, which XML cannot carry", through `Porting::FindIllFormedUtf8`; a name is refused anyway,
   since U+FFFD is no name character. The specs' rows with a lone surrogate pass the surrogate's three-byte encoding.
+  The values check (`utf8_valid`) compares `FindIllFormedUtf8` with the offset `Utf8.ToUtf16` reports when told not to
+  replace what it cannot read, for every two bytes, three and four bytes after every lead byte, and random bytes.
 - **`{(int)character:X4}`** is `Porting::FormatInvariantHex(value, 4)`, upper-case hexadecimal padded with zeros, which
   the values check compares with `ToString("X4")` for every code unit. It is not a float or double, so the number-text
   rule does not reach it.
@@ -190,3 +193,32 @@ host spec program, and their items in the values check).
   the line ends of its source file and the C++ literal holds line feeds. `ReadsAGamesOwnEnumerationThroughEitherTier`
   builds an `AttributeDescription` and is pending loading; its `Stance` enumeration is declared with its table and hook,
   as a game would declare its own.
+
+### The values check
+
+- **Seven items** cover what the slice stands in for, written by `cpp/Reference/DotNetValues/SpecificationValues.cs` and
+  read by the tests at the end of `ValuesSpec.cpp`, each with its own seed (203 to 208), so no other golden file changed:
+  `xml_characters`, `utf8_valid`, `format_hex` ("X4" and "X" for every code unit, and every count from 0 to 10 for the
+  int range's edges and random ints, negative ones included), `array_sort`, `enum_names`, `parse_tuple` and
+  `match_choice`. The reader and writer have `xml_read` and `xml_write` from step 4. `TextValues.ByteTokens` became
+  `internal` so `utf8_valid` draws its random bytes from the same list as `utf8_decode`.
+- **`parse_float`, `parse_int` and `parse_bool`** now compute through `ValueParsing::TryParseFloat`, `TryParseInt` and
+  `TryParseBool`, as their C# half does, rather than through the `Porting` functions under them, so the check covers
+  `ValueParsing` itself. `parse_bool` no longer restates the rule in the spec.
+- **`array_sort`** holds `Porting::ArraySort` to `Array.Sort(uint[], int[])`, written as the items' order: sorted,
+  reversed, equal, pipe, saw and paired lists at the lengths the sort switches at, a thousand random lists drawn from
+  narrow ranges so most keys repeat, and four lists that reach the heap sort past the depth limit, which no random list
+  does. Those four were found by playing McIlroy's quicksort adversary against the port's sort, leaving the keys it never
+  had to decide equal (or in three values), so the heap sort orders equal keys and its steps show in the items' order.
+- **`enum_names`** gives `Enum.GetNames`, `Enum.GetValues` and `EnumerationTable.Build` (names, values, `Expected`,
+  `Problem`) for the five library enums, and `ToString` of each of their values; and the same, without `ToString`, for
+  nine enums the C# file and `ValuesSpec.cpp` both declare, to reach every rule: values out of order, an alias, negative
+  values, the int range's edges, a `long` and an `sbyte` underlying type, twenty members eighteen of which share a value,
+  `[Flags]`, no members, names that differ only in casing, one member and two.
+- **`ToString` of a value no member has** is not compared. .NET prints the number; the port's `ToString` returns empty
+  text, as it did before this slice gave it its table, and the library never prints such a value. Making it print the
+  number would be number text the rules leave to `std::to_chars`, for a case that does not arise.
+- **`match_choice` lists three lines under the recorded limit** on capitals beyond Latin-1: `hand.32.2`, `random.1129`
+  and `random.1893`, each U+0178 against the list that spells the choice U+00FF, where .NET matches and the port does
+  not. They may differ only that way. This is the limit `equals_ignore_case` already records, reached through
+  `TryMatchChoice`; nothing new is loosened.

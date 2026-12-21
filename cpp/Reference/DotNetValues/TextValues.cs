@@ -9,7 +9,7 @@ internal static class TextValues
     ///     Single bytes that make well-formed and malformed UTF-8 when strung together: ASCII, continuation bytes at the
     ///     edges of the ranges the second byte of a sequence may take, every kind of lead byte, and bytes that never appear.
     /// </summary>
-    private static readonly byte[][] ByteTokens =
+    internal static readonly byte[][] ByteTokens =
         new byte[]
         {
             0x41, 0x7A, 0x80, 0xBF, 0xC0, 0xC1, 0xC2, 0xDF, 0xE0, 0xA0, 0x9F, 0xED, 0xEF, 0xF0, 0x90, 0x8F, 0xF4, 0xF5, 0xFF,

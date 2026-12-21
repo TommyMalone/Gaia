@@ -9,27 +9,42 @@
 
 #include "Porting/ValuesGolden.h"
 
+#include <Actions/SubreasonerCompletion.h>
+#include <Considerations/BooleanOperator.h>
+#include <Considerations/RankOperator.h>
+#include <DataStores/DataStoreValueType.h>
+#include <Porting/EnumerationEntry.h>
+#include <Porting/EnumerationNames.h>
 #include <Porting/Invariant.h>
 #include <Porting/NumberParsing.h>
 #include <Porting/Numbers.h>
 #include <Porting/Utf16.h>
+#include <Porting/XmlCharacters.h>
 #include <Services/Log/ILogSink.h>
 #include <Services/Log/LogSeverity.h>
 #include <Services/Random/FixedRandomSource.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
+#include <Spatial/Vector2.h>
+#include <Spatial/Vector3.h>
+#include <Specifications/EnumerationTable.h>
 #include <Specifications/SpecificationNode.h>
+#include <Specifications/ValueParsing.h>
 #include <Specifications/XmlSpecificationReader.h>
 #include <Specifications/XmlSpecificationWriter.h>
 #include <Strings/AiString.h>
 #include <Strings/AiStringTable.h>
 
 #include <algorithm>
+#include <array>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
+#include <map>
 #include <numbers>
 #include <string>
 #include <memory>
 #include <string_view>
+#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
@@ -477,6 +492,399 @@ namespace Gaia::Core::Tests::Porting
             };
             return item;
         }
+
+        // The enums DotNetValues' SpecificationValues declares to reach every ordering rule of Enum.GetNames and every
+        // problem EnumerationTable finds, each with its table of names in declaration order.
+
+        /// <summary>Out of order, with a value two names share, a negative value and the int range's edges.</summary>
+        enum class Scrambled
+        {
+            C = 3,
+            A = 1,
+            Negative = -1,
+            B = 2,
+            AliasOfB = 2,
+            Zero = 0,
+            Largest = 2147483647,
+            Smallest = -2147483647 - 1,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Scrambled>, 8> ScrambledNames{{
+            {Scrambled::C, "C"},
+            {Scrambled::A, "A"},
+            {Scrambled::Negative, "Negative"},
+            {Scrambled::B, "B"},
+            {Scrambled::AliasOfB, "AliasOfB"},
+            {Scrambled::Zero, "Zero"},
+            {Scrambled::Largest, "Largest"},
+            {Scrambled::Smallest, "Smallest"},
+        }};
+
+        constexpr EnumerationDefinition<Scrambled, 8> DescribeEnumeration(Scrambled)
+        {
+            return {"Scrambled", false, ScrambledNames};
+        }
+
+        /// <summary>Out of order over a long, so its values are read as a ulong.</summary>
+        enum class Wide : long long
+        {
+            Far = -9223372036854775807LL - 1,
+            Near = 1,
+            Middle = -5,
+            Zero = 0,
+            Top = 9223372036854775807LL,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Wide>, 5> WideNames{{
+            {Wide::Far, "Far"},
+            {Wide::Near, "Near"},
+            {Wide::Middle, "Middle"},
+            {Wide::Zero, "Zero"},
+            {Wide::Top, "Top"},
+        }};
+
+        constexpr EnumerationDefinition<Wide, 5> DescribeEnumeration(Wide)
+        {
+            return {"Wide", false, WideNames};
+        }
+
+        /// <summary>Out of order over an sbyte, so its values are read as a byte.</summary>
+        enum class Narrow : signed char
+        {
+            Low = -128,
+            High = 127,
+            Zero = 0,
+            MinusOne = -1,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Narrow>, 4> NarrowNames{{
+            {Narrow::Low, "Low"},
+            {Narrow::High, "High"},
+            {Narrow::Zero, "Zero"},
+            {Narrow::MinusOne, "MinusOne"},
+        }};
+
+        constexpr EnumerationDefinition<Narrow, 4> DescribeEnumeration(Narrow)
+        {
+            return {"Narrow", false, NarrowNames};
+        }
+
+        /// <summary>Twenty members out of order, eighteen sharing one value, more than the sort orders by insertion.</summary>
+        enum class Crowded
+        {
+            A = 5,
+            B = 1,
+            C = 1,
+            D = 1,
+            E = 1,
+            F = 1,
+            G = 1,
+            H = 1,
+            I = 1,
+            J = 1,
+            K = 1,
+            L = 1,
+            M = 1,
+            N = 1,
+            O = 1,
+            P = 1,
+            Q = 1,
+            R = 1,
+            S = 0,
+            T = 1,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Crowded>, 20> CrowdedNames{{
+            {Crowded::A, "A"}, {Crowded::B, "B"}, {Crowded::C, "C"}, {Crowded::D, "D"}, {Crowded::E, "E"},
+            {Crowded::F, "F"}, {Crowded::G, "G"}, {Crowded::H, "H"}, {Crowded::I, "I"}, {Crowded::J, "J"},
+            {Crowded::K, "K"}, {Crowded::L, "L"}, {Crowded::M, "M"}, {Crowded::N, "N"}, {Crowded::O, "O"},
+            {Crowded::P, "P"}, {Crowded::Q, "Q"}, {Crowded::R, "R"}, {Crowded::S, "S"}, {Crowded::T, "T"},
+        }};
+
+        constexpr EnumerationDefinition<Crowded, 20> DescribeEnumeration(Crowded)
+        {
+            return {"Crowded", false, CrowdedNames};
+        }
+
+        /// <summary>A Flags enum, which a file cannot name member by member.</summary>
+        enum class Marks
+        {
+            None = 0,
+            Red = 1,
+            Blue = 2,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Marks>, 3> MarksNames{{
+            {Marks::None, "None"},
+            {Marks::Red, "Red"},
+            {Marks::Blue, "Blue"},
+        }};
+
+        constexpr EnumerationDefinition<Marks, 3> DescribeEnumeration(Marks)
+        {
+            return {"Marks", true, MarksNames};
+        }
+
+        /// <summary>An enum with no members.</summary>
+        enum class Hollow
+        {
+        };
+
+        inline constexpr std::array<EnumerationEntry<Hollow>, 0> HollowNames{};
+
+        constexpr EnumerationDefinition<Hollow, 0> DescribeEnumeration(Hollow)
+        {
+            return {"Hollow", false, HollowNames};
+        }
+
+        /// <summary>Two members whose names differ only in casing.</summary>
+        enum class Twins
+        {
+            Alpha,
+            Beta,
+            ALPHA,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Twins>, 3> TwinsNames{{
+            {Twins::Alpha, "Alpha"},
+            {Twins::Beta, "Beta"},
+            {Twins::ALPHA, "ALPHA"},
+        }};
+
+        constexpr EnumerationDefinition<Twins, 3> DescribeEnumeration(Twins)
+        {
+            return {"Twins", false, TwinsNames};
+        }
+
+        /// <summary>One member, which the expected names list alone.</summary>
+        enum class Lone
+        {
+            Only,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Lone>, 1> LoneNames{{
+            {Lone::Only, "Only"},
+        }};
+
+        constexpr EnumerationDefinition<Lone, 1> DescribeEnumeration(Lone)
+        {
+            return {"Lone", false, LoneNames};
+        }
+
+        /// <summary>Two members, which the expected names join with "or" alone.</summary>
+        enum class Pair
+        {
+            Yes,
+            No,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Pair>, 2> PairNames{{
+            {Pair::Yes, "Yes"},
+            {Pair::No, "No"},
+        }};
+
+        constexpr EnumerationDefinition<Pair, 2> DescribeEnumeration(Pair)
+        {
+            return {"Pair", false, PairNames};
+        }
+
+        /// <summary>An enum value as Convert.ToInt64 gives it, in decimal.</summary>
+        template <typename TEnum>
+        std::string EnumValueText(TEnum value)
+        {
+            return std::to_string(static_cast<long long>(static_cast<std::underlying_type_t<TEnum>>(value)));
+        }
+
+        /// <summary>Enum.GetNames and Enum.GetValues: the count, then each name and its value.</summary>
+        template <typename TEnum>
+        Outputs EnumNamesOutputs()
+        {
+            std::vector<std::string> names = GetEnumNames(DescribeEnumeration(TEnum{}));
+            std::vector<TEnum> values = GetEnumValues(DescribeEnumeration(TEnum{}));
+            Outputs outputs{Field::Int(static_cast<int>(names.size()))};
+
+            for (std::size_t index = 0; index < names.size(); index++)
+            {
+                outputs.push_back(Field::Text(names[index]));
+                outputs.push_back(EnumValueText(values[index]));
+            }
+
+            return outputs;
+        }
+
+        /// <summary>EnumerationTable.Build: its names and values, its expected names, and its problem.</summary>
+        template <typename TEnum>
+        Outputs EnumTableOutputs()
+        {
+            Specifications::EnumerationTable<TEnum> table = Specifications::EnumerationTable<TEnum>::Build();
+            Outputs outputs{Field::Int(static_cast<int>(table.GetNames().size()))};
+
+            for (std::size_t index = 0; index < table.GetNames().size(); index++)
+            {
+                outputs.push_back(Field::Text(table.GetNames()[index]));
+                outputs.push_back(EnumValueText(table.GetValues()[index]));
+            }
+
+            outputs.push_back(Field::Text(table.GetExpected()));
+            outputs.push_back(Field::Bool(table.GetProblem().has_value()));
+            outputs.push_back(Field::Text(table.GetProblem().value_or("")));
+            return outputs;
+        }
+
+        /// <summary>The port's ToString of each value Enum.GetValues gives.</summary>
+        template <typename TEnum>
+        Outputs EnumToStringOutputs()
+        {
+            Outputs outputs;
+
+            for (TEnum value : GetEnumValues(DescribeEnumeration(TEnum{})))
+            {
+                outputs.push_back(Field::Text(ToString(value)));
+            }
+
+            return outputs;
+        }
+
+        /// <summary>What the enum_names item computes for one enum, by the kind of line; no ToString for a spec's enum.</summary>
+        struct EnumComputes
+        {
+            Outputs (*Names)();
+            Outputs (*Table)();
+            Outputs (*ToString)();
+        };
+
+        /// <summary>What enum_names computes for an enum of the library, which has its ToString.</summary>
+        template <typename TEnum>
+        EnumComputes LibraryComputes()
+        {
+            return {EnumNamesOutputs<TEnum>, EnumTableOutputs<TEnum>, EnumToStringOutputs<TEnum>};
+        }
+
+        /// <summary>What enum_names computes for an enum declared above, which has no ToString.</summary>
+        template <typename TEnum>
+        EnumComputes DeclaredComputes()
+        {
+            return {EnumNamesOutputs<TEnum>, EnumTableOutputs<TEnum>, nullptr};
+        }
+
+        /// <summary>The enums of enum_names by their names, the library's with their ToString.</summary>
+        const std::map<std::string, EnumComputes>& EnumComputesByName()
+        {
+            static const std::map<std::string, EnumComputes> computes = {
+                {"LogSeverity", LibraryComputes<Services::Log::LogSeverity>()},
+                {"DataStoreValueType", LibraryComputes<DataStores::DataStoreValueType>()},
+                {"SubreasonerCompletion", LibraryComputes<Actions::SubreasonerCompletion>()},
+                {"RankOperator", LibraryComputes<Considerations::RankOperator>()},
+                {"BooleanOperator", LibraryComputes<Considerations::BooleanOperator>()},
+                {"Scrambled", DeclaredComputes<Scrambled>()},
+                {"Wide", DeclaredComputes<Wide>()},
+                {"Narrow", DeclaredComputes<Narrow>()},
+                {"Crowded", DeclaredComputes<Crowded>()},
+                {"Marks", DeclaredComputes<Marks>()},
+                {"Hollow", DeclaredComputes<Hollow>()},
+                {"Twins", DeclaredComputes<Twins>()},
+                {"Lone", DeclaredComputes<Lone>()},
+                {"Pair", DeclaredComputes<Pair>()},
+            };
+            return computes;
+        }
+
+        // The token lists of SpecificationValues, byte for byte.
+
+        const std::vector<std::string> TupleTokens = {
+            "(", ")", ",", " ", "\t", "\xC2\xA0", "0", "1", "-2.5", "1e3", "NaN", "Infinity", ".", "+", "x", Nul, "((", "))",
+        };
+
+        const std::vector<std::string> TupleSpaces = {"", "", " ", "\t", "\xC2\xA0", "\n"};
+
+        const std::vector<std::string> TupleNumbers = {
+            "0", "-0", "1", "1.5", "-2", "+3", "1e3", "0.1", "3.4028235e38", "1e-45", "NaN", "-Infinity", "Infinity", "250",
+        };
+
+        const std::vector<std::vector<std::string>> ChoiceLists = {
+            {"Bool", "Int", "Float", "String", "Vector3", "Rotation", "Entity", "EntityList"},
+            {"a", "A", "b", "ab", "AB"},
+            {"\xC3\x8F", "\xC3\xAF", "\xC3\xBF", "stra\xC3\x9F" "e", "\xC3\x89t\xC3\xA9"},
+            {},
+            {"", "x"},
+        };
+
+        const std::vector<std::string> ChoiceTokens = {
+            "a", "A", "b", "B", "in", "IN", "t", "T", "x", " ", Nul, "\xC5\xBF", "\xC4\xB1", "\xC4\xB0", "\xE2\x84\xAA",
+            "\xC3\xAF", "\xC3\x8F", "\xC3\x9F", "\xE1\xBA\x9E", "\xC3\xBF", "\xC5\xB8", "Bool", "bool", "Entity", "List",
+            "stra", "e",
+        };
+
+        /// <summary>A code unit that is, half the time, in or beside the surrogates, and otherwise any.</summary>
+        std::uint32_t RandomPairUnit(SplitMix64& random)
+        {
+            return random.Below(2) == 0 ? 0xD700 + random.Below(0x1A00) : random.Below(0x10000);
+        }
+
+        /// <summary>
+        ///     A list of keys, a short one a quarter of the time, drawn from a range of one, two, three, eight or a
+        ///     thousand values, or from every uint.
+        /// </summary>
+        std::vector<std::uint32_t> RandomKeys(SplitMix64& random)
+        {
+            std::uint32_t length = random.Below(4) == 0 ? random.Below(18) : random.Below(120);
+            constexpr std::uint32_t ranges[] = {1, 2, 3, 8, 1000, 0};
+            std::uint32_t range = random.Pick(ranges);
+            std::vector<std::uint32_t> keys(length);
+
+            for (std::uint32_t index = 0; index < length; index++)
+            {
+                keys[index] = range == 0 ? static_cast<std::uint32_t>(random.Next()) : random.Below(range);
+            }
+
+            return keys;
+        }
+
+        /// <summary>The keys as SpecificationValues writes them, in decimal joined by commas.</summary>
+        std::string JoinKeys(const std::vector<std::uint32_t>& keys)
+        {
+            std::string text;
+
+            for (std::size_t index = 0; index < keys.size(); index++)
+            {
+                text += (index == 0 ? "" : ",") + std::to_string(keys[index]);
+            }
+
+            return text;
+        }
+
+        /// <summary>
+        ///     A tuple text: a quarter of the time any tokens, and otherwise numbers in parentheses, with commas and white
+        ///     space between, as many as the reader takes three times in four and one to four otherwise. Each number is
+        ///     half the time a plain one and otherwise drawn as the float reader's random texts are.
+        /// </summary>
+        std::string RandomTupleText(SplitMix64& random, std::size_t index, std::uint32_t partCount)
+        {
+            if (random.Below(4) == 0)
+            {
+                return random.Tokens(TupleTokens, 0, 12);
+            }
+
+            std::uint32_t count = random.Below(4) == 0 ? 1 + random.Below(4) : partCount;
+            std::string text = random.Pick(TupleSpaces);
+            text += '(';
+
+            for (std::uint32_t part = 0; part < count; part++)
+            {
+                if (part > 0)
+                {
+                    text += ',';
+                }
+
+                text += random.Pick(TupleSpaces);
+                text += random.Below(2) == 0 ? random.Pick(TupleNumbers) : RandomFloatText(random, index);
+                text += random.Pick(TupleSpaces);
+            }
+
+            text += ')';
+            text += random.Pick(TupleSpaces);
+            return text;
+        }
     }
 
     TEST_SUITE("ValuesSpec")
@@ -492,7 +900,7 @@ namespace Gaia::Core::Tests::Porting
             item.Compute = [](const GoldenLine& line)
             {
                 float value = 1.0f;
-                bool isRead = TryParseInvariantFloat(Field::ToText(line.Inputs[0]), value);
+                bool isRead = Specifications::ValueParsing::TryParseFloat(Field::ToText(line.Inputs[0]), value);
                 return Outputs{Field::Bool(isRead), Field::Float(value)};
             };
             CheckValues(item);
@@ -509,7 +917,7 @@ namespace Gaia::Core::Tests::Porting
             item.Compute = [](const GoldenLine& line)
             {
                 int value = 1;
-                bool isRead = TryParseInvariantInt(Field::ToText(line.Inputs[0]), value);
+                bool isRead = Specifications::ValueParsing::TryParseInt(Field::ToText(line.Inputs[0]), value);
                 return Outputs{Field::Bool(isRead), Field::Int(value)};
             };
             CheckValues(item);
@@ -517,7 +925,6 @@ namespace Gaia::Core::Tests::Porting
 
         TEST_CASE("ReadsTrueAndFalseAsValueParsingDoes")
         {
-            // ValueParsing.TryParseBool's rule: the text equals true or false under StringComparison.OrdinalIgnoreCase.
             ValuesItem item;
             item.Name = "parse_bool";
             item.Seed = 106;
@@ -525,20 +932,8 @@ namespace Gaia::Core::Tests::Porting
             item.Regenerate = [](SplitMix64& random, std::size_t) { return Inputs{Field::Text(RandomBoolText(random))}; };
             item.Compute = [](const GoldenLine& line)
             {
-                std::string text = Field::ToText(line.Inputs[0]);
-                bool isRead = false;
-                bool value = false;
-
-                if (EqualsOrdinalIgnoreCase(text, "true"))
-                {
-                    isRead = true;
-                    value = true;
-                }
-                else if (EqualsOrdinalIgnoreCase(text, "false"))
-                {
-                    isRead = true;
-                }
-
+                bool value = true;
+                bool isRead = Specifications::ValueParsing::TryParseBool(Field::ToText(line.Inputs[0]), value);
                 return Outputs{Field::Bool(isRead), Field::Bool(value)};
             };
             CheckValues(item);
@@ -1062,6 +1457,259 @@ namespace Gaia::Core::Tests::Porting
                 Outputs outputs{Field::Text(written)};
                 XmlWrittenLines(*root, lineByNode, outputs);
                 return outputs;
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("ClassifiesXmlCharactersAsXmlConvertDoes")
+        {
+            ValuesItem item;
+            item.Name = "xml_characters";
+            item.Seed = 203;
+            item.MinimumRandomLines = 1000;
+            item.Regenerate = [](SplitMix64& random, std::size_t)
+            {
+                std::uint32_t lowChar = RandomPairUnit(random);
+                std::uint32_t highChar = RandomPairUnit(random);
+                return Inputs{Field::Unit(static_cast<char16_t>(lowChar)), Field::Unit(static_cast<char16_t>(highChar))};
+            };
+            item.Compute = [](const GoldenLine& line)
+            {
+                Outputs outputs;
+
+                if (StartsWith(line.Name, "block."))
+                {
+                    std::uint32_t block = Field::ToHex(line.Inputs[0]);
+
+                    for (std::uint32_t low = 0; low <= 0xFF; low++)
+                    {
+                        auto character = static_cast<char16_t>((block << 8) | low);
+                        outputs.push_back(Field::Bool(IsStartNCNameChar(character)) +
+                                          Field::Bool(IsNCNameChar(character)) + Field::Bool(IsXmlChar(character)));
+                    }
+
+                    return outputs;
+                }
+
+                auto lowChar = static_cast<char16_t>(Field::ToHex(line.Inputs[0]));
+                auto highChar = static_cast<char16_t>(Field::ToHex(line.Inputs[1]));
+                outputs.push_back(Field::Bool(IsXmlSurrogatePair(lowChar, highChar)));
+                return outputs;
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("FindsIllFormedUtf8AsDotNetDoes")
+        {
+            ValuesItem item;
+            item.Name = "utf8_valid";
+            item.Seed = 208;
+            item.MinimumRandomLines = 3000;
+            item.Regenerate = [](SplitMix64& random, std::size_t)
+            { return Inputs{Field::Text(random.Tokens(ByteTokens, 0, 8))}; };
+            item.Compute = [](const GoldenLine& line)
+            {
+                Outputs outputs;
+
+                if (StartsWith(line.Name, "block."))
+                {
+                    auto first = static_cast<char>(Field::ToHex(line.Inputs[0]));
+
+                    for (int second = 0; second <= 0xFF; second++)
+                    {
+                        std::string text{first, static_cast<char>(second)};
+                        outputs.push_back(Field::Int(static_cast<int>(FindIllFormedUtf8(text))));
+                    }
+
+                    return outputs;
+                }
+
+                outputs.push_back(Field::Int(static_cast<int>(FindIllFormedUtf8(Field::ToText(line.Inputs[0])))));
+                return outputs;
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("WritesHexadecimalDigitsAsDotNetDoes")
+        {
+            ValuesItem item;
+            item.Name = "format_hex";
+            item.Seed = 204;
+            item.MinimumRandomLines = 1000;
+            item.Regenerate = [](SplitMix64& random, std::size_t)
+            {
+                int value = random.PickInt();
+                int digitCount = static_cast<int>(random.Below(11));
+                return Inputs{Field::Int(value), Field::Int(digitCount)};
+            };
+            item.Compute = [](const GoldenLine& line)
+            {
+                Outputs outputs;
+
+                if (StartsWith(line.Name, "block."))
+                {
+                    std::uint32_t block = Field::ToHex(line.Inputs[0]);
+
+                    for (std::uint32_t low = 0; low <= 0xFF; low++)
+                    {
+                        auto value = static_cast<int>((block << 8) | low);
+                        outputs.push_back(FormatInvariantHex(value, 4));
+                        outputs.push_back(FormatInvariantHex(value, 1));
+                    }
+
+                    return outputs;
+                }
+
+                outputs.push_back(FormatInvariantHex(Field::ToInt(line.Inputs[0]), Field::ToInt(line.Inputs[1])));
+                return outputs;
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("SortsKeysAndItemsAsArraySortDoes")
+        {
+            ValuesItem item;
+            item.Name = "array_sort";
+            item.Seed = 205;
+            item.MinimumRandomLines = 1000;
+            item.Regenerate = [](SplitMix64& random, std::size_t) { return Inputs{JoinKeys(RandomKeys(random))}; };
+            item.Compute = [](const GoldenLine& line)
+            {
+                std::vector<std::uint32_t> keys;
+                std::string_view text = line.Inputs[0];
+
+                while (!text.empty())
+                {
+                    std::size_t comma = text.find(',');
+                    std::string_view key = text.substr(0, comma);
+                    std::uint32_t value = 0;
+                    std::from_chars(key.data(), key.data() + key.size(), value);
+                    keys.push_back(value);
+                    text = comma == std::string_view::npos ? std::string_view() : text.substr(comma + 1);
+                }
+
+                std::vector<int> items(keys.size());
+
+                for (std::size_t index = 0; index < items.size(); index++)
+                {
+                    items[index] = static_cast<int>(index);
+                }
+
+                ArraySort(keys, items);
+                std::string order;
+
+                for (std::size_t index = 0; index < items.size(); index++)
+                {
+                    order += (index == 0 ? "" : ",") + Field::Int(items[index]);
+                }
+
+                return Outputs{order};
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("NamesEachEnumAsDotNetDoes")
+        {
+            // The library's enums and the enums declared above, which reach every ordering rule and every problem.
+            ValuesItem item;
+            item.Name = "enum_names";
+            item.Compute = [](const GoldenLine& line)
+            {
+                auto found = EnumComputesByName().find(line.Inputs[0]);
+
+                if (found == EnumComputesByName().end())
+                {
+                    return Outputs{"no such enum"};
+                }
+
+                if (StartsWith(line.Name, "names."))
+                {
+                    return found->second.Names();
+                }
+
+                if (StartsWith(line.Name, "table."))
+                {
+                    return found->second.Table();
+                }
+
+                return found->second.ToString != nullptr ? found->second.ToString() : Outputs{"no ToString"};
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("ReadsTuplesAsValueParsingDoes")
+        {
+            ValuesItem item;
+            item.Name = "parse_tuple";
+            item.Seed = 206;
+            item.MinimumRandomLines = 3000;
+            item.Regenerate = [](SplitMix64& random, std::size_t index)
+            {
+                int kind = static_cast<int>(random.Below(3));
+                std::string text = RandomTupleText(random, index, kind == 0 ? 2u : 3u);
+                return Inputs{Field::Int(kind), Field::Text(text)};
+            };
+            item.Compute = [](const GoldenLine& line)
+            {
+                std::string text = Field::ToText(line.Inputs[1]);
+
+                switch (Field::ToInt(line.Inputs[0]))
+                {
+                case 0:
+                {
+                    Spatial::Vector2 value(1.0f, 1.0f);
+                    bool isRead = Specifications::ValueParsing::TryParseVector2(text, value);
+                    return Outputs{Field::Bool(isRead), Field::Float(value.GetX()), Field::Float(value.GetY())};
+                }
+                case 1:
+                {
+                    Spatial::Vector3 value(1.0f, 1.0f, 1.0f);
+                    bool isRead = Specifications::ValueParsing::TryParseVector3(text, value);
+                    return Outputs{Field::Bool(isRead), Field::Float(value.GetX()), Field::Float(value.GetY()),
+                                   Field::Float(value.GetZ())};
+                }
+                default:
+                {
+                    float pitch = 1.0f;
+                    float yaw = 1.0f;
+                    float roll = 1.0f;
+                    bool isRead = Specifications::ValueParsing::TryParseRotation(text, pitch, yaw, roll);
+                    return Outputs{Field::Bool(isRead), Field::Float(pitch), Field::Float(yaw), Field::Float(roll)};
+                }
+                }
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("MatchesAChoiceAsValueParsingDoes")
+        {
+            ValuesItem item;
+            item.Name = "match_choice";
+            item.Seed = 207;
+            item.MinimumRandomLines = 2000;
+            item.Regenerate = [](SplitMix64& random, std::size_t)
+            {
+                int list = static_cast<int>(random.Below(static_cast<std::uint32_t>(ChoiceLists.size())));
+                std::string text = random.Tokens(ChoiceTokens, 0, 3);
+                return Inputs{Field::Int(list), Field::Text(text)};
+            };
+            item.Compute = [](const GoldenLine& line)
+            {
+                std::string choice = "unset";
+                bool isMatched = Specifications::ValueParsing::TryMatchChoice(
+                    Field::ToText(line.Inputs[1]), ChoiceLists[static_cast<std::size_t>(Field::ToInt(line.Inputs[0]))],
+                    choice);
+                return Outputs{Field::Bool(isMatched), Field::Text(choice)};
+            };
+
+            // The recorded limit: case partners beyond Latin-1 are not matched. These lines hold U+0178, the capital of
+            // U+00FF, against the list that spells the choice U+00FF, and may differ only by matching nothing where .NET
+            // matches that choice.
+            item.LimitLines = {"hand.32.2", "random.1129", "random.1893"};
+            item.IsLimitDifference = [](const GoldenLine& line, std::size_t output, const std::string& actual)
+            {
+                return line.Outputs[0] == "1" && HasUnitBeyondLatin1(Field::ToText(line.Inputs[1])) &&
+                       actual == (output == 0 ? Field::Bool(false) : Field::Text(""));
             };
             CheckValues(item);
         }

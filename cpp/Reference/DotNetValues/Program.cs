@@ -51,6 +51,13 @@ internal static class Program
         ("derive_seed", "Xoshiro128RandomSource.DeriveSeed", RandomValues.DeriveSeed),
         ("xml_read", "XmlSpecificationReader.TryRead over XDocument.Parse: the result, each entry cut after Gaia's words, and the tree", XmlValues.Read),
         ("xml_write", "XmlSpecificationWriter.Write of each tree XmlSpecificationReader reads, and the line it reports for each node", XmlValues.Write),
+        ("xml_characters", "XmlConvert.IsStartNCNameChar, IsNCNameChar, IsXmlChar and IsXmlSurrogatePair", SpecificationValues.XmlCharacters),
+        ("utf8_valid", "Utf8.ToUtf16 without replacement, the offset of the first byte it cannot read", SpecificationValues.Utf8Valid),
+        ("format_hex", "int.ToString with the format X and a count of digits, in the invariant culture", SpecificationValues.Hex),
+        ("array_sort", "Array.Sort of uint keys with int items", SpecificationValues.ArraySort),
+        ("enum_names", "Enum.GetNames, Enum.GetValues and ToString, and EnumerationTable.Build of the enums named", SpecificationValues.EnumNames),
+        ("parse_tuple", "ValueParsing.TryParseVector2, TryParseVector3 and TryParseRotation", SpecificationValues.ParseTuple),
+        ("match_choice", "ValueParsing.TryMatchChoice", SpecificationValues.MatchChoice),
     };
 
     private static int Main(string[] args)
