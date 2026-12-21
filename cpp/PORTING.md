@@ -242,3 +242,13 @@ Choices these rules left open. Each took the option closest to the C#.
 - **`RankOperator` and `BooleanOperator`** are not ported: only the group considerations use them, and groups are not in the pilot.
 - **`ExecutionHistoryConsideration`** is committed with the options rather than here, since it reads its option's `IsDone` and `Rank` and its spec builds a `StubOption` and a `RecordAction`.
 - **Spec helpers** that take a weight function by C# reference and then read it keep a plain pointer after moving the `std::unique_ptr` in. A fixture whose tests each build their own consideration holds the weight function until the test moves it.
+
+### Actions and options
+
+- **An option owns its actions** through `std::unique_ptr`, and its `ConsiderationSet` by value. The set is attached to the option by address in the option's constructor, as the C# does, so an option is neither copied nor moved.
+- **`IsDone`, `IsValid`, `IsSelected` and `PassesScreening`** keep their names as questions. `HasTuning` on the set does too.
+- **`ActionBase.LogSink`** starts at a shared static `TraceLogSink`, as every other default sink in the port does.
+- **`ExecutionHistoryConsideration.TimeSource`** starts at a `SystemTimeSource` the consideration owns, since the C# makes one with `new`. `SetTimeSource` points it at the game's source. Its four weight functions are owned, each set with a `std::unique_ptr`, and `Set...(nullptr)` frees one.
+- **Spec lists written inline.** A C# spec writes `new StubOption([first, second], [action])`. C++ cannot write a list of `std::unique_ptr` in braces, since an initializer list copies its items, so the spec writes `MakeOwnedList<ConsiderationBase>(std::move(first), std::move(second))`, a test helper template in a header and an `.inl`. `GetPointers` turns an owning list back into plain pointers, so a spec can compare it with the items it handed over in one check, as NUnit compares two lists of references.
+- **`RecordAction(List<string> log)`**, the constructor a spec registers for loading, is not ported.
+- **`ConsiderationAndActionOptionSpec`** is committed with the reasoner, since its one code-built test enables a reasoner.
