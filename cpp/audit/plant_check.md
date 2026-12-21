@@ -42,7 +42,7 @@ unplanted copy did not have; a plant counts as reported when one of them holds t
 ### a reworded doc comment
 
     - doc comment only in C# (or out of order), line 111: "<summary>Chooses an option at random, in proportion to weight.</summary> <param name="totalWeightPostScreening">The sum of the options' weights, after screen..."
-    - doc comment only in C++ (or out of order), DualUtilityReasoner.h line 77: "<summary>Picks an option at random, in proportion to weight.</summary> <param name="totalWeightPostScreening">The sum of the options' weights, after screenin..."
+    - doc comment only in C++ (or out of order), DualUtilityReasoner.h line 81: "<summary>Picks an option at random, in proportion to weight.</summary> <param name="totalWeightPostScreening">The sum of the options' weights, after screenin..."
 
 ### a comment moved within its method, keeping the order of the comments
 
@@ -71,7 +71,7 @@ unplanted copy did not have; a plant counts as reported when one of them holds t
 
 ### an assertion made always true
 
-    - line 228, `SelectsNothingWhenEveryOptionIsVetoed`: holds `true ||` or `|| true`: `CHECK((true || _dualUtilityReasoner->GetSelectedOption() == nullptr))`
+    - line 241, `SelectsNothingWhenEveryOptionIsVetoed`: holds `true ||` or `|| true`: `CHECK((true || _dualUtilityReasoner->GetSelectedOption() == nullptr))`
 
 ### words added to a doc comment, not listed
 
@@ -80,4 +80,4 @@ unplanted copy did not have; a plant counts as reported when one of them holds t
 
 ### a host spec calling an internal member
 
-    - Gaia.Core.HostSpecs/HandAssembledBrainHostSpec.cpp line 222: calls `DualUtilityReasoner::SetWeightScreeningFactor`, internal: `SetWeightScreeningFactor(0.5f)`
+    - Gaia.Core.HostSpecs/HandAssembledBrainHostSpec.cpp line 223: calls `DualUtilityReasoner::SetWeightScreeningFactor`, internal: `SetWeightScreeningFactor(0.5f)`

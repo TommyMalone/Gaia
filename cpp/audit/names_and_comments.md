@@ -14,7 +14,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core.HostSpecs/HostRecordAction | 11 | 11 | 0 | 8 | 7 | 1 | 6 | 0 |
 | Gaia.Core.HostSpecs/ListLogSink | 6 | 6 | 0 | 5 | 5 | 0 | 6 | 0 |
 | Gaia.Core.HostSpecs/LoadedBrainHostSpec | 0 | 0 | 0 | 13 | 12 | 1 | 31 | 0 |
-| Gaia.Core.HostSpecs/SpecificationNodeHostSpec | 0 | 0 | 0 | 2 | 2 | 0 | 31 | 0 |
+| Gaia.Core.HostSpecs/SpecificationNodeHostSpec | 0 | 0 | 0 | 2 | 0 | 2 | 31 | 0 |
 | Gaia.Core.Tests/Actions/PauseActionSpec | 0 | 0 | 0 | 5 | 5 | 0 | 11 | 0 |
 | Gaia.Core.Tests/Actions/SubreasonerActionSpec | 0 | 0 | 0 | 37 | 37 | 0 | 67 | 0 |
 | Gaia.Core.Tests/Blackboards/BlackboardSpec | 0 | 0 | 0 | 4 | 4 | 0 | 6 | 0 |
@@ -28,7 +28,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core.Tests/Considerations/VariableConsiderationSpec | 0 | 0 | 0 | 7 | 7 | 0 | 39 | 0 |
 | Gaia.Core.Tests/Considerations/WeightedConsiderationBaseSpec | 0 | 0 | 0 | 2 | 2 | 0 | 0 | 0 |
 | Gaia.Core.Tests/Curves/CurveSpec | 0 | 0 | 0 | 9 | 9 | 0 | 30 | 0 |
-| Gaia.Core.Tests/DataStores/DataStoreBaseSpec | 0 | 0 | 0 | 24 | 23 | 1 | 65 | 0 |
+| Gaia.Core.Tests/DataStores/DataStoreBaseSpec | 0 | 0 | 0 | 24 | 24 | 0 | 65 | 0 |
 | Gaia.Core.Tests/Entities/EntitySpec | 0 | 0 | 0 | 11 | 11 | 0 | 34 | 0 |
 | Gaia.Core.Tests/Factories/AiCreationDataSpec | 0 | 0 | 0 | 2 | 2 | 0 | 17 | 0 |
 | Gaia.Core.Tests/Factories/AttributeDescriptionSpec | 0 | 0 | 0 | 3 | 3 | 0 | 9 | 0 |
@@ -36,7 +36,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core.Tests/Factories/DescriptionBuilderSpec | 0 | 0 | 0 | 1 | 1 | 0 | 9 | 0 |
 | Gaia.Core.Tests/Factories/DescriptionSpec | 0 | 0 | 0 | 21 | 21 | 0 | 101 | 0 |
 | Gaia.Core.Tests/Factories/FactorySetSpec | 0 | 0 | 0 | 23 | 23 | 0 | 102 | 0 |
-| Gaia.Core.Tests/Factories/GaiaLoaderSpec | 0 | 0 | 0 | 7 | 7 | 0 | 78 | 0 |
+| Gaia.Core.Tests/Factories/GaiaLoaderSpec | 0 | 0 | 0 | 7 | 6 | 1 | 78 | 0 |
 | Gaia.Core.Tests/Factories/SlotDescriptionSpec | 0 | 0 | 0 | 1 | 1 | 0 | 1 | 0 |
 | Gaia.Core.Tests/Helpers/LoadableComponent | 4 | 4 | 0 | 4 | 4 | 0 | 1 | 0 |
 | Gaia.Core.Tests/Helpers/LoadingSpecHelpers | 2 | 2 | 0 | 2 | 2 | 0 | 4 | 0 |
@@ -102,7 +102,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core.Tests/Targets/TargetSpec | 0 | 0 | 0 | 5 | 5 | 0 | 51 | 0 |
 | Gaia.Core.Tests/WeightFunctions/BooleanWeightFunctionSpec | 0 | 0 | 0 | 2 | 2 | 0 | 10 | 0 |
 | Gaia.Core.Tests/WeightFunctions/ConstantWeightFunctionSpec | 0 | 0 | 0 | 6 | 6 | 0 | 29 | 0 |
-| Gaia.Core.Tests/WeightFunctions/CurveWeightFunctionSpec | 0 | 0 | 0 | 9 | 9 | 0 | 58 | 0 |
+| Gaia.Core.Tests/WeightFunctions/CurveWeightFunctionSpec | 0 | 0 | 0 | 9 | 8 | 1 | 58 | 0 |
 | Gaia.Core.Tests/WeightFunctions/FloatSequenceWeightFunctionSpec | 0 | 0 | 0 | 16 | 15 | 1 | 54 | 0 |
 | Gaia.Core.Tests/WeightFunctions/StringWeightFunctionSpec | 0 | 0 | 0 | 1 | 1 | 0 | 8 | 0 |
 | Gaia.Core.Tests/WeightFunctions/WeightFunctionConversionSpec | 0 | 0 | 0 | 2 | 0 | 2 | 4 | 0 |
@@ -198,7 +198,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core/Spatial/Vector2 | 22 | 21 | 1 | 12 | 12 | 0 | 23 | 0 |
 | Gaia.Core/Spatial/Vector3 | 22 | 21 | 1 | 12 | 12 | 0 | 24 | 0 |
 | Gaia.Core/Specifications/EnumerationTable | 11 | 11 | 0 | 12 | 11 | 1 | 17 | 0 |
-| Gaia.Core/Specifications/SpecificationNode | 69 | 69 | 0 | 63 | 63 | 0 | 147 | 0 |
+| Gaia.Core/Specifications/SpecificationNode | 69 | 69 | 0 | 63 | 62 | 1 | 147 | 0 |
 | Gaia.Core/Specifications/ValueParsing | 9 | 9 | 0 | 10 | 10 | 0 | 28 | 0 |
 | Gaia.Core/Specifications/XmlSpecificationReader | 8 | 8 | 0 | 15 | 14 | 1 | 37 | 0 |
 | Gaia.Core/Specifications/XmlSpecificationWriter | 8 | 8 | 0 | 6 | 6 | 0 | 27 | 0 |
@@ -216,7 +216,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core/WeightFunctions/StringWeightFunction | 15 | 15 | 0 | 9 | 9 | 0 | 11 | 0 |
 | Gaia.Core/WeightFunctions/WeightFunctionBase | 15 | 15 | 0 | 15 | 12 | 3 | 6 | 0 |
 | Gaia.Core/WeightFunctions/WeightValues | 24 | 23 | 1 | 14 | 14 | 0 | 22 | 0 |
-| **Total** | **1398** | **1383** | **15** | **2088** | **2018** | **70** | **4620** | **0** |
+| **Total** | **1398** | **1383** | **15** | **2088** | **2014** | **74** | **4620** | **0** |
 
 ## Reported
 
