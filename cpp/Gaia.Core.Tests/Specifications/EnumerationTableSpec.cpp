@@ -235,6 +235,7 @@ namespace Gaia::Core::Tests::Specifications
             for (const Row& row : rows)
             {
                 const std::optional<std::string>& problem = row.problem;
+                CAPTURE(problem);
 
                 BuiltTable table = row.build();
 

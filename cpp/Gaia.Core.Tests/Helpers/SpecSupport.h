@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -39,6 +40,15 @@ namespace doctest
 
             text << " }";
             return String(text.str().c_str());
+        }
+    };
+
+    template <>
+    struct StringMaker<std::optional<std::string>>
+    {
+        static String convert(const std::optional<std::string>& value)
+        {
+            return value.has_value() ? String(("\"" + *value + "\"").c_str()) : String("null");
         }
     };
 }

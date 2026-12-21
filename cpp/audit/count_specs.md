@@ -34,7 +34,7 @@ in the source, so a check inside a loop over `[TestCase]` rows counts once on ea
 | Gaia.Core.HostSpecs/GeometryHostSpec | 30 | 2 | 30 | 0 | 0 | 0 | 0 | 84 | 84 | 8 | 0 |
 | Gaia.Core.HostSpecs/HandAssembledBrainHostSpec | 5 | 0 | 5 | 0 | 0 | 0 | 0 | 9 | 9 | 0 | 0 |
 | Gaia.Core.HostSpecs/LoadedBrainHostSpec | 7 | 0 | 7 | 0 | 0 | 0 | 0 | 22 | 22 | 28 | 0 |
-| Gaia.Core.HostSpecs/SpecificationNodeHostSpec | 9 | 0 | 9 | 0 | 0 | 0 | 0 | 31 | 31 | 1 | 0 |
+| Gaia.Core.HostSpecs/SpecificationNodeHostSpec | 9 | 0 | 9 | 0 | 0 | 0 | 0 | 31 | 31 | 4 | 0 |
 | Integration/AllocationSpec | 7 | 0 | 8 | 0 | 0 | 0 | 1 | 13 | 19 | 4 | 0 |
 | Integration/DeterminismSpec | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 5 | 5 | 0 | 0 |
 | Integration/GuardSpec | 9 | 0 | 9 | 0 | 0 | 0 | 0 | 9 | 9 | 0 | 0 |
@@ -76,9 +76,9 @@ in the source, so a check inside a loop over `[TestCase]` rows counts once on ea
 | Spatial/Vector2Spec | 6 | 0 | 6 | 0 | 0 | 0 | 0 | 21 | 20 | 1 | 0 |
 | Spatial/Vector3Spec | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 9 | 7 | 2 | 0 |
 | Specifications/EnumerationTableSpec | 2 | 8 | 2 | 0 | 0 | 0 | 0 | 4 | 4 | 0 | 0 |
-| Specifications/SpecificationNodeSpec | 43 | 46 | 43 | 0 | 0 | 0 | 0 | 136 | 142 | 16 | 0 |
+| Specifications/SpecificationNodeSpec | 43 | 46 | 43 | 0 | 0 | 0 | 0 | 136 | 143 | 14 | 0 |
 | Specifications/ValueParsingSpec | 8 | 2 | 8 | 0 | 0 | 0 | 0 | 61 | 61 | 0 | 0 |
-| Specifications/XmlSpecificationReaderSpec | 26 | 7 | 26 | 0 | 0 | 0 | 0 | 79 | 77 | 49 | 0 |
+| Specifications/XmlSpecificationReaderSpec | 26 | 7 | 26 | 0 | 0 | 0 | 0 | 79 | 79 | 59 | 0 |
 | Specifications/XmlSpecificationWriterSpec | 19 | 7 | 19 | 0 | 0 | 0 | 0 | 29 | 29 | 29 | 0 |
 | Strings/AiStringSpec | 3 | 0 | 2 | 1 | 0 | 0 | 0 | 8 | 8 | 0 | 0 |
 | Strings/AiStringTableSpec | 2 | 0 | 2 | 0 | 0 | 0 | 0 | 5 | 5 | 0 | 0 |
@@ -94,7 +94,7 @@ in the source, so a check inside a loop over `[TestCase]` rows counts once on ea
 | Integration/LoadedTraceSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
 | Porting/PortingSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 0 | 4 | 0 | 20 | 0 | 0 |
 | Porting/ValuesSpec (no C# twin) | 0 | 0 | 35 | 0 | 0 | 0 | 35 | 0 | 0 | 0 | 0 |
-| **Total** | 1031 | 155 | 1066 | 11 | 0 | 0 | 46 | 2276 | 2315 | 952 | 0 |
+| **Total** | 1031 | 155 | 1066 | 11 | 0 | 0 | 46 | 2276 | 2318 | 963 | 0 |
 
 ## Assertions that cannot fail
 
@@ -289,6 +289,7 @@ None.
 
 ### Gaia.Core.HostSpecs/SpecificationNodeHostSpec
 
+- `ReadsBackTheTreeItWrote`: literals only in C++: `0` ×3
 - `ReadsAGamesOwnEnumerationThroughEitherTier`: literals only in C++: `"Stand"`
 - outside the tests (fixture and helpers): only in C#: `"<!-- Shoots from the tower. --> <Option Type="ConsiderationAndAction" Name="Snipe"> <Actions> <Action Type="Pause" Name="Aim" Duration="2"/> </Actions> <!-- More actions go here. --> </Option>"`; only in C++: `"        <Action Type="Pause" Name="Aim" Duration="2"/>\n"`, `"    <!-- More actions go here. -->\n"`, `"    </Actions>\n"`, `"    <Actions>\n"`, `"<!-- Shoots from the tower. -->\n"`, `"</Option>\n"`, `"<Option Type="ConsiderationAndAction" Name="Snipe">\n"`, `"Crouch"`, `"Stance"`, `"Stand"`, `'\n'` ×2, `'\r'` ×2, `0`, `1` ×2, `2` ×2
 
@@ -453,25 +454,30 @@ None.
 
 ### Specifications/SpecificationNodeSpec
 
+- `NamesTheElementAsTheDocumentSpellsIt`: assertions: C# 2, C++ 3
 - `ReadsAnEnumerationNameInAnyCasing`: literals only in C++: `"Run"`, `"Sprint"`, `"Walk"`
 - `RefusesAnEnumerationAFileCannotNameMemberByMember`: assertions: C# 3, C++ 6; literals only in C#: `"A choice."`, `"Choice"` ×2, `"Fast"`
 - `SaysThatAColonIsRefusedBecauseNoNamespaceIsRead`: assertions: C# 1, C++ 2
 - `RefusesAValueHoldingTheTwoHalvesOfACharacterInTheWrongOrder`: literals only in C#: `"a\\xed\\xb0\\x80\\xed\\xa0\\x81b"`; literals only in C++: `"a\\xed\\xb0\\x80\\xed\\xa0\\x81"`, `"b"`
 - `TakesAValueHoldingACharacterOutsideTheFirstPlane`: literals only in C#: `"<Region Note="a\\xed\\xa0\\x81\\xed\\xb0\\x80b"/>\n"`, `"a\\xed\\xa0\\x81\\xed\\xb0\\x80b"`; literals only in C++: `"<Region Note="a\\U00010400b"/>\n"`, `"a\\U00010400b"`
-- `RefusesACommentThatWouldNotReadBackAsItself`: literals only in C++: `"\\r"`, `2`
 - `RefusesAChildIndexOutsideItsChildren`: assertions: C# 3, C++ 4
 - `RefusesAnAttributeIndexOutsideItsAttributes`: assertions: C# 3, C++ 4
-- outside the tests (fixture and helpers): only in C#: `"<Region Type="Circle" Name="KillZone" Center="(0, 0, 150)" Radius="40" Ratio="1.5" Attempts="10" IgnoreHeight="true" Speed="fast" Armed="yes" Offset="(1, 2)" Fraction="1,5" Corner="(0.5, -2.25)" Facing="(0, 90, 0)" Pace="run" Gait="jog"/>"`; only in C++: `"        Corner="(0.5, -2.25)" Facing="(0, 90, 0)" Pace="run" Gait="jog"/>"`, `"        IgnoreHeight="true" Speed="fast" Armed="yes" Offset="(1, 2)" Fraction="1,5"\n"`, `"<Region Type="Circle" Name="KillZone" Center="(0, 0, 150)" Radius="40" Ratio="1.5" Attempts="10"\n"`, `"A choice."`, `"Bottom"`, `"Choice"` ×2, `"Empty"`, `"FAST"`, `"Far"`, `"Fast"` ×2, `"First"`, `"High"`, `"Level"`, `"Low"`, `"Mask"`, `"Near"`, `"Order"`, `"Pace"`, `"Run"`, `"Second"`, `"Sprint"`, `"Twins"`, `"Walk"`, `0` ×2, `2` ×6, `3` ×4
+- outside the tests (fixture and helpers): only in C#: `"<Region Type="Circle" Name="KillZone" Center="(0, 0, 150)" Radius="40" Ratio="1.5" Attempts="10" IgnoreHeight="true" Speed="fast" Armed="yes" Offset="(1, 2)" Fraction="1,5" Corner="(0.5, -2.25)" Facing="(0, 90, 0)" Pace="run" Gait="jog"/>"`; only in C++: `"        Corner="(0.5, -2.25)" Facing="(0, 90, 0)" Pace="run" Gait="jog"/>"`, `"        IgnoreHeight="true" Speed="fast" Armed="yes" Offset="(1, 2)" Fraction="1,5"\n"`, `"<Region Type="Circle" Name="KillZone" Center="(0, 0, 150)" Radius="40" Ratio="1.5" Attempts="10"\n"`, `"A choice."`, `"Bottom"`, `"Choice"` ×2, `"Empty"`, `"FAST"`, `"Far"`, `"Fast"` ×2, `"First"`, `"High"`, `"Level"`, `"Low"`, `"Mask"`, `"Near"`, `"Order"`, `"Pace"`, `"Run"`, `"Second"`, `"Sprint"`, `"Twins"`, `"Walk"`, `0` ×3, `2` ×6, `3` ×4
 
 ### Specifications/XmlSpecificationReaderSpec
 
-- `KeepsEveryCommentInARunAboveAnElement`: literals only in C#: `"<Option Type="ConsiderationAndAction"> <!-- Waits out the cooldown. --> <!-- Two seconds suits the guard. --> <Action Type="Pause" Duration="2"/> </Option>"`; literals only in C++: `"    <!-- Two seconds suits the guard. -->\n"`, `"    <!-- Waits out the cooldown. -->\n"`, `"    <Action Type="Pause" Duration="2"/>\n"`, `"</Option>"`, `"<Option Type="ConsiderationAndAction">\n"`
-- `AttachesATrailingCommentToItsContainingElement`: literals only in C#: `"<Option Type="ConsiderationAndAction"> <Action Type="Pause" Duration="2"/> <!-- More actions land here. --> </Option>"`; literals only in C++: `"    <!-- More actions land here. -->\n"`, `"    <Action Type="Pause" Duration="2"/>\n"`, `"</Option>"`, `"<Option Type="ConsiderationAndAction">\n"`
+- `BuildsTheTreeTheDocumentDescribes`: literals only in C++: `0`, `1`
+- `SeparatesTheTypeFromTheOtherAttributes`: assertions: C# 3, C++ 5; literals only in C++: `0`
+- `AttachesACommentToTheElementBelowIt`: literals only in C++: `0`, `1`
+- `KeepsEveryCommentInARunAboveAnElement`: literals only in C#: `"<Option Type="ConsiderationAndAction"> <!-- Waits out the cooldown. --> <!-- Two seconds suits the guard. --> <Action Type="Pause" Duration="2"/> </Option>"`; literals only in C++: `"    <!-- Two seconds suits the guard. -->\n"`, `"    <!-- Waits out the cooldown. -->\n"`, `"    <Action Type="Pause" Duration="2"/>\n"`, `"</Option>"`, `"<Option Type="ConsiderationAndAction">\n"`, `0`
+- `AttachesATrailingCommentToItsContainingElement`: literals only in C#: `"<Option Type="ConsiderationAndAction"> <Action Type="Pause" Duration="2"/> <!-- More actions land here. --> </Option>"`; literals only in C++: `"    <!-- More actions land here. -->\n"`, `"    <Action Type="Pause" Duration="2"/>\n"`, `"</Option>"`, `"<Option Type="ConsiderationAndAction">\n"`, `0`
 - `AttachesACommentAboveTheRootToTheRoot`: literals only in C#: `"<!-- The guard's whole brain. --> <Brain/>"`; literals only in C++: `"<!-- The guard's whole brain. -->\n"`, `"<Brain/>"`
 - `WarnsAboutACommentAfterTheRootElement`: literals only in C#: `"<Brain/> <!-- Nothing below can carry this. -->"`; literals only in C++: `"<!-- Nothing below can carry this. -->"`, `"<Brain/>\n"`
+- `RecordsTheLineEachElementStartedOn`: literals only in C++: `0`
 - `ReportsAMalformedDocumentAndYieldsNoTree`: assertions: C# 5, C++ 4; literals only in C#: `"<Option>"`; literals only in C++: `0`
 - `ReportsEmptyAndBlankTextAndYieldsNoTree`: literals only in C++: `""`
 - `ReportsADocumentWithNoRootElementUsingTheParsersMessageAndNoLine`: assertions: C# 5, C++ 4; literals only in C++: `0`, `1`
+- `GivesEachParsedChildItsParent`: literals only in C++: `0`, `1`
 - `RefusesAnAttributeWrittenWithAPrefix`: literals only in C#: `"<Brain xmlns:p="urn:p"> <Region p:Radius="4"/> </Brain>"`; literals only in C++: `"    <Region p:Radius="4"/>\n"`, `"</Brain>"`, `"<Brain xmlns:p="urn:p">\n"`
 - `RefusesAnElementWrittenWithAPrefix`: literals only in C#: `"<Brain xmlns:p="urn:p"> <p:Region Radius="4"/> </Brain>"`; literals only in C++: `"    <p:Region Radius="4"/>\n"`, `"</Brain>"`, `"<Brain xmlns:p="urn:p">\n"`
 - `ReportsWhatIsRefusedBeneathARefusedElementInTheSameRead`: literals only in C#: `"<Brain xmlns="urn:x"> <Region Radius="4" radius="5"/> <Region Height="4" HEIGHT="5"/> </Brain>"`; literals only in C++: `"    <Region Height="4" HEIGHT="5"/>\n"`, `"    <Region Radius="4" radius="5"/>\n"`, `"</Brain>"`, `"<Brain xmlns="urn:x">\n"`

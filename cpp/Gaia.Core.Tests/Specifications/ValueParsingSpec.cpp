@@ -24,12 +24,7 @@ namespace Gaia::Core::Tests::Specifications
     namespace ValueParsingSpecHelpers
     {
         /// <summary>The names of Pace, the enumeration SpecificationNodeSpec reads its Pace and Gait attributes as.</summary>
-        // Port: the static readonly field is a function holding the list as a local static.
-        inline const std::vector<std::string>& PaceChoices()
-        {
-            static const std::vector<std::string> paceChoices = {"Walk", "Run", "Sprint"};
-            return paceChoices;
-        }
+        inline const std::vector<std::string> PaceChoices = {"Walk", "Run", "Sprint"};
 
         /// <summary>The choice the text matches, as the list spells it, or null when it matches none.</summary>
         inline std::optional<std::string> MatchOf(std::string_view text, const std::vector<std::string>& choices)
@@ -70,7 +65,7 @@ namespace Gaia::Core::Tests::Specifications
                 CHECK(ValueParsing::TryParseVector2(malformed, ignoredVector2) == false);
                 CHECK(ValueParsing::TryParseVector3(malformed, ignoredVector3) == false);
                 CHECK(ValueParsing::TryParseRotation(malformed, ignoredPitch, ignoredYaw, ignoredRoll) == false);
-                CHECK(ValueParsing::TryMatchChoice(malformed, PaceChoices(), ignoredChoice) == false);
+                CHECK(ValueParsing::TryMatchChoice(malformed, PaceChoices, ignoredChoice) == false);
             }
         }
 
@@ -142,20 +137,20 @@ namespace Gaia::Core::Tests::Specifications
             CHECK_MESSAGE(ValueParsing::TryParseRotation("(1, 2)", ignoredPitch, ignoredYaw, ignoredRoll) == false,
                           "Offset as a rotation");
 
-            CHECK_MESSAGE(MatchOf("run", PaceChoices()) == "Run", "Pace");
-            CHECK_MESSAGE(MatchOf("jog", PaceChoices()) == std::nullopt, "Gait");
-            CHECK_MESSAGE(MatchOf("walk", PaceChoices()) == "Walk", "walk");
-            CHECK_MESSAGE(MatchOf("RUN", PaceChoices()) == "Run", "RUN");
-            CHECK_MESSAGE(MatchOf("sPRINT", PaceChoices()) == "Sprint", "sPRINT");
+            CHECK_MESSAGE(MatchOf("run", PaceChoices) == "Run", "Pace");
+            CHECK_MESSAGE(MatchOf("jog", PaceChoices) == std::nullopt, "Gait");
+            CHECK_MESSAGE(MatchOf("walk", PaceChoices) == "Walk", "walk");
+            CHECK_MESSAGE(MatchOf("RUN", PaceChoices) == "Run", "RUN");
+            CHECK_MESSAGE(MatchOf("sPRINT", PaceChoices) == "Sprint", "sPRINT");
 
-            for (const std::string& choice : PaceChoices())
+            for (const std::string& choice : PaceChoices)
             {
-                CHECK_MESSAGE(MatchOf(choice, PaceChoices()) == choice, choice);
+                CHECK_MESSAGE(MatchOf(choice, PaceChoices) == choice, choice);
             }
 
             for (const std::string& notOneWholeName : notOneWholeNames)
             {
-                CHECK_MESSAGE(MatchOf(notOneWholeName, PaceChoices()) == std::nullopt, (std::string("\"") + notOneWholeName + "\""));
+                CHECK_MESSAGE(MatchOf(notOneWholeName, PaceChoices) == std::nullopt, (std::string("\"") + notOneWholeName + "\""));
             }
 
             CHECK_MESSAGE(MatchOf("Second", orderChoices) == "Second", "Later");

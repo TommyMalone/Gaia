@@ -644,6 +644,13 @@ def cpp_header_members(text, blank, comments):
             continue
         members.append(Member(match.group(1), match.start(), match.end(), "member"))
 
+    # Variables at namespace scope, which stand in for a spec fixture's static readonly fields
+    # (ValueParsingSpecHelpers' PaceChoices). Only a variable can be declared inline, so no local is taken.
+    for match in re.finditer(r"^[ \t]*inline\s+(?:const|constexpr)\b[^;(){}=]*?\b(\w+)\s*(?:=|\{)", blank, re.MULTILINE):
+        if any(start <= match.start() < stop for start, stop in covered):
+            continue
+        members.append(Member(match.group(1), match.start(), match.end(), "member"))
+
     members.sort(key=lambda m: m.start)
     mark_port_only(text, comments, members)
     # Nested duplicates from the type scan of nested types inside a type already scanned.
