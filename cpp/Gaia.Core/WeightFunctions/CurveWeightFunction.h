@@ -4,6 +4,10 @@
 #include <string_view>
 
 #include "Curves/Curve.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "WeightFunctions/WeightFunctionBase.h"
 #include "WeightFunctions/WeightValues.h"
 
@@ -30,34 +34,42 @@ namespace Gaia::Core::WeightFunctions
     class CurveWeightFunction final : public WeightFunctionBase
     {
     private:
-        // Pending loading: KeyframeBuilder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: InputAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: ValueAttribute.
+        static const Factories::DescriptionBuilder& KeyframeBuilder();
 
-        // Pending loading: InTangentAttribute.
+        static const Factories::AttributeDescription& InputAttribute();
 
-        // Pending loading: OutTangentAttribute.
+        static const Factories::AttributeDescription& ValueAttribute();
 
-        // Pending loading: CurveBuilder.
+        static const Factories::AttributeDescription& InTangentAttribute();
 
-        // Pending loading: LinearAttribute.
+        static const Factories::AttributeDescription& OutTangentAttribute();
 
-        // Pending loading: KeyframeSlot.
+        static const Factories::DescriptionBuilder& CurveBuilder();
 
-        // Pending loading: CurveDescription.
+        static const Factories::AttributeDescription& LinearAttribute();
 
-        // Pending loading: Builder.
+        static const Factories::SlotDescription& KeyframeSlot();
 
-        // Pending loading: RankAttribute.
+        static const Factories::ComponentDescription& CurveDescription();
 
-        // Pending loading: AddendCurveSlot.
+        static const Factories::DescriptionBuilder& Builder();
 
-        // Pending loading: MultiplierCurveSlot.
+        static const Factories::AttributeDescription& RankAttribute();
+
+        static const Factories::SlotDescription& AddendCurveSlot();
+
+        static const Factories::SlotDescription& MultiplierCurveSlot();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Internal to the library.
         /// <summary>Creates a function that a configuration fills.</summary>
@@ -89,15 +101,30 @@ namespace Gaia::Core::WeightFunctions
         /// <inheritdoc />
         bool ConvertsFloat() const override;
 
-        // Pending loading: OnInit.
+    protected:
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
+    public:
         /// <inheritdoc />
         WeightValues CalculateFloat(float value) override;
 
     private:
-        // Pending loading: WarnAboutNegativeKeyframes.
+        /// <summary>Warns once about a multiplier curve authored below 0, whose output will clamp at the veto.</summary>
+        static void WarnAboutNegativeKeyframes(
+            const Specifications::SpecificationNode& curveNode,
+            const Curves::Curve& curve,
+            const Factories::AiCreationData& creationData);
 
-        // Pending loading: TryLoadCurve.
+        /// <summary>Loads one curve from an AddendCurve or MultiplierCurve element's Keyframe children.</summary>
+        /// <remarks>
+        ///     A keyframe's tangents default to 0, which flattens the curve at the keyframe. A curve element carrying
+        ///     Linear="true" replaces every tangent with the slope of its neighboring segment once its keyframes are loaded, so
+        ///     explicit tangents and Linear do not combine. The factory refuses an empty curve element against the Keyframe slot's
+        ///     minimum once Init returns, so this method does not check for one.
+        /// </remarks>
+        static bool TryLoadCurve(const Specifications::SpecificationNode& curveNode,
+                                 const Factories::AiCreationData& creationData, std::unique_ptr<Curves::Curve>& curve);
 
         // Backing fields of the auto-properties above.
         std::unique_ptr<Curves::Curve> _addendCurve;

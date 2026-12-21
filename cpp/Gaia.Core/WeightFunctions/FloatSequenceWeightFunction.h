@@ -4,6 +4,10 @@
 #include <string_view>
 #include <vector>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Services/Random/IRandomSource.h"
 #include "Services/Random/Xoshiro128RandomSource.h"
 #include "WeightFunctions/FloatSequenceEntry.h"
@@ -28,24 +32,34 @@ namespace Gaia::Core::WeightFunctions
     class FloatSequenceWeightFunction final : public WeightFunctionBase
     {
     private:
-        // Not in the pilot: EntryBuilder, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: ThresholdAttribute, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Not in the pilot: ThresholdMinAttribute, a description for loading from a file.
+        static const Factories::DescriptionBuilder& EntryBuilder();
 
-        // Not in the pilot: ThresholdMaxAttribute, a description for loading from a file.
+        static const Factories::AttributeDescription& ThresholdAttribute();
 
-        // Not in the pilot: RerollOnSelectAttribute, a description for loading from a file.
+        static const Factories::AttributeDescription& ThresholdMinAttribute();
 
-        // Not in the pilot: Builder, a description for loading from a file.
+        static const Factories::AttributeDescription& ThresholdMaxAttribute();
 
-        // Not in the pilot: EntrySlot, a description for loading from a file.
+        static const Factories::AttributeDescription& RerollOnSelectAttribute();
 
-        // Not in the pilot: DefaultSlot, a description for loading from a file.
+        static const Factories::DescriptionBuilder& Builder();
 
-        // Not in the pilot: Description, a description for loading from a file.
+        static const Factories::SlotDescription& EntrySlot();
 
+        static const Factories::SlotDescription& DefaultSlot();
+
+    public:
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
+
+    private:
         std::vector<std::unique_ptr<FloatSequenceEntry>> _entries;
 
         // Port only: the source the C# makes with new as RandomSource's initial value, owned here until the game sets
@@ -80,8 +94,11 @@ namespace Gaia::Core::WeightFunctions
         /// <inheritdoc />
         bool ConvertsFloat() const override;
 
-        // Not in the pilot: OnInit, which loads the function from a file.
+    protected:
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
+    public:
         // Internal to the library.
         /// <summary>Adds an entry. Entries must be added in ascending order of <see cref="FloatSequenceEntry.GetThreshold" />.</summary>
         /// <remarks>
@@ -114,7 +131,13 @@ namespace Gaia::Core::WeightFunctions
         void OnSelect() override;
 
     private:
-        // Not in the pilot: TryLoadEntry, which loads an entry from a file.
+        /// <summary>Loads one entry from an Entry element, in either its fixed or its rolled threshold form.</summary>
+        /// <remarks>
+        ///     The order check in <see cref="AddEntry" /> and the entry constructor's check that ThresholdMax is not below
+        ///     ThresholdMin are made here first, so a configuration mistake is reported as a loading error rather than asserted.
+        /// </remarks>
+        bool TryLoadEntry(const Specifications::SpecificationNode& entryNode,
+                          const Factories::AiCreationData& creationData);
 
         // Backing fields of the auto-properties above.
         WeightValues _defaultWeights;
