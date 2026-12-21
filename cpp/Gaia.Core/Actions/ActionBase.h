@@ -6,6 +6,8 @@
 
 namespace Gaia::Core::Actions
 {
+    class SubreasonerAction;
+
     /// <summary>
     ///     One thing an option does while it is selected, such as moving to a position or playing an animation. A derived
     ///     action starts its work in OnSelect, advances it in OnUpdate once per cycle, stops it in OnDeselect and reports
@@ -93,6 +95,12 @@ namespace Gaia::Core::Actions
     protected:
         /// <summary>Called every cycle while the action is selected.</summary>
         virtual void OnUpdate();
+
+    public:
+        // Internal to the library.
+        // Port only: this action as a SubreasonerAction, or null for any other action, which BrainMonitor.Walk learns in
+        // C# with a type pattern. The port has no RTTI, so SubreasonerAction overrides this to answer itself.
+        virtual SubreasonerAction* AsSubreasonerAction();
 
     private:
         // Port only: the sink LogSink starts at, which the C# makes with new for each action. A TraceLogSink holds no

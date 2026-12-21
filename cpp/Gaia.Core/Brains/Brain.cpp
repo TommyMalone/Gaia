@@ -1,11 +1,13 @@
 #include "Brains/Brain.h"
 
+#include "Services/Diagnostics/BrainMonitor.h"
 #include "Services/Log/LogSinkExtensions.h"
 
 namespace Gaia::Core::Brains
 {
     using Blackboards::BrainBlackboard;
     using Reasoners::ReasonerBase;
+    using Services::Diagnostics::BrainMonitor;
     using Services::Log::ILogSink;
     using Strings::AiString;
 
@@ -63,6 +65,21 @@ namespace Gaia::Core::Brains
         _isEnabled = value;
     }
 
+    BrainMonitor* Brain::GetMonitor() const
+    {
+        return _monitor;
+    }
+
+    void Brain::SetMonitor(BrainMonitor* value)
+    {
+        _monitor = value;
+
+        if (value != nullptr)
+        {
+            value->Attach(*this);
+        }
+    }
+
     void Brain::Enable()
     {
         if (IsEnabled())
@@ -83,7 +100,10 @@ namespace Gaia::Core::Brains
             Services::Log::LogMessage(GetLogSink(), GetLogChannel(), "brain enabled");
         }
 
-        // Not in the pilot: _monitor?.Attach(this), which attaches a monitor to the tree.
+        if (_monitor != nullptr)
+        {
+            _monitor->Attach(*this);
+        }
 
         if (GetRootReasoner() != nullptr)
         {
@@ -121,7 +141,10 @@ namespace Gaia::Core::Brains
 
     void Brain::RunCycle()
     {
-        // Not in the pilot: _monitor?.BeginCycle(), which advances a monitor's cycle.
+        if (_monitor != nullptr)
+        {
+            _monitor->BeginCycle();
+        }
 
         if (GetRootReasoner() != nullptr)
         {

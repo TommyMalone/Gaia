@@ -14,7 +14,7 @@
 #include <Helpers/StubConsideration.h>
 #include <Helpers/StubEntity.h>
 #include <Helpers/StubOption.h>
-#include <Reasoners/DualUtilityReasoner.h>
+#include <Reasoners/RuleBasedReasoner.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector3.h>
 #include <Strings/AiString.h>
@@ -31,7 +31,7 @@ namespace Gaia::Core::Tests::Entities
     using Gaia::Core::Actions::ActionBase;
     using Gaia::Core::Brains::Brain;
     using Gaia::Core::Considerations::ConsiderationBase;
-    using Gaia::Core::Reasoners::DualUtilityReasoner;
+    using Gaia::Core::Reasoners::RuleBasedReasoner;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector3;
     using Gaia::Core::Strings::AiString;
@@ -48,8 +48,6 @@ namespace Gaia::Core::Tests::Entities
     ///     An actor may or may not have a brain, a contact is one character's belief rather than the truth, and a threat
     ///     outlives whatever caused it. How an entity holds values is covered in <see cref="DataStoreBaseSpec" />.
     /// </remarks>
-    // Port: the brains' reasoners are DualUtilityReasoners, since RuleBasedReasoner is not in the pilot. Each test runs
-    // one option, always valid or always vetoed, which both reasoners select alike.
     class EntitySpec
     {
     public:
@@ -66,7 +64,7 @@ namespace Gaia::Core::Tests::Entities
             auto option = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
                                                        MakeOwnedList<ActionBase>(std::move(action)));
 
-            auto reasoner = std::make_unique<DualUtilityReasoner>();
+            auto reasoner = std::make_unique<RuleBasedReasoner>();
             reasoner->AddOption(std::move(option));
 
             _brain = std::make_unique<Brain>();
@@ -277,7 +275,7 @@ namespace Gaia::Core::Tests::Entities
             auto vetoedOption = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(std::move(veto)),
                                                              MakeOwnedList<ActionBase>(std::move(vetoedAction)));
 
-            auto reasoner = std::make_unique<DualUtilityReasoner>();
+            auto reasoner = std::make_unique<RuleBasedReasoner>();
             reasoner->AddOption(std::move(vetoedOption));
 
             Brain brain;

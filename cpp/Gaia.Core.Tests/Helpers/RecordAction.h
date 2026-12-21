@@ -29,7 +29,13 @@ namespace Gaia::Core::Tests::Helpers
         bool _isDone;
 
     public:
-        // Not in the pilot: RecordAction(List<string> log), which a spec registers for loading from a file.
+        // Internal to the library.
+        /// <summary>
+        ///     Creates an action a spec registers on a <see cref="FactorySet" /> for loading to build by type name, appending
+        ///     to the given log under its loaded Name.
+        /// </summary>
+        /// <param name="log">The shared list every lifecycle call is appended to. The spec owns it and reads it back.</param>
+        explicit RecordAction(std::vector<std::string>& log);
 
         // Internal to the library.
         /// <summary>Creates an action that appends to the given log under the given name.</summary>

@@ -1,6 +1,7 @@
 #include <doctest.h>
 
 #include <Actions/ActionBase.h>
+#include <Actions/PauseAction.h>
 #include <Brains/Brain.h>
 #include <Considerations/BooleanOperator.h>
 #include <Considerations/ConsiderationBase.h>
@@ -27,6 +28,9 @@
 #include <Porting/Invariant.h>
 #include <Reasoners/DualUtilityReasoner.h>
 #include <Reasoners/ReasonerBase.h>
+#include <Services/Diagnostics/BrainMonitor.h>
+#include <Services/Diagnostics/MonitorSettings.h>
+#include <Services/Log/NullLogSink.h>
 #include <Services/Random/FixedRandomSource.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Services/Time/ManualTimeSource.h>
@@ -47,6 +51,7 @@
 namespace Gaia::Core::Tests::Integration
 {
     using Gaia::Core::Actions::ActionBase;
+    using Gaia::Core::Actions::PauseAction;
     using Gaia::Core::Brains::Brain;
     using Gaia::Core::Considerations::BooleanOperator;
     using Gaia::Core::Considerations::ConsiderationBase;
@@ -62,6 +67,9 @@ namespace Gaia::Core::Tests::Integration
     using Gaia::Core::Entities::EntityBase;
     using Gaia::Core::Reasoners::DualUtilityReasoner;
     using Gaia::Core::Reasoners::ReasonerBase;
+    using Gaia::Core::Services::Diagnostics::BrainMonitor;
+    using Gaia::Core::Services::Diagnostics::MonitorSettings;
+    using Gaia::Core::Services::Log::NullLogSink;
     using Gaia::Core::Services::Random::FixedRandomSource;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Services::Time::ManualTimeSource;
@@ -135,9 +143,8 @@ namespace Gaia::Core::Tests::Integration
     /// </remarks>
     // Port: the C++ counts the bytes asked of the replaced global operator new rather than bytes the collector sees, and
     // there is no tiered compilation to warm, though the warm-up still runs so any lazily made table is made outside the
-    // window. The monitor, PauseAction and the regions are not in the pilot, so the brain here has no monitor and the
-    // cases that need the rest are skipped. RunsASteadyGuardCycleWithoutAllocating, at the end, has no C#
-    // twin.
+    // window. The regions and the targets are not ported yet, so the cases that need them are skipped.
+    // RunsASteadyGuardCycleWithoutAllocating, at the end, has no C# twin.
     class AllocationSpec
     {
     public:
@@ -160,11 +167,17 @@ namespace Gaia::Core::Tests::Integration
 
         std::unique_ptr<ManualTimeSource> _timeSource;
 
+        // Port only: the monitor BuildMonitoredBrain attaches, which the C# makes inline. The game owns a brain's monitor
+        // and keeps it alive longer than the brain, so the fixture holds it past the test's brain.
+        std::unique_ptr<BrainMonitor> _brainMonitor;
+
         /// <summary>Wraps the reasoner in a monitored, enabled brain, the configuration whose cycle the fixture measures.</summary>
-        // Port: the brain has no monitor, since BrainMonitor is not in the pilot.
-        static std::unique_ptr<Brain> BuildMonitoredBrain(std::unique_ptr<ReasonerBase> reasoner)
+        // Port: not static, since the fixture keeps the monitor it makes.
+        std::unique_ptr<Brain> BuildMonitoredBrain(std::unique_ptr<ReasonerBase> reasoner)
         {
+            _brainMonitor = std::make_unique<BrainMonitor>(MonitorSettings());
             auto brain = std::make_unique<Brain>(std::move(reasoner));
+            brain->SetMonitor(_brainMonitor.get());
             brain->Enable();
             return brain;
         }
@@ -407,7 +420,36 @@ namespace Gaia::Core::Tests::Integration
             CHECK_MESSAGE(allocatedBytes == 0, "a warm decision cycle must not feed the collector");
         }
 
-        // Skipped: RunsTransitioningCyclesWithoutAllocatingUnderAFilteringSink, which needs PauseAction, not in the pilot.
+        TEST_CASE_FIXTURE(AllocationSpec, "RunsTransitioningCyclesWithoutAllocatingUnderAFilteringSink")
+        {
+            WeightValues comparableWeight(2.0f, 1.0f, 0.0f);
+
+            NullLogSink filteringSink;
+            auto pauseAction = std::make_unique<PauseAction>(Seconds::Zero);
+            pauseAction->SetTimeSource(*_timeSource);
+            pauseAction->SetLogSink(filteringSink);
+
+            auto firstOption =
+                std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(std::make_unique<StubConsideration>(HeavyWeight)),
+                                             MakeOwnedList<ActionBase>(std::move(pauseAction)));
+            firstOption->SetName("First");
+            auto secondOption = std::make_unique<StubOption>(
+                MakeOwnedList<ConsiderationBase>(std::make_unique<StubConsideration>(comparableWeight)),
+                MakeOwnedList<ActionBase>());
+            secondOption->SetName("Second");
+
+            Xoshiro128RandomSource seededRoll(7);
+            auto reasoner = std::make_unique<DualUtilityReasoner>();
+            reasoner->SetRandomSource(seededRoll);
+            reasoner->SetLogSink(filteringSink);
+            reasoner->AddOption(std::move(firstOption));
+            reasoner->AddOption(std::move(secondOption));
+
+            std::unique_ptr<Brain> brain = BuildMonitoredBrain(std::move(reasoner));
+            long long allocatedBytes = MeasureCycles(*brain);
+
+            CHECK_MESSAGE(allocatedBytes == 0, "a transitioning cycle with a filtering sink must not feed the collector");
+        }
 
         TEST_CASE_FIXTURE(AllocationSpec, "WalksAWarmStoresEntriesWithoutAllocating")
         {

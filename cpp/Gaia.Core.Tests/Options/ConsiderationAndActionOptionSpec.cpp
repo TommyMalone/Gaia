@@ -8,7 +8,7 @@
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Options/ConsiderationAndActionOption.h>
-#include <Reasoners/DualUtilityReasoner.h>
+#include <Reasoners/RuleBasedReasoner.h>
 #include <Strings/AiString.h>
 #include <WeightFunctions/WeightValues.h>
 
@@ -20,7 +20,7 @@ namespace Gaia::Core::Tests::Options
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::Considerations::GroupConsideration;
     using Gaia::Core::Considerations::TuningConsideration;
-    using Gaia::Core::Reasoners::DualUtilityReasoner;
+    using Gaia::Core::Reasoners::RuleBasedReasoner;
     using Gaia::Core::Strings::AiString;
     using Gaia::Core::WeightFunctions::WeightValues;
     using Helpers::MakeOwnedList;
@@ -55,9 +55,7 @@ namespace Gaia::Core::Tests::Options
             ConsiderationAndActionOption& assembled = *ownedAssembled;
 
             // An assembled option gets its default tuning consideration from its reasoner at enable.
-            // Port: a DualUtilityReasoner stands in for the C#'s RuleBasedReasoner, which is not in the pilot. Both take
-            // Enable from ReasonerBase, which is what supplies the default.
-            DualUtilityReasoner reasoner;
+            RuleBasedReasoner reasoner;
             reasoner.AddOption(std::move(ownedAssembled));
             reasoner.Enable();
 
@@ -80,9 +78,7 @@ namespace Gaia::Core::Tests::Options
             ConsiderationAndActionOption& assembled = *ownedAssembled;
             assembled.AddConsideration(std::move(group));
 
-            // Port: a DualUtilityReasoner stands in for the C#'s RuleBasedReasoner, which is not in this slice. Both take
-            // Enable from ReasonerBase, which is what supplies the default.
-            DualUtilityReasoner reasoner;
+            RuleBasedReasoner reasoner;
             reasoner.AddOption(std::move(ownedAssembled));
             reasoner.Enable();
 
@@ -105,9 +101,7 @@ namespace Gaia::Core::Tests::Options
             ConsiderationAndActionOption& assembled = *ownedAssembled;
             assembled.AddConsideration(std::move(group));
 
-            // Port: a DualUtilityReasoner stands in for the C#'s RuleBasedReasoner, which is not in this slice. Both take
-            // Enable from ReasonerBase, which is what supplies the default.
-            DualUtilityReasoner reasoner;
+            RuleBasedReasoner reasoner;
             reasoner.AddOption(std::move(ownedAssembled));
             reasoner.Enable();
 
