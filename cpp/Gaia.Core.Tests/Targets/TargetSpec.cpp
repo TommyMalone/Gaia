@@ -1,17 +1,23 @@
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
 #include <Blackboards/BrainBlackboard.h>
+#include <Blackboards/WorldBlackboard.h>
 #include <Entities/Actor.h>
 #include <Entities/Contact.h>
 #include <Entities/EntityBase.h>
+#include <Factories/AiCreationData.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
+#include <Helpers/SpecSupport.h>
 #include <Helpers/StubEntity.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Transform.h>
 #include <Spatial/Vector3.h>
+#include <Strings/AiString.h>
 #include <Targets/ByNameTarget.h>
 #include <Targets/PositionTarget.h>
 #include <Targets/SelfTarget.h>
@@ -21,13 +27,18 @@ namespace Gaia::Core::Tests::Targets
 {
     using namespace Gaia::Core::Targets;
     using Gaia::Core::Blackboards::BrainBlackboard;
+    using Gaia::Core::Blackboards::WorldBlackboard;
     using Gaia::Core::Entities::Actor;
     using Gaia::Core::Entities::Contact;
     using Gaia::Core::Entities::EntityBase;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Transform;
     using Gaia::Core::Spatial::Vector3;
+    using Gaia::Core::Strings::AiString;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
     using Helpers::StubEntity;
 
     /// <summary>Covers the three targets, and the distinction between having an entity and being able to find one.</summary>
@@ -304,16 +315,107 @@ namespace Gaia::Core::Tests::Targets
             CHECK(_byNameTarget->TryGetTransform(transform) == false);
         }
 
-        // Pending loading: LoadsAFixedPositionFromItsAttribute.
+        TEST_CASE_FIXTURE(TargetSpec, "LoadsAFixedPositionFromItsAttribute")
+        {
+            constexpr std::string_view snippet = "<Target Type=\"Position\" Position=\"(1, 2, 3)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsSelfFromTheCreationData.
+            PositionTarget loaded;
 
-        // Pending loading: LoadsAByNameLookupWithItsStore.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetPosition() == Vector3(1.0f, 2.0f, 3.0f));
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Pending loading: ReadsTheStoreInAnyCasing.
+        TEST_CASE_FIXTURE(TargetSpec, "LoadsSelfFromTheCreationData")
+        {
+            constexpr std::string_view snippet = "<Target Type=\"Self\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesAByNameLookupMissingItsList.
+            Actor sniper;
+            sniper.SetName("Sniper");
+            creationData.SetSelf(&sniper);
 
-        // Pending loading: RefusesAByNameTargetWhoseStoreNamesNeitherBlackboard.
+            SelfTarget loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetSelf() == &sniper);
+        }
+
+        TEST_CASE_FIXTURE(TargetSpec, "LoadsAByNameLookupWithItsStore")
+        {
+            constexpr std::string_view snippet =
+                "<Target Type=\"ByName\" List=\"Actors\" Entity=\"Officer\" Store=\"World\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            WorldBlackboard worldBlackboard;
+            creationData.SetWorldBlackboard(&worldBlackboard);
+
+            AiString actorsName = "Actors";
+            AiString officerName = "Officer";
+            ByNameTarget loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetDataStore() == &worldBlackboard);
+            CHECK(loaded.GetListName() == actorsName);
+            CHECK(loaded.GetEntityName() == officerName);
+        }
+
+        TEST_CASE_FIXTURE(TargetSpec, "ReadsTheStoreInAnyCasing")
+        {
+            constexpr std::string_view snippet =
+                "<Target Type=\"ByName\" List=\"Actors\" Entity=\"Officer\" Store=\"world\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            WorldBlackboard worldBlackboard;
+            creationData.SetWorldBlackboard(&worldBlackboard);
+
+            ByNameTarget loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetDataStore() == &worldBlackboard);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(TargetSpec, "RefusesAByNameLookupMissingItsList")
+        {
+            constexpr std::string_view snippet = "<Target Type=\"ByName\" Entity=\"Officer\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ByNameTarget loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Target element has no List attribute",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(TargetSpec, "RefusesAByNameTargetWhoseStoreNamesNeitherBlackboard")
+        {
+            constexpr std::string_view snippet =
+                "<Target Type=\"ByName\" List=\"Actors\" Entity=\"Officer\" Store=\"Nowhere\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ByNameTarget loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Target element's Store is not Brain or World, it reads \"Nowhere\"",
+                  });
+        }
     }
 }

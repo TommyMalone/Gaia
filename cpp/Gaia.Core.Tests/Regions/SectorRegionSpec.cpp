@@ -1,10 +1,16 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Entities/Actor.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Regions/RegionBase.h>
 #include <Regions/SectorRegion.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/MathHelpers.h>
@@ -12,18 +18,25 @@
 #include <Spatial/Vector2.h>
 #include <Spatial/Vector3.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Entities::Actor;
+    using Gaia::Core::Factories::AiCreationData;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Regions::SectorRegion;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::MathHelpers;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector2;
     using Gaia::Core::Spatial::Vector3;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="SectorRegion" />.</summary>
     /// <remarks>
@@ -160,7 +173,25 @@ namespace Gaia::Core::Tests::Regions
             CHECK(_sector->GetHalfHeight() == 1.5f);
         }
 
-        // Pending loading: LoadsAHalfHeightOfZeroAsTheCylinderDoes.
+        TEST_CASE_FIXTURE(SectorRegionSpec, "LoadsAHalfHeightOfZeroAsTheCylinderDoes")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Sector\" Origin=\"(0, 1.5, 0)\" Angle=\"60\" Range=\"20\" HalfHeight=\"0\"/>";
+            Vector3 inThePlane(0.0f, 1.5f, 10.0f);
+            Vector3 aboveThePlane(0.0f, 1.6f, 10.0f);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(inThePlane)) == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(aboveThePlane) == false));
+            CHECK(_logSink->GetEntries().empty());
+        }
 
         TEST_CASE_FIXTURE(SectorRegionSpec, "ContainsItsBoundaryFarFromTheWorldsOriginOnceTurned")
         {
@@ -334,10 +365,105 @@ namespace Gaia::Core::Tests::Regions
             CHECK_MESSAGE((belowThePlaneShare >= 0.4f && belowThePlaneShare <= 0.6f), "below the plane");
         }
 
-        // Pending loading: LoadsAFieldOfViewThatFollowsItsTarget.
+        TEST_CASE_FIXTURE(SectorRegionSpec, "LoadsAFieldOfViewThatFollowsItsTarget")
+        {
+            // The design's wedge as a sector. The actor stands at (100, 0, 0) turned a quarter right, so the sector
+            // opens along the world's X from (100, 1.5, 0). (110, 0.2, 4) comes in 21.8 degrees left of forward and 1.3
+            // below the plane, and (105, 1, -8) 58 degrees right. With the actor's turn ignored, the first would come
+            // in 68.2 degrees right, outside.
+            constexpr std::string_view snippet =
+                "<Region Type=\"Sector\" Origin=\"(0, 1.5, 0)\" Angle=\"60\" Range=\"20\" HalfHeight=\"1.5\">\n"
+                "    <OriginTarget Type=\"Self\"/>\n"
+                "</Region>";
+            Vector3 leftOfTheActorsFacing(110.0f, 0.2f, 4.0f);
+            Vector3 pastTheRightEdge(105.0f, 1.0f, -8.0f);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            // Port: the actor the C# makes inside the assignment is a named local, since the creation data names an
+            // actor the game owns.
+            Actor self;
+            self.SetPosition(Vector3(100.0f, 0.0f, 0.0f));
+            self.SetRotation(Rotation::FromEulerAngles(0.0f, 90.0f, 0.0f));
+            creationData.SetSelf(&self);
 
-        // Pending loading: RefusesAnAngleOutsideItsLimit.
+            // Port: the region the C# declares inside the call as out RegionBase? created.
+            std::unique_ptr<RegionBase> created;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, created);
+            // Port: created as SectorRegion is a static cast once the type name is checked, since the port has no RTTI.
+            SectorRegion* loaded = created != nullptr && created->GetTypeName() == "SectorRegion"
+                                       ? static_cast<SectorRegion*>(created.get())
+                                       : nullptr;
 
-        // Pending loading: RefusesARangeAtOrBelowZero.
+            CHECK(wasCreated == true);
+            CHECK((loaded != nullptr && loaded->GetAngle() == 60.0f));
+            CHECK((loaded != nullptr && loaded->GetRange() == 20.0f));
+            CHECK((loaded != nullptr && loaded->GetHalfHeight() == 1.5f));
+            CHECK((loaded != nullptr && loaded->GetOriginTarget() != nullptr &&
+                   loaded->GetOriginTarget()->GetTypeName() == "SelfTarget"));
+            CHECK((loaded != nullptr && loaded->IsInRegion(leftOfTheActorsFacing)) == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(pastTheRightEdge) == false));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(SectorRegionSpec, "RefusesAnAngleOutsideItsLimit")
+        {
+            for (std::string angle : {"0", "-60", "361"})
+            {
+                RecordingLogSink logSink;
+                // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(
+                    "<Region Type=\"Sector\" Angle=\"" + angle + "\" Range=\"20\" HalfHeight=\"1.5\"/>", logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                // Port only: the region the C# discards as out _.
+                std::unique_ptr<RegionBase> discarded;
+                CHECK_MESSAGE(creationData.GetFactories().GetRegions().TryCreate(creationData, discarded) == false,
+                              angle);
+                CHECK_MESSAGE((logSink.GetEntries() ==
+                               StringList{
+                                   "Error guard.xml Line 1, the Region element's Angle is not above 0 and at most 360, "
+                                   "it reads \"" + angle + "\"",
+                                   "Error guard.xml Line 1, the Region element's type Sector failed to initialize",
+                               }),
+                              angle);
+            }
+
+            RecordingLogSink wholeDiscSink;
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsedWholeDisc = LoadingSpecHelpers::ParseForLoad(
+                "<Region Type=\"Sector\" Angle=\"360\" Range=\"20\" HalfHeight=\"1.5\"/>", wholeDiscSink);
+            AiCreationData& wholeDisc = parsedWholeDisc.CreationData;
+
+            // Port only: the region the C# discards as out _.
+            std::unique_ptr<RegionBase> discarded;
+            CHECK_MESSAGE(wholeDisc.GetFactories().GetRegions().TryCreate(wholeDisc, discarded) == true,
+                          "an Angle of 360 loads");
+            CHECK_MESSAGE(wholeDiscSink.GetEntries().empty(), "an Angle of 360 loads");
+        }
+
+        TEST_CASE_FIXTURE(SectorRegionSpec, "RefusesARangeAtOrBelowZero")
+        {
+            for (std::string range : {"0", "-20"})
+            {
+                RecordingLogSink logSink;
+                // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(
+                    "<Region Type=\"Sector\" Angle=\"60\" Range=\"" + range + "\" HalfHeight=\"1.5\"/>", logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                // Port only: the region the C# discards as out _.
+                std::unique_ptr<RegionBase> discarded;
+                CHECK_MESSAGE(creationData.GetFactories().GetRegions().TryCreate(creationData, discarded) == false,
+                              range);
+                CHECK_MESSAGE((logSink.GetEntries() ==
+                               StringList{
+                                   "Error guard.xml Line 1, the Region element's Range is not above 0, it reads \"" +
+                                       range + "\"",
+                                   "Error guard.xml Line 1, the Region element's type Sector failed to initialize",
+                               }),
+                              range);
+            }
+        }
     }
 }

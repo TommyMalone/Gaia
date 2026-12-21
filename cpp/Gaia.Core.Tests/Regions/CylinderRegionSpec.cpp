@@ -1,29 +1,39 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
 #include <Regions/CylinderRegion.h>
+#include <Regions/RegionBase.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector3.h>
 #include <Targets/PositionTarget.h>
 #include <Targets/SelfTarget.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Regions::CylinderRegion;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector3;
     using Gaia::Core::Targets::PositionTarget;
     using Gaia::Core::Targets::SelfTarget;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="CylinderRegion" />.</summary>
     class CylinderRegionSpec
@@ -262,9 +272,53 @@ namespace Gaia::Core::Tests::Regions
             CHECK(_cylinder->TryGetRandomPosition(position) == false);
         }
 
-        // Pending loading: LoadsItsGeometryAndOriginTarget.
+        TEST_CASE_FIXTURE(CylinderRegionSpec, "LoadsItsGeometryAndOriginTarget")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Cylinder\" Radius=\"5\" HalfHeight=\"1.5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesASecondOriginTarget.
+            CylinderRegion loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetRadius() == 5.0f);
+            CHECK(loaded.GetHalfHeight() == 1.5f);
+            CHECK((loaded.GetOriginTarget() != nullptr &&
+                   loaded.GetOriginTarget()->GetTypeName() == "PositionTarget"));
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(102.0f, 1.0f, 102.0f)) == true,
+                          "containment follows the loaded origin target, and no Origin need be written");
+            CHECK(loaded.IsInRegion(Vector3(2.0f, 1.0f, 2.0f)) == false);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(CylinderRegionSpec, "RefusesASecondOriginTarget")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Cylinder\" Radius=\"5\" HalfHeight=\"1.5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(200, 0, 200)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the second child before Init runs, so the test loads through the factory rather than
+            // calling Init.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 3, the Region element takes only one OriginTarget element",
+                  });
+        }
 
         TEST_CASE_FIXTURE(CylinderRegionSpec, "ReadsANegativeHalfHeightAsItsSize")
         {

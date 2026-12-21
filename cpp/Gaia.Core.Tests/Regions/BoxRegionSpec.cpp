@@ -1,23 +1,33 @@
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
 #include <Regions/BoxRegion.h>
+#include <Regions/RegionBase.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector3.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Regions::BoxRegion;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector3;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="BoxRegion" />.</summary>
     class BoxRegionSpec
@@ -247,11 +257,66 @@ namespace Gaia::Core::Tests::Regions
             RegionSpecHelpers::AssertEverySampleLandsInside(*_box);
         }
 
-        // Pending loading: LoadsItsOriginRotationAndExtents.
+        TEST_CASE_FIXTURE(BoxRegionSpec, "LoadsItsOriginRotationAndExtents")
+        {
+            // A box 4 along its right, 2 along its up and 1 along its forward, centered at (12, 1, 4) and turned 30
+            // degrees right. The position is 1.84 along its right and 0.02 along its forward from its middle, so the
+            // box holds it only once Origin, Rotation and Extents are all read. The snippet loads through the factory,
+            // which refuses an attribute the description does not name, so the description is held as well as the
+            // reads.
+            constexpr std::string_view snippet =
+                "<Region Type=\"Box\" Origin=\"(12, 1, 4)\" Rotation=\"(0, 30, 0)\" Extents=\"(2, 1, 0.5)\"/>";
+            Vector3 alongTheTurnedRight(13.6f, 1.0f, 3.1f);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesTheCornersItNoLongerTakes.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
-        // Pending loading: RefusesAZeroScale.
+            CHECK(wasCreated == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(alongTheTurnedRight)) == true);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(BoxRegionSpec, "RefusesTheCornersItNoLongerTakes")
+        {
+            constexpr std::string_view snippet = "<Region Type=\"Box\" Extents=\"(5, 5, 5)\" Min=\"(0, 0, 0)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the attribute before Init runs, so the test loads through the factory rather than
+            // calling Init.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Region element does not take the Min attribute",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(BoxRegionSpec, "RefusesAZeroScale")
+        {
+            constexpr std::string_view snippet = "<Region Type=\"Box\" Scale=\"(0, 1, 1)\" Extents=\"(1, 1, 1)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            BoxRegion loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Region element's Scale attribute has a zero component, which leaves "
+                      "the shape containing nothing",
+                  });
+        }
 
         TEST_CASE_FIXTURE(BoxRegionSpec, "ReadsANegativeExtentAsItsSize")
         {

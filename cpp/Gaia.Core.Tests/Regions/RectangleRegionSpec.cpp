@@ -1,27 +1,37 @@
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
 #include <Regions/RectangleRegion.h>
+#include <Regions/RegionBase.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector2.h>
 #include <Spatial/Vector3.h>
 #include <Targets/PositionTarget.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Regions::RectangleRegion;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector2;
     using Gaia::Core::Spatial::Vector3;
     using Gaia::Core::Targets::PositionTarget;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="RectangleRegion" />, and the Origin and Rotation loading every shape shares.</summary>
     class RectangleRegionSpec
@@ -240,11 +250,61 @@ namespace Gaia::Core::Tests::Regions
             RegionSpecHelpers::AssertEverySampleLandsInside(*_rectangle);
         }
 
-        // Pending loading: LoadsItsOriginRotationAndExtents.
+        TEST_CASE_FIXTURE(RectangleRegionSpec, "LoadsItsOriginRotationAndExtents")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Rectangle\" Origin=\"(100, 0, 100)\" Rotation=\"(0, 90, 0)\" Extents=\"(5, 10)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LiesOnTheGroundAtTheWorldsOriginByDefault.
+            RectangleRegion loaded;
 
-        // Pending loading: RefusesTheCornersItNoLongerTakes.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetOrigin() == Vector3(100.0f, 0.0f, 100.0f));
+            CHECK(loaded.GetExtents() == Vector2(5.0f, 10.0f));
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(108.0f, 0.0f, 100.0f)) == true,
+                          "turned a quarter turn about Origin");
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(100.0f, 0.0f, 108.0f)) == false, "where it would lie unturned");
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(RectangleRegionSpec, "LiesOnTheGroundAtTheWorldsOriginByDefault")
+        {
+            constexpr std::string_view snippet = "<Region Type=\"Rectangle\" Extents=\"(5, 10)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            RectangleRegion loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetOrigin() == Vector3::Zero);
+            CHECK(loaded.GetRotation() == Rotation::Identity);
+            CHECK(loaded.IsInRegion(Vector3(4.0f, 0.0f, -9.0f)) == true);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(RectangleRegionSpec, "RefusesTheCornersItNoLongerTakes")
+        {
+            constexpr std::string_view snippet = "<Region Type=\"Rectangle\" Extents=\"(5, 10)\" Min=\"(0, 0)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the attribute before Init runs, so the test loads through the factory rather than
+            // calling Init.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Region element does not take the Min attribute",
+                  });
+        }
 
         TEST_CASE_FIXTURE(RectangleRegionSpec, "FollowsItsOriginTarget")
         {

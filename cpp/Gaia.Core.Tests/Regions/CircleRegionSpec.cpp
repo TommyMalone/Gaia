@@ -1,29 +1,39 @@
 #include <cmath>
 #include <memory>
 #include <numbers>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
 #include <Regions/CircleRegion.h>
+#include <Regions/RegionBase.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector3.h>
 #include <Targets/PositionTarget.h>
 #include <Targets/SelfTarget.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Regions::CircleRegion;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector3;
     using Gaia::Core::Targets::PositionTarget;
     using Gaia::Core::Targets::SelfTarget;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="CircleRegion" />.</summary>
     class CircleRegionSpec
@@ -294,12 +304,92 @@ namespace Gaia::Core::Tests::Regions
             CHECK(_circle->TryGetRandomPosition(position) == false);
         }
 
-        // Pending loading: LoadsItsGeometryAndOriginTarget.
+        TEST_CASE_FIXTURE(CircleRegionSpec, "LoadsItsGeometryAndOriginTarget")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Circle\" Radius=\"5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsItsAbsoluteRotation.
+            CircleRegion loaded;
 
-        // Pending loading: RefusesANodeMissingItsRadius.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetRadius() == 5.0f);
+            CHECK((loaded.GetOriginTarget() != nullptr &&
+                   loaded.GetOriginTarget()->GetTypeName() == "PositionTarget"));
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(102.0f, 0.0f, 102.0f)) == true,
+                          "containment follows the loaded origin target, and no Origin need be written");
+            CHECK(loaded.IsInRegion(Vector3(2.0f, 0.0f, 2.0f)) == false);
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Pending loading: RefusesASecondOriginTarget.
+        TEST_CASE_FIXTURE(CircleRegionSpec, "LoadsItsAbsoluteRotation")
+        {
+            // The design's circle under a drone that banks and pitches as it flies, moving with it and never tilting
+            // with it.
+            constexpr std::string_view snippet =
+                "<Region Type=\"Circle\" Radius=\"3\" AbsoluteRotation=\"true\">\n"
+                "    <OriginTarget Type=\"Self\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == true);
+            CHECK((loaded != nullptr && loaded->GetAbsoluteRotation()) == true);
+            CHECK((loaded != nullptr && loaded->GetAbsoluteScale() == false));
+            CHECK((loaded != nullptr && loaded->GetOriginTarget() != nullptr &&
+                   loaded->GetOriginTarget()->GetTypeName() == "SelfTarget"));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(CircleRegionSpec, "RefusesANodeMissingItsRadius")
+        {
+            constexpr std::string_view snippet = "<Region Type=\"Circle\" Origin=\"(0, 0, 0)\"/>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            CircleRegion loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Region element has no Radius attribute",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(CircleRegionSpec, "RefusesASecondOriginTarget")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Circle\" Radius=\"5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(200, 0, 200)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the second child before Init runs, so the test loads through the factory rather than
+            // calling Init.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK_MESSAGE((_logSink->GetEntries() ==
+                           StringList{
+                               "Error guard.xml Line 3, the Region element takes only one OriginTarget element",
+                           }),
+                          "silently keeping one of two targets would ship half of what was written");
+        }
     }
 }

@@ -1,26 +1,40 @@
 #include <cmath>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Entities/Actor.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
 #include <Regions/ConvexHullRegion.h>
+#include <Regions/RegionBase.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/Plane.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector3.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Entities::Actor;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Regions::ConvexHullRegion;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::Plane;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Vector3;
+    using Helpers::IsWithin;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="ConvexHullRegion" />.</summary>
     /// <remarks>
@@ -331,17 +345,174 @@ namespace Gaia::Core::Tests::Regions
             CHECK(tube.TryGetRandomPosition(position) == false);
         }
 
-        // Pending loading: LoadsItsPlanesFromPlaneElements.
+        TEST_CASE_FIXTURE(ConvexHullRegionSpec, "LoadsItsPlanesFromPlaneElements")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"ConvexHull\">\n"
+                "    <Plane Normal=\"(1, 0, 0)\" Distance=\"1\"/>\n"
+                "    <Plane Normal=\"(-1, 0, 0)\" Distance=\"1\"/>\n"
+                "    <Plane Normal=\"(0, 1, 0)\" Distance=\"1\"/>\n"
+                "    <Plane Normal=\"(0, -1, 0)\" Distance=\"1\"/>\n"
+                "    <Plane Normal=\"(0, 0, 1)\" Distance=\"1\"/>\n"
+                "    <Plane Normal=\"(0, 0, -1)\" Distance=\"1\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsAndSamplesAHullOfExactlyFourPlanes.
+            ConvexHullRegion loaded;
 
-        // Pending loading: RefusesAHullWithTooFewPlanes.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetLocalPlanes().size() == 6);
+            CHECK(loaded.IsInRegion(Vector3::Zero) == true);
+            CHECK(loaded.IsInRegion(Vector3(2.0f, 0.0f, 0.0f)) == false);
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Pending loading: RefusesAPlaneWhoseNormalHasNoLength.
+        TEST_CASE_FIXTURE(ConvexHullRegionSpec, "LoadsAndSamplesAHullOfExactlyFourPlanes")
+        {
+            // Four planes, the fewest that close a volume. Three pass through the origin, each facing away from the
+            // first eighth of space, and a slanted one closes it. The slanted plane stands 3 out along its unit normal,
+            // so the tetrahedron reaches 3 times the square root of 3, about 5.2, along each axis. It fills a sixth of
+            // its box, so one sample is asked for, which every guess misses with a chance of about one in 350.
+            constexpr std::string_view snippet =
+                "<Region Type=\"ConvexHull\">\n"
+                "    <Plane Normal=\"(-1, 0, 0)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(0, -1, 0)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(0, 0, -1)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(1, 1, 1)\" Distance=\"3\"/>\n"
+                "</Region>";
+            float reach = 3.0f * std::sqrt(3.0f);
+            Vector3 origin(0.0f, 0.0f, 0.0f);
+            Vector3 farCorner(reach, reach, reach);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsAWedgeThatFollowsItsTarget.
+            ConvexHullRegion loaded;
+            bool wasLoaded = loaded.Init(creationData);
+            loaded.SetRandomSource(*_randomSource);
 
-        // Pending loading: LoadsADistanceAsWrittenWhateverTheNormalsLength.
+            // Port only: the locals the C# declares inside the asserts as out Vector3 min, out Vector3 max and out
+            // Vector3 sample.
+            Vector3 min;
+            Vector3 max;
+            Vector3 sample;
+            CHECK(wasLoaded == true);
+            CHECK(loaded.GetLocalPlanes().size() == 4);
+            CHECK(loaded.TryGetLocalBounds(min, max) == true);
+            RegionSpecHelpers::AssertNearly(min, origin);
+            RegionSpecHelpers::AssertNearly(max, farCorner);
+            CHECK(loaded.TryGetRandomPosition(sample) == true);
+            CHECK_MESSAGE(loaded.IsInRegion(sample) == true,
+                          ("the sample at " + sample.ToString() + " landed outside"));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(ConvexHullRegionSpec, "RefusesAHullWithTooFewPlanes")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"ConvexHull\">\n"
+                "    <Plane Normal=\"(0, 1, 0)\" Distance=\"1\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ConvexHullRegion loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Region element has fewer than 4 Plane elements, too few to close a "
+                      "volume",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(ConvexHullRegionSpec, "RefusesAPlaneWhoseNormalHasNoLength")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"ConvexHull\">\n"
+                "    <Plane Normal=\"(0, 0, 0)\" Distance=\"1\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ConvexHullRegion loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Plane element's Normal has no length",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(ConvexHullRegionSpec, "LoadsAWedgeThatFollowsItsTarget")
+        {
+            // The design's wedge, 60 degrees wide, 20 deep and 3 high in front of the actor, from its feet to 3 above
+            // them. The actor stands at (100, 0, 0) turned a quarter right, so the wedge opens along the world's X.
+            // (110, 1, 0) comes in 10 along the wedge's forward, behind every plane. (90, 1, 0) comes in 10 behind the
+            // actor, 5 in front of both side planes. With the actor's turn ignored, (110, 1, 0) would come in 10 along
+            // the wedge's right, outside.
+            constexpr std::string_view snippet =
+                "<Region Type=\"ConvexHull\" Origin=\"(0, 1.5, 0)\">\n"
+                "    <OriginTarget Type=\"Self\"/>\n"
+                "    <Plane Normal=\"(1, 0, -0.577)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(-1, 0, -0.577)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(0, 0, 1)\" Distance=\"20\"/>\n"
+                "    <Plane Normal=\"(0, 1, 0)\" Distance=\"1.5\"/>\n"
+                "    <Plane Normal=\"(0, -1, 0)\" Distance=\"1.5\"/>\n"
+                "</Region>";
+            Vector3 inFrontOfTheActor(110.0f, 1.0f, 0.0f);
+            Vector3 behindTheActor(90.0f, 1.0f, 0.0f);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            // Port: the actor the C# makes inside the assignment is a named local, since the creation data names an
+            // actor the game owns.
+            Actor self;
+            self.SetPosition(Vector3(100.0f, 0.0f, 0.0f));
+            self.SetRotation(Rotation::FromEulerAngles(0.0f, 90.0f, 0.0f));
+            creationData.SetSelf(&self);
+
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(inFrontOfTheActor)) == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(behindTheActor) == false));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(ConvexHullRegionSpec, "LoadsADistanceAsWrittenWhateverTheNormalsLength")
+        {
+            // The diagonal's Normal is 1.414 long. Read as written, its plane stands 10 out along the unit normal,
+            // where dividing the Distance by the Normal's length would stand it 7.07 out. (6, 0, 6) lies 8.49 along
+            // the normal, between the two. (8, 0, 8) lies 11.31 along it. The other four planes close a prism 1 either
+            // side of y = 0, so both points are 1 from the floor and the ceiling and 6 or more from the two planes
+            // through the origin.
+            constexpr std::string_view snippet =
+                "<Region Type=\"ConvexHull\">\n"
+                "    <Plane Normal=\"(1, 0, 1)\" Distance=\"10\"/>\n"
+                "    <Plane Normal=\"(-1, 0, 0)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(0, 0, -1)\" Distance=\"0\"/>\n"
+                "    <Plane Normal=\"(0, 1, 0)\" Distance=\"1\"/>\n"
+                "    <Plane Normal=\"(0, -1, 0)\" Distance=\"1\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ConvexHullRegion loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(IsWithin(loaded.GetLocalPlanes()[0].GetDistance(), 10.0f, 0.001f));
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(6.0f, 0.0f, 6.0f)) == true, "behind the plane at 10");
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(8.0f, 0.0f, 8.0f)) == false, "past the plane at 10");
+            CHECK(_logSink->GetEntries().empty());
+        }
 
         TEST_CASE_FIXTURE(ConvexHullRegionSpec, "AddsAPlaneInItsOwnCoordinatesOnceTurned")
         {

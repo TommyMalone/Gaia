@@ -1,33 +1,46 @@
 #include <cmath>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <doctest.h>
 
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Regions/RegionBase.h>
 #include <Regions/SphereRegion.h>
 #include <Services/Random/FixedRandomSource.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Transform.h>
 #include <Spatial/Vector3.h>
+#include <Targets/PositionTarget.h>
 #include <Targets/SelfTarget.h>
 #include <Targets/TargetBase.h>
 
+#include "Helpers/LoadingSpecHelpers.h"
 #include "Helpers/RecordingLogSink.h"
+#include "Helpers/SpecSupport.h"
 #include "Regions/RegionSpecHelpers.h"
 
 namespace Gaia::Core::Tests::Regions
 {
+    using Gaia::Core::Factories::AiCreationData;
+    using Gaia::Core::Regions::RegionBase;
     using Gaia::Core::Regions::SphereRegion;
     using Gaia::Core::Services::Random::FixedRandomSource;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Spatial::Rotation;
     using Gaia::Core::Spatial::Transform;
     using Gaia::Core::Spatial::Vector3;
+    using Gaia::Core::Targets::PositionTarget;
     using Gaia::Core::Targets::SelfTarget;
     using Gaia::Core::Targets::TargetBase;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="SphereRegion" />.</summary>
     class SphereRegionSpec
@@ -354,11 +367,78 @@ namespace Gaia::Core::Tests::Regions
             CHECK(_sphere->TryGetRandomPosition(position) == false);
         }
 
-        // Pending loading: LoadsItsGeometryAndOriginTarget.
+        TEST_CASE_FIXTURE(SphereRegionSpec, "LoadsItsGeometryAndOriginTarget")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Sphere\" Radius=\"5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: FollowsItsOriginTargetAsItMoves.
+            SphereRegion loaded;
 
-        // Pending loading: RefusesASecondOriginTarget.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetRadius() == 5.0f);
+            CHECK((loaded.GetOriginTarget() != nullptr &&
+                   loaded.GetOriginTarget()->GetTypeName() == "PositionTarget"));
+            CHECK_MESSAGE(loaded.IsInRegion(Vector3(102.0f, 0.0f, 102.0f)) == true,
+                          "containment follows the loaded origin target, and no Origin need be written");
+            CHECK(loaded.IsInRegion(Vector3(2.0f, 0.0f, 2.0f)) == false);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(SphereRegionSpec, "FollowsItsOriginTargetAsItMoves")
+        {
+            // The target's transform is read at every query rather than once when the target is set, so the ball is
+            // around the target's new position once the target has moved.
+            constexpr std::string_view snippet =
+                "<Region Type=\"Sphere\" Radius=\"5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            Vector3 nearTheFirstPosition(102.0f, 0.0f, 102.0f);
+            Vector3 nearTheSecondPosition(202.0f, 0.0f, 202.0f);
+
+            SphereRegion loaded;
+            REQUIRE(loaded.Init(creationData) == true);
+
+            // Port: the cast is static, since the port has no RTTI and the factory made a PositionTarget.
+            auto* target = static_cast<PositionTarget*>(loaded.GetOriginTarget());
+            target->SetPosition(Vector3(200.0f, 0.0f, 200.0f));
+
+            CHECK(loaded.IsInRegion(nearTheSecondPosition) == true);
+            CHECK_MESSAGE(loaded.IsInRegion(nearTheFirstPosition) == false,
+                          "where the target stood when it was loaded");
+        }
+
+        TEST_CASE_FIXTURE(SphereRegionSpec, "RefusesASecondOriginTarget")
+        {
+            constexpr std::string_view snippet =
+                "<Region Type=\"Sphere\" Radius=\"5\">\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(100, 0, 100)\"/>\n"
+                "    <OriginTarget Type=\"Position\" Position=\"(200, 0, 200)\"/>\n"
+                "</Region>";
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the second child before Init runs, so the test loads through the factory rather than
+            // calling Init.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 3, the Region element takes only one OriginTarget element",
+                  });
+        }
 
         TEST_CASE_FIXTURE(SphereRegionSpec, "ScalesIntoAnEllipsoid")
         {
@@ -373,11 +453,91 @@ namespace Gaia::Core::Tests::Regions
             CHECK(ball.IsInRegion(asFarAlongItsRight) == false);
         }
 
-        // Pending loading: LoadsItsScaleAndAbsoluteScale.
+        TEST_CASE_FIXTURE(SphereRegionSpec, "LoadsItsScaleAndAbsoluteScale")
+        {
+            // The ellipsoid above, loaded. (0, 1.9, 0) comes in at 0.95 up and (1.9, 0, 0) at 1.9 along its right.
+            constexpr std::string_view snippet =
+                "<Region Type=\"Sphere\" Radius=\"1\" Scale=\"(1, 2, 1)\" AbsoluteScale=\"true\"/>";
+            Vector3 nearTheStretchedTop(0.0f, 1.9f, 0.0f);
+            Vector3 asFarAlongItsRight(1.9f, 0.0f, 0.0f);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesAMalformedScaleFlagOrTarget.
+            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            std::unique_ptr<RegionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
-        // Pending loading: HoldsAMillimeterPastItsSurfaceAtALoadedScale.
+            CHECK(wasCreated == true);
+            CHECK((loaded != nullptr && loaded->GetScale() == Vector3(1.0f, 2.0f, 1.0f)));
+            CHECK((loaded != nullptr && loaded->GetAbsoluteScale()) == true);
+            CHECK((loaded != nullptr && loaded->GetAbsoluteRotation() == false));
+            CHECK((loaded != nullptr && loaded->IsInRegion(nearTheStretchedTop)) == true);
+            CHECK((loaded != nullptr && loaded->IsInRegion(asFarAlongItsRight) == false));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(SphereRegionSpec, "RefusesAMalformedScaleFlagOrTarget")
+        {
+            // Each read reports what it could not read, so the load stops there rather than placing the ball with a
+            // value that was never written. A Scale written as one number, as a uniform scale might be, is the
+            // likeliest.
+            // Port: the C# array of (string snippet, string[] reports) tuples is a vector of pairs.
+            std::vector<std::pair<std::string, StringList>> catalog = {
+                {"<Region Type=\"Sphere\" Radius=\"1\" Scale=\"2\"/>",
+                 {
+                     "Error guard.xml Line 1, the Region element's Scale is not a tuple like (0, 1.5, 300), it reads "
+                     "\"2\"",
+                 }},
+                {"<Region Type=\"Sphere\" Radius=\"1\" AbsoluteRotation=\"yes\"/>",
+                 {
+                     "Error guard.xml Line 1, the Region element's AbsoluteRotation is not true or false, it reads "
+                     "\"yes\"",
+                 }},
+                {"<Region Type=\"Sphere\" Radius=\"1\" AbsoluteScale=\"yes\"/>",
+                 {
+                     "Error guard.xml Line 1, the Region element's AbsoluteScale is not true or false, it reads "
+                     "\"yes\"",
+                 }},
+                {"<Region Type=\"Sphere\" Radius=\"1\">\n    <OriginTarget Type=\"Position\"/>\n</Region>",
+                 {
+                     "Error guard.xml Line 2, the OriginTarget element has no Position attribute",
+                     "Error guard.xml Line 2, the OriginTarget element's type Position failed to initialize",
+                 }},
+            };
+
+            for (const auto& [snippet, reports] : catalog)
+            {
+                RecordingLogSink logSink;
+                // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                SphereRegion loaded;
+
+                CHECK_MESSAGE(loaded.Init(creationData) == false, snippet);
+                CHECK_MESSAGE(logSink.GetEntries() == reports, snippet);
+            }
+        }
+
+        TEST_CASE_FIXTURE(SphereRegionSpec, "HoldsAMillimeterPastItsSurfaceAtALoadedScale")
+        {
+            // Scaled to 2, the ball's surface is 2 from its middle, and the tolerance of 1 millimeter in the world is
+            // half a millimeter in its own units. A tolerance left at 1 millimeter in its own units would hold 2
+            // millimeters past the surface in the world, and (2.0015, 0, 0) with it.
+            constexpr std::string_view snippet = "<Region Type=\"Sphere\" Radius=\"1\" Scale=\"(2, 2, 2)\"/>";
+            Vector3 halfAMillimeterPast(2.0005f, 0.0f, 0.0f);
+            Vector3 oneAndAHalfMillimetersPast(2.0015f, 0.0f, 0.0f);
+            // Port: the parsed snippet holds the creation data and the node and factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SphereRegion loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.IsInRegion(halfAMillimeterPast) == true);
+            CHECK(loaded.IsInRegion(oneAndAHalfMillimetersPast) == false);
+        }
 
         TEST_CASE_FIXTURE(SphereRegionSpec, "ContainsTheSameBallWhateverItsRotation")
         {
