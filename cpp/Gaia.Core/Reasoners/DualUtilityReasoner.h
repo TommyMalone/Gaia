@@ -43,7 +43,11 @@ namespace Gaia::Core::Reasoners
         Services::Random::IRandomSource& GetRandomSource() const;
 
         /// <summary>Where the reasoner draws the roll that picks among the surviving options.</summary>
-        /// <remarks>Port: the game owns the source, and keeps it alive longer than the reasoner.</remarks>
+        /// <remarks>
+        ///     Port: the source is the game's, which it keeps alive longer than the reasoner, or the one Init sets from the
+        ///     creation data: a source the loader made for the brain, which the brain owns, or the creation data's default,
+        ///     which lives while a copy of that creation data, or the brain loaded with it, lives.
+        /// </remarks>
         void SetRandomSource(Services::Random::IRandomSource& value);
 
         /// <summary>

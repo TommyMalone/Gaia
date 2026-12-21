@@ -341,6 +341,8 @@ namespace Gaia::Core::Tests::Actions
             // past the finished step. A finished step must therefore not make the action report done while the sequence has
             // steps left.
             auto sequence = std::make_unique<SequenceReasoner>();
+            // Port: the sequence's options own the two step actions, so the test keeps a reference to each to read
+            // and set it afterwards.
             auto ownedFirstStepAction = std::make_unique<RecordAction>("FirstStep", *_executed, false);
             auto ownedSecondStepAction = std::make_unique<RecordAction>("SecondStep", *_executed, false);
             RecordAction& firstStepAction = *ownedFirstStepAction;
@@ -410,6 +412,8 @@ namespace Gaia::Core::Tests::Actions
             RuleBasedReasoner rootReasoner;
             rootReasoner.Enable();
 
+            // Port: the subreasoner actions own the child and grandchild reasoners, and the root option owns the root
+            // consideration, so the test keeps a reference to each to read it afterwards.
             auto ownedChildReasoner = std::make_unique<RuleBasedReasoner>();
             auto ownedGrandchildReasoner = std::make_unique<RuleBasedReasoner>();
             RuleBasedReasoner& childReasoner = *ownedChildReasoner;
@@ -576,7 +580,8 @@ namespace Gaia::Core::Tests::Actions
 
         TEST_CASE_FIXTURE(SubreasonerActionSpec, "LoadsEachCompletionRuleByName")
         {
-            // Port: the three [TestCase] rows, each run in turn as doneWhen and rule.
+            // Port: the three [TestCase] rows, each run in turn as doneWhen and rule. Each row starts with
+            // BuildReasoners, as NUnit runs SetUp before each row.
             struct Row
             {
                 std::string_view doneWhen;
@@ -590,6 +595,8 @@ namespace Gaia::Core::Tests::Actions
 
             for (const Row& row : rows)
             {
+                BuildReasoners();
+
                 std::string_view doneWhen = row.doneWhen;
                 SubreasonerCompletion rule = row.rule;
                 CAPTURE(doneWhen);

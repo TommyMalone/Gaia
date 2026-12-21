@@ -103,5 +103,10 @@ namespace Gaia::Core::Regions
         /// </summary>
         static bool IsOnEdge(Spatial::Vector2 edgeStart, Spatial::Vector2 edgeEnd, Spatial::Vector2 point,
                              float squaredTolerance);
+
+    public:
+        // Internal to the library.
+        // Port only: answers this region, standing in for the type test region is PolygonRegionBase.
+        PolygonRegionBase* AsPolygonRegionBase() final;
     };
 }

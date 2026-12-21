@@ -152,7 +152,10 @@ namespace Gaia::Core::Factories
         /// <remarks>
         ///     Port: the caller owns the brain handed out. The brain shares the blackboard it is given, and owns the source it
         ///     derives and the monitor made for it. The game owns the world blackboard, the actor and a source it hands in, and
-        ///     keeps them alive longer than the brain.
+        ///     keeps them alive longer than the brain. A brain the caller's pointer already holds is freed at the start of the
+        ///     load, whether or not the load succeeds, where the C# only clears the caller's variable and the old brain lives
+        ///     on while anything names it. A host that swaps a character's brain loads into a new pointer, and replaces the old
+        ///     brain once the load succeeds.
         /// </remarks>
         bool TryLoadBrain(
             std::string_view configurationText,
@@ -191,7 +194,10 @@ namespace Gaia::Core::Factories
         /// <remarks>
         ///     Port: the caller owns the brain handed out. The brain shares the blackboard it is given, and owns the source it
         ///     derives and the monitor made for it. The game owns the world blackboard, the actor and a source it hands in, and
-        ///     keeps them alive longer than the brain.
+        ///     keeps them alive longer than the brain. A brain the caller's pointer already holds is freed at the start of the
+        ///     load, whether or not the load succeeds, where the C# only clears the caller's variable and the old brain lives
+        ///     on while anything names it. A host that swaps a character's brain loads into a new pointer, and replaces the old
+        ///     brain once the load succeeds.
         /// </remarks>
         bool TryLoadBrain(
             Specifications::SpecificationNode& root,
@@ -219,9 +225,9 @@ namespace Gaia::Core::Factories
         /// <remarks>Port: the caller owns the source made, and hands it to the brain, which must keep it as long as it lives.</remarks>
         std::unique_ptr<Services::Random::IRandomSource> DeriveBrainSource(Entities::Actor* self);
 
-        // Port only: the sink LogSink starts at, which the C# makes with new for each loader. A TraceLogSink holds no
-        // state, so one serves them all, and the string table, pointed at it, can report through it after the loader is
-        // gone.
+        // Port only: the sink _logSink starts at when the loader is given none, which the C# makes with new for each
+        // loader. A TraceLogSink holds no state, so one serves them all, and the string table, pointed at it, can report
+        // through it after the loader is gone.
         static Services::Log::TraceLogSink DefaultLogSink;
 
         // Port only: the master source the C# makes with new when given none, which the loader owns.

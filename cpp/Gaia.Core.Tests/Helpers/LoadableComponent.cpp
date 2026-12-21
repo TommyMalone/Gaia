@@ -7,15 +7,25 @@ namespace Gaia::Core::Tests::Helpers
         return _receivedCreationData;
     }
 
+    void LoadableComponent::SetReceivedCreationData(const Factories::AiCreationData* value)
+    {
+        _receivedCreationData = value;
+    }
+
     int LoadableComponent::GetInitCount() const
     {
         return _initCount;
     }
 
+    void LoadableComponent::SetInitCount(int value)
+    {
+        _initCount = value;
+    }
+
     bool LoadableComponent::Init(Factories::AiCreationData& creationData)
     {
-        _receivedCreationData = &creationData;
-        _initCount++;
+        SetReceivedCreationData(&creationData);
+        SetInitCount(GetInitCount() + 1);
         return true;
     }
 

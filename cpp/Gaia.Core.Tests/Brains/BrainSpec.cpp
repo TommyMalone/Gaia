@@ -84,6 +84,10 @@ namespace Gaia::Core::Tests::Brains
 
         std::unique_ptr<StringList> _executed;
 
+        // Port only: the monitor CountsNoCyclesWhileDisabled attaches to the fixture's brain. The game owns a brain's
+        // monitor and keeps it alive longer than the brain, so the fixture holds it, declared before the brain.
+        std::unique_ptr<BrainMonitor> _monitor;
+
         // Port: the brain owns its reasoner, and the fixture keeps a pointer to read it.
         RuleBasedReasoner* _reasoner = nullptr;
         std::unique_ptr<Brain> _brain;
@@ -178,7 +182,9 @@ namespace Gaia::Core::Tests::Brains
             // The monitor's count numbers the cycles in the decision history. An Update on a disabled brain runs no cycle,
             // so it leaves the count where it was.
             MonitorSettings settings;
-            BrainMonitor monitor(settings);
+            // Port: the monitor is held in the fixture, which keeps it alive longer than the brain.
+            _monitor = std::make_unique<BrainMonitor>(settings);
+            BrainMonitor& monitor = *_monitor;
             _brain->SetMonitor(&monitor);
 
             _brain->Enable();
@@ -212,15 +218,16 @@ namespace Gaia::Core::Tests::Brains
             // Third finishes would land on Second and replay it instead of finishing the sequence.
             auto firstAction = std::make_unique<RecordAction>("First", *_executed);
             auto secondAction = std::make_unique<RecordAction>("Second", *_executed);
-            auto thirdAction = std::make_unique<RecordAction>("Third", *_executed, false);
-            RecordAction* thirdActionRead = thirdAction.get();
+            // Port: the third step owns its action, so the test keeps a reference to it to set it done afterwards.
+            auto ownedThirdAction = std::make_unique<RecordAction>("Third", *_executed, false);
+            RecordAction& thirdAction = *ownedThirdAction;
 
             auto firstStep = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
                                                           MakeOwnedList<ActionBase>(std::move(firstAction)));
             auto secondStep = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
                                                            MakeOwnedList<ActionBase>(std::move(secondAction)));
             auto thirdStep = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
-                                                          MakeOwnedList<ActionBase>(std::move(thirdAction)));
+                                                          MakeOwnedList<ActionBase>(std::move(ownedThirdAction)));
 
             auto sequence = std::make_unique<SequenceReasoner>();
             sequence->AddOption(std::move(firstStep));
@@ -236,7 +243,7 @@ namespace Gaia::Core::Tests::Brains
 
             brain.Enable();
 
-            thirdActionRead->SetDone(true);
+            thirdAction.SetDone(true);
             brain.Update();
 
             CHECK(*_executed ==
@@ -439,7 +446,8 @@ namespace Gaia::Core::Tests::Brains
         // Port only, from here to the end of the fixture: a test with no C# twin. A loaded component given no time or
         // random source of the host's reads the creation data's default one, which the C# collector keeps alive while the
         // component holds it. The brain keeps a share of them, so the brain runs after every copy of the creation data is
-        // gone, which the memory checkers would report otherwise.
+        // gone, which the memory checkers would report otherwise. A second load that leaves the reasoner in place leaves
+        // the share in place with it.
         TEST_CASE_FIXTURE(BrainSpec, "KeepsTheDefaultSourcesItsLoadedComponentsRead")
         {
             const std::string_view snippet = "<Brain>\n"
@@ -461,6 +469,16 @@ namespace Gaia::Core::Tests::Brains
             // The reasoner rolls on its default random source, and the pause reads the time from its default clock.
             loaded.Enable();
             loaded.Update();
+            loaded.Update();
+
+            // A Brain element with no Reasoner child keeps the reasoner loaded above, which still reads the first load's
+            // sources.
+            {
+                LoadingSpecHelpers::LoadedSnippet reloaded = LoadingSpecHelpers::ParseForLoad("<Brain/>", *_logSink);
+
+                CHECK(loaded.Init(reloaded.CreationData) == true);
+            }
+
             loaded.Update();
 
             CHECK((loaded.GetRootReasoner() != nullptr && loaded.GetRootReasoner()->GetSelectedOption() != nullptr));

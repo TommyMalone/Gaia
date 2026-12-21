@@ -268,5 +268,20 @@ namespace Gaia::Core::Tests::Curves
             // is silent but safe. The alternative would be substituting a number the configuration never specified.
             CHECK(std::isnan(_curve->Evaluate(std::numeric_limits<float>::quiet_NaN())));
         }
+
+        // Port only, from here to the end of the fixture: a test with no C# twin. On a curve of one keyframe a NaN input
+        // falls past both clamps, and the segment search reads past the only keyframe, where C#'s list indexer throws.
+        // The C++ asserts there and gives the only keyframe's value, rather than read past the end, which the memory
+        // checkers would report.
+        TEST_CASE_FIXTURE(CurveSpec, "AssertsWhereTheSearchWouldReadPastACurveOfOneKeyframe")
+        {
+            CurveKeyframe only(5.0f, 3.0f);
+            _curve->AddKeyframe(only);
+
+            float value = 0.0f;
+
+            CHECK_ASSERTS(value = _curve->Evaluate(std::numeric_limits<float>::quiet_NaN()));
+            CHECK(value == 3.0f);
+        }
     }
 }

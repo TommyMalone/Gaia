@@ -71,6 +71,7 @@ namespace Gaia::Core::Actions
 
     bool ActionBase::Init(AiCreationData& creationData)
     {
+        // Port only: the local the C# declares inside the call as out string name.
         std::string name;
 
         if (!creationData.GetNode().ReadString(NameAttribute().GetName(), name))

@@ -1,5 +1,7 @@
 #include "Helpers/LoadingSpecHelpers.h"
 
+#include <doctest.h>
+
 #include <Specifications/XmlSpecificationReader.h>
 
 namespace Gaia::Core::Tests::Helpers
@@ -15,6 +17,10 @@ namespace Gaia::Core::Tests::Helpers
         XmlSpecificationReader reader(logSink);
         std::shared_ptr<SpecificationNode> root;
         reader.TryRead(snippet, "guard.xml", root);
+
+        // Port only: C# stores a null root and fails the test at the first read through it. The C++ fails the test
+        // here, rather than read through it.
+        REQUIRE(root != nullptr);
 
         auto factories = std::make_unique<FactorySet>();
         AiCreationData creationData(*root, *factories);

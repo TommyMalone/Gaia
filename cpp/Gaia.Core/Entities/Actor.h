@@ -12,7 +12,7 @@ namespace Gaia::Core::Entities
     /// <summary>A character in the game, as the game itself knows it.</summary>
     /// <remarks>
     ///     The game writes everything the AI may need about the character here, and the components of any brain read it
-    ///     back. A component reaches it through a target, or as <see cref="Factories.AiCreationData.Self" /> when the actor is
+    ///     back. A component reaches it through a target, or as <see cref="Factories.AiCreationData.GetSelf" /> when the actor is
     ///     the brain's own, since no brain file names an actor as a store. A game's own variable consideration can also be
     ///     handed one through <see cref="Considerations.VariableConsiderationBase.GetDataStore" />. What an actor records is the
     ///     truth, as opposed to a contact, which is one character's belief about another.

@@ -81,7 +81,8 @@ namespace Gaia::Core::Factories
         ///     passed.
         /// </remarks>
         /// <returns>True when the component was built. False after reporting what went wrong.</returns>
-        // Port: the caller owns the component handed out. One that is refused after its creator ran is freed here.
+        // Port: the caller owns the component handed out. One that is refused after its creator ran is freed here. A
+        // component the caller's pointer already held is freed at the start, where the C# only drops the reference.
         bool TryCreate(AiCreationData& creationData, std::unique_ptr<TBase>& component);
 
     private:

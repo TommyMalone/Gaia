@@ -135,6 +135,7 @@ namespace Gaia::Core::Options
 
     bool OptionBase::Init(AiCreationData& creationData)
     {
+        // Port only: the local the C# declares inside the call as out string name.
         std::string name;
 
         if (!creationData.GetNode().ReadString(NameAttribute().GetName(), name))
@@ -161,8 +162,9 @@ namespace Gaia::Core::Options
 
     void OptionBase::AddAction(std::unique_ptr<ActionBase> action)
     {
-        // Port only: C# fails on a null action with a NullReferenceException. The C++ asserts, and refuses the
-        // null once the assert is compiled out, rather than dereference it.
+        // Port only: C# adds a null action to the list, and fails later with a NullReferenceException when IsDone,
+        // Select, Deselect or Update reaches it. The C++ asserts, and refuses the null once the assert is compiled out,
+        // rather than dereference it later.
         if (action == nullptr)
         {
             GAIA_ASSERT(action != nullptr, "A null action cannot be added.");

@@ -35,8 +35,8 @@ namespace Gaia::Core::Tests::Helpers
         // Internal to the library.
         /// <summary>Parses the snippet and wraps its root node in creation data reporting to the sink.</summary>
         /// <remarks>
-        ///     Port: the creation data is LoadedSnippet's CreationData. A snippet the reader refuses is a spec mistake, as
-        ///     in the C#, where the null root fails at once.
+        ///     Port: the creation data is LoadedSnippet's CreationData. A snippet the reader refuses is a spec mistake, which
+        ///     fails the test here, where the C# stores the null root and fails the test at the first read through it.
         /// </remarks>
         static LoadedSnippet ParseForLoad(std::string_view snippet, RecordingLogSink& logSink);
     };

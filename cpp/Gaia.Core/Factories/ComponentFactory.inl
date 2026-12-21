@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "Porting/Dictionary.h"
 #include "Porting/GaiaAssert.h"
 #include "Porting/Invariant.h"
 #include "Specifications/SpecificationNode.h"
@@ -24,10 +25,8 @@ namespace Gaia::Core::Factories
     inline bool ComponentFactory<TBase>::TryGetDescription(Strings::AiString type,
                                                            const ComponentDescription*& description) const
     {
-        // Port: Dictionary.TryGetValue, handing out the address of the description the map holds.
-        auto found = _descriptions.find(type);
-        description = found == _descriptions.end() ? nullptr : &found->second;
-        return found != _descriptions.end();
+        // Port: the address of the description the map holds is handed out.
+        return Porting::TryGetValue(_descriptions, type, description);
     }
 
     template <typename TBase>
@@ -68,12 +67,10 @@ namespace Gaia::Core::Factories
             return false;
         }
 
-        // Port: Dictionary.TryGetValue, reading the creator the map holds in place.
-        auto foundCreator = _creators.find(node.GetType());
-        const std::function<std::unique_ptr<TBase>()>* creator =
-            foundCreator == _creators.end() ? nullptr : &foundCreator->second;
+        // Port only: the local the C# declares inside the call as out Func<TBase>? creator.
+        std::function<std::unique_ptr<TBase>()> creator;
 
-        if (creator == nullptr)
+        if (!Porting::TryGetValue(_creators, node.GetType(), creator))
         {
             Report(creationData, "Line " + Porting::FormatInvariant(node.GetLineNumber()) + ", the " +
                                      node.GetNameSpelling() + " element's type " + node.GetTypeSpelling() +
@@ -81,14 +78,23 @@ namespace Gaia::Core::Factories
             return false;
         }
 
-        const ComponentDescription& description = _descriptions.at(node.GetType());
+        // Port: the indexer is a find, which cannot miss, since Register writes the creator and the description together.
+        ComponentDescription description = _descriptions.find(node.GetType())->second;
 
         if (!description.RefuseUndescribed(creationData, false))
         {
             return false;
         }
 
-        std::unique_ptr<TBase> created = (*creator)();
+        // Port only: C# calls a null creator and fails there with a NullReferenceException. The C++ asserts, and refuses
+        // the element without a report rather than call an empty std::function, which would throw.
+        if (creator == nullptr)
+        {
+            GAIA_ASSERT(creator != nullptr, "The creator registered for " + node.GetTypeSpelling() + " is null.");
+            return false;
+        }
+
+        std::unique_ptr<TBase> created = creator();
 
         if (created == nullptr)
         {

@@ -35,8 +35,9 @@ namespace Gaia::Core::Factories
 
         /// <summary>Reports the description registered under a type name.</summary>
         /// <returns>True when the name is registered. False, with a null description, when it is not.</returns>
-        // Port: the description is handed out as a pointer into the factory, which holds it until the name is registered
-        // again.
+        // Port: the description is handed out as a pointer to the copy the factory holds. A later registration of the
+        // same name overwrites that copy in place, so a caller that keeps the pointer reads the new description, where a
+        // C# caller keeps the old one.
         virtual bool TryGetDescription(Strings::AiString type, const ComponentDescription*& description) const = 0;
 
     protected:

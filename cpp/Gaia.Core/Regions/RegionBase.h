@@ -17,6 +17,9 @@
 
 namespace Gaia::Core::Regions
 {
+    // Port only: declared ahead for AsPolygonRegionBase.
+    class PolygonRegionBase;
+
     /// <summary>An area of the world that a configuration can name, such as a kill zone or a line of retreat.</summary>
     /// <remarks>
     ///     <para>
@@ -211,7 +214,11 @@ namespace Gaia::Core::Regions
         Services::Random::IRandomSource& GetRandomSource() const;
 
         /// <summary>Where the region draws the numbers that pick a random position.</summary>
-        /// <remarks>Port: the game owns the source, and keeps it alive longer than the region.</remarks>
+        /// <remarks>
+        ///     Port: the source is the game's, which it keeps alive longer than the region, or the one Init sets from the
+        ///     creation data: a source the loader made for the brain, which the brain owns, or the creation data's default,
+        ///     which lives while a copy of that creation data, or the brain loaded with it, lives.
+        /// </remarks>
         void SetRandomSource(Services::Random::IRandomSource& value);
 
         // Internal to the library.
@@ -347,6 +354,13 @@ namespace Gaia::Core::Regions
         /// </remarks>
         static float ToleranceAlong(float scale);
 
+    public:
+        // Internal to the library.
+        // Port only: this region as a PolygonRegionBase, or null for any other region, which C# learns with a type
+        // pattern. The port has no RTTI, so PolygonRegionBase overrides this to answer itself.
+        virtual PolygonRegionBase* AsPolygonRegionBase();
+
+    private:
         // Port only: the source RandomSource starts at, which the C# makes with new. The region owns it.
         Services::Random::Xoshiro128RandomSource _defaultRandomSource;
 

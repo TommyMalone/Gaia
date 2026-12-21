@@ -14,6 +14,7 @@
 #include "Considerations/TuningConsideration.h"
 #include "Options/ConsiderationAndActionOption.h"
 #include "Porting/GaiaAssert.h"
+#include "Porting/Invariant.h"
 #include "Regions/BoxRegion.h"
 #include "Regions/CapsuleRegion.h"
 #include "Regions/CircleRegion.h"
@@ -283,7 +284,9 @@ namespace Gaia::Core::Factories
             case ConceptualAbstraction::WeightFunctions:
                 return GetWeightFunctions();
             default:
-                GAIA_ASSERT(false, "The value " + std::string(ToString(abstraction)) +
+                // Port: the value is written as its number, as C# writes a value outside the enumeration, since
+                // ToString gives the empty text for one.
+                GAIA_ASSERT(false, "The value " + Porting::FormatInvariant(static_cast<int>(abstraction)) +
                                        " names no conceptual abstraction, so no factory on the set builds it.");
                 // Port only: once the assert is compiled out, the set hands back its first factory, which a caller
                 // reading the slot's types finds holds none of the slot's kind.

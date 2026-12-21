@@ -136,7 +136,9 @@ namespace Gaia::Core::Factories
     AiCreationData AiCreationData::ForChild(SpecificationNode& childNode) const
     {
         // Port: the C# object initializer, the constructor and then the setters in its order. The child shares this
-        // data's default sources, where the C# makes new ones that the setters at once replace.
+        // data's default sources, where the C# makes new ones that the setters at once replace. So the C++ does not
+        // advance the count of default constructions that the C# random source made here advances; a default seed mixes
+        // that count with the tick count, so no deterministic result reads it.
         AiCreationData childData(childNode, GetFactories(), _defaultSources);
         childData.SetLogSink(GetLogSink());
         childData.SetLogChannel(GetLogChannel());

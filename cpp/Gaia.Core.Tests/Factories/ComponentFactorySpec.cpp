@@ -685,13 +685,14 @@ namespace Gaia::Core::Tests::Factories
 
             _factory->Register("Unloadable", NewUnloadable, WidgetDescription());
 
-            // Port: each creation data is a named local, since TryCreate takes it by reference.
-            AiCreationData noType = CreationDataFor("<cOG/>");
-            AiCreationData missingType = CreationDataFor("<cOG Type=\"Missing\"/>");
-            AiCreationData unloadableType = CreationDataFor("<cOG Type=\"Unloadable\"/>");
+            // Port: each creation data is a named local, declared just before its call, since TryCreate takes it by
+            // reference.
             std::unique_ptr<IAiComponent> discarded;
+            AiCreationData noType = CreationDataFor("<cOG/>");
             _factory->TryCreate(noType, discarded);
+            AiCreationData missingType = CreationDataFor("<cOG Type=\"Missing\"/>");
             _factory->TryCreate(missingType, discarded);
+            AiCreationData unloadableType = CreationDataFor("<cOG Type=\"Unloadable\"/>");
             _factory->TryCreate(unloadableType, discarded);
 
             CHECK_MESSAGE(planted.GetText() == "Cog", "the table met the name in the planted casing first");

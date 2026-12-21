@@ -13,6 +13,7 @@
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Options/OptionBase.h>
+#include <Porting/EnumerationNames.h>
 #include <Reasoners/ReasonerBase.h>
 #include <Regions/ConvexHullRegion.h>
 #include <Regions/PolygonRegionBase.h>
@@ -38,11 +39,11 @@ namespace Gaia::Core::Tests::Factories
     using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Factories::ComponentDescription;
     using Gaia::Core::Factories::ConceptualAbstraction;
-    using Gaia::Core::Factories::ConceptualAbstractionNames;
     using Gaia::Core::Factories::FactorySet;
     using Gaia::Core::Factories::IComponentFactory;
     using Gaia::Core::Factories::SlotDescription;
     using Gaia::Core::Options::OptionBase;
+    using Gaia::Core::Porting::GetEnumValues;
     using Gaia::Core::Reasoners::ReasonerBase;
     using Gaia::Core::Regions::ConvexHullRegion;
     using Gaia::Core::Regions::PolygonRegionBase;
@@ -63,8 +64,8 @@ namespace Gaia::Core::Tests::Factories
     ///     factory added later is swept without this spec naming it. Each sweep builds the element through its abstraction's
     ///     factory, since the factory is what runs the description check.
     /// </remarks>
-    // Port: Enum.GetValues is a walk over ConceptualAbstractionNames, the enum's table of values, and a component's type
-    // is the C# type name it gives, as Is.InstanceOf reads it.
+    // Port: Enum.GetValues is Porting::GetEnumValues over the enum's table, and a component's type is the C# type name
+    // it gives, as Is.InstanceOf reads it.
     class FactorySetSpec
     {
     public:
@@ -248,10 +249,8 @@ namespace Gaia::Core::Tests::Factories
             std::vector<std::pair<ConceptualAbstraction, std::string>> registeredTypes;
             FactorySet factories;
 
-            for (const auto& entry : ConceptualAbstractionNames)
+            for (ConceptualAbstraction abstraction : GetEnumValues(DescribeEnumeration(ConceptualAbstraction{})))
             {
-                ConceptualAbstraction abstraction = entry.Value;
-
                 for (const std::string& typeName : factories.Factory(abstraction).GetTypeSpellings())
                 {
                     registeredTypes.emplace_back(abstraction, typeName);
@@ -347,18 +346,17 @@ namespace Gaia::Core::Tests::Factories
                                region->GetOriginTarget()->GetTypeName() == "PositionTarget"),
                               typeName);
 
-                // Port: the type tests region is ConvexHullRegion hull and region is PolygonRegionBase footprint ask the
-                // type name the region gives, and the casts are static_casts.
+                // Port: the type test region is ConvexHullRegion hull asks the type name the region gives, and the cast is
+                // a static_cast. The type test region is PolygonRegionBase footprint, which any derived region passes,
+                // asks the port-only AsPolygonRegionBase.
                 if (region != nullptr && region->GetTypeName() == "ConvexHullRegion")
                 {
                     auto* hull = static_cast<ConvexHullRegion*>(region.get());
                     CHECK_MESSAGE(hull->GetLocalPlanes().size() == 6, typeName);
                 }
 
-                if (region != nullptr &&
-                    (region->GetTypeName() == "PolygonRegion" || region->GetTypeName() == "ExtrudedPolygonRegion"))
+                if (const PolygonRegionBase* footprint = region != nullptr ? region->AsPolygonRegionBase() : nullptr)
                 {
-                    auto* footprint = static_cast<PolygonRegionBase*>(region.get());
                     CHECK_MESSAGE(footprint->GetCorners().size() == 3, typeName);
                 }
 
@@ -431,10 +429,8 @@ namespace Gaia::Core::Tests::Factories
         {
             FactorySet factories;
 
-            for (const auto& entry : ConceptualAbstractionNames)
+            for (ConceptualAbstraction abstraction : GetEnumValues(DescribeEnumeration(ConceptualAbstraction{})))
             {
-                ConceptualAbstraction abstraction = entry.Value;
-
                 // Each value is named for the property that holds its factory, so the property is looked up by the
                 // value's name and an abstraction added later is answered or fails here.
                 IComponentFactory* property = PropertyOf(factories, ToString(abstraction));
@@ -740,6 +736,9 @@ namespace Gaia::Core::Tests::Factories
                 // Port only: the local the C# declares inside the call as out ComponentDescription? description.
                 const ComponentDescription* description = nullptr;
                 factories.Factory(abstraction).TryGetDescription(typeName, description);
+
+                // Port only: C#'s description! throws when the lookup fails, which ends the test inside Assert.Multiple.
+                REQUIRE(description != nullptr);
 
                 for (const SlotDescription& slot : description->GetSlots())
                 {

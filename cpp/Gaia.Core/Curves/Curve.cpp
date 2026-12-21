@@ -107,6 +107,16 @@ namespace Gaia::Core::Curves
 
         int segment = 0;
 
+        // Port only: C#'s list indexer throws an ArgumentOutOfRangeException when the search reads past the last
+        // keyframe, which only a curve of one keyframe reaches, when the input or that keyframe's input is NaN and
+        // neither clamp above holds. The C++ asserts, and gives the only keyframe's value rather than read past it.
+        if (segment + 1 >= static_cast<int>(_keyframes.size()))
+        {
+            GAIA_ASSERT(segment + 1 < static_cast<int>(_keyframes.size()),
+                        "Index was out of range. Must be non-negative and less than the size of the collection.");
+            return last.GetValue();
+        }
+
         while (_keyframes[static_cast<std::size_t>(segment + 1)].GetInput() < input)
         {
             segment++;
