@@ -42,6 +42,13 @@ namespace Gaia::Core::Services::Diagnostics
         /// <exception cref="GAIA_ASSERT">cycleCapacity or optionCapacity is below 1.</exception>
         explicit DecisionHistory(int cycleCapacity = 256, int optionCapacity = 8);
 
+        // Port only: the deleted copy, since a history is shared by reference in C#, and the kept move, with which a
+        // spec builds its history again.
+        DecisionHistory(const DecisionHistory&) = delete;
+        DecisionHistory& operator=(const DecisionHistory&) = delete;
+        DecisionHistory(DecisionHistory&&) = default;
+        DecisionHistory& operator=(DecisionHistory&&) = default;
+
         /// <summary>How many cycles the ring holds before overwriting its oldest.</summary>
         int GetCycleCapacity() const;
 

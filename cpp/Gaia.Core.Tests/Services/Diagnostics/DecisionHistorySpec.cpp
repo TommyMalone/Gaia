@@ -60,7 +60,7 @@ namespace Gaia::Core::Tests::Services::Diagnostics
         }
 
         // Port only: the parameter an ArgumentOutOfRangeException names, read from the message of the assert the spec
-        // program saw last, which ends as .NET's message does, with (Parameter 'name').
+        // program saw last, which holds (Parameter 'name') as .NET's message does, before the actual value's line.
         static std::string ParamNameOfLastAssert()
         {
             const std::string& message = AssertRecorder::GetLastMessage();

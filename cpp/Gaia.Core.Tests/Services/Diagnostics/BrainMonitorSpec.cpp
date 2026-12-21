@@ -17,6 +17,7 @@
 #include <WeightFunctions/WeightValues.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -85,6 +86,9 @@ namespace Gaia::Core::Tests::Services::Diagnostics
         RuleBasedReasoner* _nestedReasoner = nullptr;
         RuleBasedReasoner* _rootReasoner = nullptr;
         StubConsideration* _snipeGate = nullptr;
+        // Port only: the monitor a test attaches, which the game owns and keeps alive longer than the brain, so it is
+        // declared before the brain and freed after it.
+        std::optional<BrainMonitor> _monitor;
         std::unique_ptr<Brain> _brain;
     };
 
@@ -92,21 +96,30 @@ namespace Gaia::Core::Tests::Services::Diagnostics
     {
         TEST_CASE_FIXTURE(BrainMonitorSpec, "MonitorsEveryReasonerInTheTreeInTreeOrder")
         {
-            BrainMonitor monitor{MonitorSettings()};
+            // Port: the game owns the monitor it attaches, here held in the fixture and named by a local, so it
+            // outlives the brain.
+            BrainMonitor& monitor = _monitor.emplace(MonitorSettings());
 
             _brain->SetMonitor(&monitor);
 
             CHECK(monitor.GetReasonerMonitors().size() == 2);
-            CHECK(monitor.GetReasonerMonitors()[0] == _rootReasoner->GetMonitor());
-            CHECK_MESSAGE(monitor.GetReasonerMonitors()[0]->GetPath().empty(), "the root reasoner sits under no option");
-            CHECK(monitor.GetReasonerMonitors()[1] == _nestedReasoner->GetMonitor());
-            CHECK(monitor.GetReasonerMonitors()[1]->GetPath() == "Snipe");
-            CHECK(monitor.GetReasonerMonitors()[1]->GetBrainMonitor() == &monitor);
+            CHECK((monitor.GetReasonerMonitors().size() > 0 &&
+                   monitor.GetReasonerMonitors()[0] == _rootReasoner->GetMonitor()));
+            CHECK_MESSAGE(
+                (monitor.GetReasonerMonitors().size() > 0 && monitor.GetReasonerMonitors()[0]->GetPath().empty()),
+                "the root reasoner sits under no option");
+            CHECK((monitor.GetReasonerMonitors().size() > 1 &&
+                   monitor.GetReasonerMonitors()[1] == _nestedReasoner->GetMonitor()));
+            CHECK((monitor.GetReasonerMonitors().size() > 1 && monitor.GetReasonerMonitors()[1]->GetPath() == "Snipe"));
+            CHECK((monitor.GetReasonerMonitors().size() > 1 &&
+                   monitor.GetReasonerMonitors()[1]->GetBrainMonitor() == &monitor));
         }
 
         TEST_CASE_FIXTURE(BrainMonitorSpec, "StampsEveryHistoryWithTheBrainsCycle")
         {
-            BrainMonitor monitor{MonitorSettings()};
+            // Port: the game owns the monitor it attaches, here held in the fixture and named by a local, so it
+            // outlives the brain.
+            BrainMonitor& monitor = _monitor.emplace(MonitorSettings());
             _brain->SetMonitor(&monitor);
             _brain->Enable();
 
@@ -118,6 +131,7 @@ namespace Gaia::Core::Tests::Services::Diagnostics
             _brain->Update();
             _brain->Update();
 
+            REQUIRE(monitor.GetReasonerMonitors().size() > 1);
             DecisionHistory& root = monitor.GetReasonerMonitors()[0]->GetHistory();
             DecisionHistory& nested = monitor.GetReasonerMonitors()[1]->GetHistory();
 
@@ -131,25 +145,31 @@ namespace Gaia::Core::Tests::Services::Diagnostics
 
         TEST_CASE_FIXTURE(BrainMonitorSpec, "KeepsTheMonitorsAlreadyInPlaceWhenTheBrainIsEnabledAgain")
         {
-            BrainMonitor monitor{MonitorSettings()};
+            // Port: the game owns the monitor it attaches, here held in the fixture and named by a local, so it
+            // outlives the brain.
+            BrainMonitor& monitor = _monitor.emplace(MonitorSettings());
             _brain->SetMonitor(&monitor);
             _brain->Enable();
             _brain->Update();
 
+            REQUIRE(monitor.GetReasonerMonitors().size() > 1);
             ReasonerMonitor* rootMonitor = monitor.GetReasonerMonitors()[0];
             ReasonerMonitor* nestedMonitor = monitor.GetReasonerMonitors()[1];
 
             _brain->Disable();
             _brain->Enable();
 
-            CHECK_MESSAGE(monitor.GetReasonerMonitors()[0] == rootMonitor, "the walk at Enable keeps what is recorded");
-            CHECK(monitor.GetReasonerMonitors()[1] == nestedMonitor);
+            CHECK_MESSAGE((monitor.GetReasonerMonitors().size() > 0 && monitor.GetReasonerMonitors()[0] == rootMonitor),
+                          "the walk at Enable keeps what is recorded");
+            CHECK((monitor.GetReasonerMonitors().size() > 1 && monitor.GetReasonerMonitors()[1] == nestedMonitor));
             CHECK(rootMonitor->GetHistory().GetCycleCount() == 1);
         }
 
         TEST_CASE_FIXTURE(BrainMonitorSpec, "MonitorsAReasonerAddedAfterItWasAttached")
         {
-            BrainMonitor monitor{MonitorSettings()};
+            // Port: the game owns the monitor it attaches, here held in the fixture and named by a local, so it
+            // outlives the brain.
+            BrainMonitor& monitor = _monitor.emplace(MonitorSettings());
             _brain->SetMonitor(&monitor);
 
             auto ownedLateReasoner = std::make_unique<RuleBasedReasoner>();
@@ -163,8 +183,10 @@ namespace Gaia::Core::Tests::Services::Diagnostics
             _brain->Enable();
 
             CHECK_MESSAGE(monitor.GetReasonerMonitors().size() == 3, "Enable walks the tree again");
-            CHECK(monitor.GetReasonerMonitors()[2] == lateReasoner.GetMonitor());
-            CHECK(monitor.GetReasonerMonitors()[2]->GetPath() == "Snipe/Fire");
+            CHECK((monitor.GetReasonerMonitors().size() > 2 &&
+                   monitor.GetReasonerMonitors()[2] == lateReasoner.GetMonitor()));
+            CHECK((monitor.GetReasonerMonitors().size() > 2 &&
+                   monitor.GetReasonerMonitors()[2]->GetPath() == "Snipe/Fire"));
         }
     }
 }

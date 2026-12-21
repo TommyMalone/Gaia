@@ -13,7 +13,9 @@ namespace Gaia::Core::Services::Diagnostics
     {
         if (cycleCapacity < 1)
         {
-            GAIA_ASSERT(cycleCapacity >= 1, "a history holds at least one cycle (Parameter 'cycleCapacity')");
+            GAIA_ASSERT(cycleCapacity >= 1,
+                        "a history holds at least one cycle (Parameter 'cycleCapacity')\nActual value was " +
+                            Porting::FormatInvariant(cycleCapacity) + ".");
             // Port only: the safe value once the assert is compiled out, a capacity of 1, which C# never keeps because
             // it throws.
             cycleCapacity = 1;
@@ -21,7 +23,9 @@ namespace Gaia::Core::Services::Diagnostics
 
         if (optionCapacity < 1)
         {
-            GAIA_ASSERT(optionCapacity >= 1, "a recorded cycle holds at least one option (Parameter 'optionCapacity')");
+            GAIA_ASSERT(optionCapacity >= 1,
+                        "a recorded cycle holds at least one option (Parameter 'optionCapacity')\nActual value was " +
+                            Porting::FormatInvariant(optionCapacity) + ".");
             // Port only: the safe value once the assert is compiled out, a capacity of 1, which C# never keeps because
             // it throws.
             optionCapacity = 1;
@@ -61,7 +65,9 @@ namespace Gaia::Core::Services::Diagnostics
         {
             GAIA_ASSERT(cyclesBack >= 0 && cyclesBack < GetCycleCount(),
                         "a count of cycles back from the newest is at least 0 and below the " +
-                            Porting::FormatInvariant(GetCycleCount()) + " cycles recorded (Parameter 'cyclesBack')");
+                            Porting::FormatInvariant(GetCycleCount()) +
+                            " cycles recorded (Parameter 'cyclesBack')\nActual value was " +
+                            Porting::FormatInvariant(cyclesBack) + ".");
             // Port only: the safe value once the assert is compiled out, an empty cycle, which C# never returns because
             // it throws.
             return DecisionCycle();
@@ -84,8 +90,10 @@ namespace Gaia::Core::Services::Diagnostics
         if (optionIndex < 0 || optionIndex >= cycle.GetRecordCount())
         {
             GAIA_ASSERT(optionIndex >= 0 && optionIndex < cycle.GetRecordCount(),
-                        "an option index is at least 0 and below the " + Porting::FormatInvariant(cycle.GetRecordCount()) +
-                            " records the cycle holds (Parameter 'optionIndex')");
+                        "an option index is at least 0 and below the " +
+                            Porting::FormatInvariant(cycle.GetRecordCount()) +
+                            " records the cycle holds (Parameter 'optionIndex')\nActual value was " +
+                            Porting::FormatInvariant(optionIndex) + ".");
             // Port only: the safe value once the assert is compiled out, an empty record, which C# never returns
             // because it throws.
             return DecisionRecord();
@@ -114,12 +122,28 @@ namespace Gaia::Core::Services::Diagnostics
             return;
         }
 
+        // Port only: before the first BeginCycle the C# indexes the array at a negative slot and throws an
+        // IndexOutOfRangeException. The C++ asserts with its message and records nothing.
+        if (_newestCycle < 0)
+        {
+            GAIA_ASSERT(_newestCycle >= 0, "Index was outside the bounds of the array.");
+            return;
+        }
+
         _records[static_cast<std::size_t>(_newestCycle * GetOptionCapacity() + _recordsInOpenCycle)] = record;
         _recordsInOpenCycle++;
     }
 
     void DecisionHistory::EndCycle(float roll, AiString selectedName)
     {
+        // Port only: before the first BeginCycle the C# indexes the array at -1 and throws an
+        // IndexOutOfRangeException. The C++ asserts with its message and closes nothing.
+        if (_newestCycle < 0)
+        {
+            GAIA_ASSERT(_newestCycle >= 0, "Index was outside the bounds of the array.");
+            return;
+        }
+
         DecisionCycle open = _cycles[static_cast<std::size_t>(_newestCycle)];
 
         _cycles[static_cast<std::size_t>(_newestCycle)] =

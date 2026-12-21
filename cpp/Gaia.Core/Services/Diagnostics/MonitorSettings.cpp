@@ -3,6 +3,7 @@
 #include <string>
 
 #include "Porting/GaiaAssert.h"
+#include "Porting/Invariant.h"
 
 namespace Gaia::Core::Services::Diagnostics
 {
@@ -11,7 +12,9 @@ namespace Gaia::Core::Services::Diagnostics
     {
         if (cycleCapacity < 1)
         {
-            GAIA_ASSERT(cycleCapacity >= 1, "a history holds at least one cycle (Parameter 'cycleCapacity')");
+            GAIA_ASSERT(cycleCapacity >= 1,
+                        "a history holds at least one cycle (Parameter 'cycleCapacity')\nActual value was " +
+                            Porting::FormatInvariant(cycleCapacity) + ".");
             // Port only: the safe value once the assert is compiled out, a capacity of 1, which C# never keeps because
             // it throws.
             cycleCapacity = 1;
@@ -19,7 +22,9 @@ namespace Gaia::Core::Services::Diagnostics
 
         if (optionCapacity < 1)
         {
-            GAIA_ASSERT(optionCapacity >= 1, "a recorded cycle holds at least one option (Parameter 'optionCapacity')");
+            GAIA_ASSERT(optionCapacity >= 1,
+                        "a recorded cycle holds at least one option (Parameter 'optionCapacity')\nActual value was " +
+                            Porting::FormatInvariant(optionCapacity) + ".");
             // Port only: the safe value once the assert is compiled out, a capacity of 1, which C# never keeps because
             // it throws.
             optionCapacity = 1;
@@ -60,7 +65,8 @@ namespace Gaia::Core::Services::Diagnostics
         {
             // Port only: once the assert is compiled out the window is kept, and a monitor reads a window of 0 or less
             // as off.
-            GAIA_ASSERT(value >= 0, "a warning window is 0 or a count of cycles (Parameter '" + std::string(name) + "')");
+            GAIA_ASSERT(value >= 0, "a warning window is 0 or a count of cycles (Parameter '" + std::string(name) +
+                                        "')\nActual value was " + Porting::FormatInvariant(value) + ".");
         }
     }
 }

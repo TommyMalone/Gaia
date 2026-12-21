@@ -206,8 +206,9 @@ namespace Gaia::Core::Tests::Services::Diagnostics
 
         TEST_CASE_FIXTURE(ReasonerMonitorSpec, "StaysQuietWhileItsSelectionIsRunning")
         {
-            for (int window : {1, 60})
+            auto test = [this](int window)
             {
+                BuildReasoner();
                 CAPTURE(window);
 
                 // The option's one action never finishes, so the reasoner has a selection that is not done on every cycle, the
@@ -236,7 +237,10 @@ namespace Gaia::Core::Tests::Services::Diagnostics
 
                 CHECK(reasoner.GetSelectedOption() == &runningOption);
                 CHECK(CountStartingWith(logSink, "Warning") == 0);
-            }
+            };
+
+            test(1);
+            test(60);
         }
 
         TEST_CASE_FIXTURE(ReasonerMonitorSpec, "StaysQuietAboutSelectingNothingOnceASequenceHasRunOffItsEnd")
