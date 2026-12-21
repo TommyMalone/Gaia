@@ -36,7 +36,7 @@ namespace Gaia::Core::Reasoners
         return staticFields;
     }
 
-    Services::Log::TraceLogSink ReasonerBase::DefaultLogSink;
+    constinit Services::Log::TraceLogSink ReasonerBase::DefaultLogSink;
 
     ReasonerBase::ReasonerBase() = default;
 

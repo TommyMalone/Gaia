@@ -52,7 +52,7 @@ namespace Gaia::Core::Brains
         return GetStaticFields().Description;
     }
 
-    Services::Log::TraceLogSink Brain::DefaultLogSink;
+    constinit Services::Log::TraceLogSink Brain::DefaultLogSink;
 
     Brain::Brain() = default;
 

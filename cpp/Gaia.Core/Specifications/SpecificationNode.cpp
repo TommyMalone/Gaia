@@ -16,7 +16,7 @@ namespace Gaia::Core::Specifications
     using Services::Log::ILogSink;
     using Strings::AiString;
 
-    Services::Log::TraceLogSink SpecificationNode::DefaultLogSink;
+    constinit Services::Log::TraceLogSink SpecificationNode::DefaultLogSink;
 
     AiString SpecificationNode::TypeAttribute()
     {

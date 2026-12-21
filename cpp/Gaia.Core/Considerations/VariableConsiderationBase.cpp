@@ -50,7 +50,7 @@ namespace Gaia::Core::Considerations
         return GetStaticFields().VariableAttribute;
     }
 
-    Services::Log::TraceLogSink VariableConsiderationBase::DefaultLogSink;
+    constinit Services::Log::TraceLogSink VariableConsiderationBase::DefaultLogSink;
 
     DataStoreBase* VariableConsiderationBase::GetDataStore() const
     {

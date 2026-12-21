@@ -3031,7 +3031,7 @@ namespace Gaia::Core::Specifications
         return static_cast<int>(std::upper_bound(LineStarts.begin(), LineStarts.end(), offset) - LineStarts.begin());
     }
 
-    Services::Log::TraceLogSink XmlSpecificationReader::DefaultLogSink;
+    constinit Services::Log::TraceLogSink XmlSpecificationReader::DefaultLogSink;
 
     XmlSpecificationReader::XmlSpecificationReader(ILogSink& logSink)
         : _logSink(&logSink)

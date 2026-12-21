@@ -28,7 +28,7 @@ namespace Gaia::Core::Actions
         return staticFields;
     }
 
-    Services::Log::TraceLogSink ActionBase::DefaultLogSink;
+    constinit Services::Log::TraceLogSink ActionBase::DefaultLogSink;
 
     ActionBase::ActionBase() = default;
 

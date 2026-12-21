@@ -41,7 +41,7 @@ namespace Gaia::Core::Factories
         return rootName;
     }
 
-    Services::Log::TraceLogSink GaiaLoader::DefaultLogSink;
+    constinit Services::Log::TraceLogSink GaiaLoader::DefaultLogSink;
 
     GaiaLoader::GaiaLoader(
         FactorySet& factories,
