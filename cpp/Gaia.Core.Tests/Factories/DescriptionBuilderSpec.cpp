@@ -65,11 +65,10 @@ namespace Gaia::Core::Tests::Factories
 
         TEST_CASE_FIXTURE(DescriptionBuilderSpec, "HoldsTheSlotsItMadeInTheOrderItMadeThem")
         {
-            // Port: the inline description is a named local, since the slot points at it and the builder refuses one
-            // made for the call alone.
-            ComponentDescription corner = DescriptionBuilder("One corner.").Build();
-
             _builder->Slot("OriginTarget", ConceptualAbstraction::Targets, 0, 1);
+            // Port: the inline description is a named local, made where the C# makes it, since the slot points at it and
+            // the builder refuses one made for the call alone.
+            ComponentDescription corner = DescriptionBuilder("One corner.").Build();
             _builder->Slot("Corner", corner, 3, SlotDescription::Unbounded);
 
             ComponentDescription description = _builder->Build();
