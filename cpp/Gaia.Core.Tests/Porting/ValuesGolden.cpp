@@ -9,7 +9,6 @@
 #include <algorithm>
 #include <bit>
 #include <charconv>
-#include <cstdio>
 #include <fstream>
 #include <set>
 #include <system_error>
@@ -398,7 +397,17 @@ namespace Gaia::Core::Tests::Porting
             {
                 unsigned long long hand = 0;
                 unsigned long long randomCount = 0;
-                hasCounts = std::sscanf(text.c_str(), "# lines: %llu by hand, %llu random", &hand, &randomCount) == 2 &&
+                // Reads both counts, then requires the line to be exactly the text they make.
+                constexpr std::string_view LinesLead = "# lines: ";
+                constexpr std::string_view HandTail = " by hand, ";
+                const std::string_view line = text;
+                const std::size_t handEnd = line.find(HandTail, LinesLead.size());
+                hasCounts = line.rfind(LinesLead, 0) == 0 && handEnd != std::string_view::npos &&
+                            std::from_chars(line.data() + LinesLead.size(), line.data() + handEnd, hand).ec ==
+                                std::errc() &&
+                            std::from_chars(line.data() + handEnd + HandTail.size(), line.data() + line.size(),
+                                            randomCount)
+                                    .ec == std::errc() &&
                             text == "# lines: " + std::to_string(hand) + " by hand, " + std::to_string(randomCount) +
                                         " random";
                 handLinesWritten = static_cast<std::size_t>(hand);
