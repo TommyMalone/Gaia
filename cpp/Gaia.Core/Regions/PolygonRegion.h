@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Regions/PolygonRegionBase.h"
 #include "Spatial/Vector3.h"
 
@@ -21,5 +23,9 @@ namespace Gaia::Core::Regions
         /// <inheritdoc />
         /// <remarks>The point lies in the footprint's own plane, since the footprint ignores height.</remarks>
         bool TryGetRandomLocalPosition(Spatial::Vector3& local) override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

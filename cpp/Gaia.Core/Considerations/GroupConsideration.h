@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "Considerations/BooleanOperator.h"
@@ -102,5 +103,9 @@ namespace Gaia::Core::Considerations
         // Backing fields of the auto-properties above.
         Considerations::BooleanOperator _booleanOperator = Considerations::BooleanOperator::And;
         Considerations::RankOperator _rankOperator = Considerations::RankOperator::Max;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

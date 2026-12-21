@@ -3,6 +3,8 @@
 #include <memory>
 #include <vector>
 
+#include "Factories/IAiComponent.h"
+#include "Factories/SlotDescription.h"
 #include "Options/OptionBase.h"
 #include "Services/Log/ILogSink.h"
 #include "Services/Log/TraceLogSink.h"
@@ -13,6 +15,11 @@ namespace Gaia::Core::Services::Diagnostics
     class ReasonerMonitor;
 }
 
+namespace Gaia::Core::Specifications
+{
+    class SpecificationNode;
+}
+
 namespace Gaia::Core::Reasoners
 {
     /// <summary>
@@ -20,9 +27,16 @@ namespace Gaia::Core::Reasoners
     ///     cycle it rescores every option and lets the derived reasoner choose which, if any, to run.
     /// </summary>
     /// <seealso>"Modular AI", Section 8.5.3, Listing 8.3</seealso>
-    // Not in the pilot: IAiComponent, the interface the factories build through.
-    class ReasonerBase
+    class ReasonerBase : public Factories::IAiComponent
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     protected:
         // Port only: the protected constructor, which keeps the class abstract as C# declares it.
         ReasonerBase();
@@ -35,7 +49,8 @@ namespace Gaia::Core::Reasoners
         ReasonerBase(const ReasonerBase&) = delete;
         ReasonerBase& operator=(const ReasonerBase&) = delete;
 
-        // Not in the pilot: OptionSlot, a description for loading from a file.
+        /// <summary>Describes the Option children every reasoner's Init reads by, for a derived reasoner's description to add.</summary>
+        static const Factories::SlotDescription& OptionSlot();
 
         /// <summary>The options this reasoner chooses among, in the order they were added.</summary>
         /// <remarks>
@@ -151,15 +166,32 @@ namespace Gaia::Core::Reasoners
         /// </remarks>
         virtual bool IsSelectionDone() const;
 
-        // Not in the pilot: Init, which loads the reasoner from a file.
+        /// <summary>Loads this reasoner's configuration from the creation data's node.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived reasoner overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
     protected:
-        // Not in the pilot: OnInit, which loads the derived reasoner from a file.
+        /// <summary>Loads the derived reasoner's own configuration, once the shared configuration and the Option children are in.</summary>
+        /// <remarks>The base reports true, so a reasoner with nothing of its own to load leaves this alone.</remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData);
 
     private:
-        // Not in the pilot: LoadOptions, which loads the Option children from a file.
+        /// <summary>Loads the configuration every reasoner shares, the reporting services and the Option children.</summary>
+        /// <remarks>
+        ///     The reasoner types differ in how they decide rather than in what they hold, so Init loads this for all of them
+        ///     before OnInit.
+        /// </remarks>
+        bool LoadOptions(Factories::AiCreationData& creationData);
 
-        // Not in the pilot: WarnWhenAnEarlierOptionSharesTheName, which warns about options loaded from a file.
+        /// <summary>Warns when a loaded option carries the name of an option loaded before it.</summary>
+        /// <remarks>
+        ///     A log line and a decision record identify an option by its name alone, so two options sharing one cannot be
+        ///     told apart in either. Loading accepts it, since nothing about the decision itself is wrong.
+        /// </remarks>
+        void WarnWhenAnEarlierOptionSharesTheName(const Options::OptionBase& option,
+                                                  const Specifications::SpecificationNode& node);
 
     public:
         /// <summary>Adds an option to the current set of options.</summary>

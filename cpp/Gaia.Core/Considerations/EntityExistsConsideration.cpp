@@ -44,4 +44,9 @@ namespace Gaia::Core::Considerations
 
         return false;
     }
+
+    std::string_view EntityExistsConsideration::GetTypeName() const
+    {
+        return "EntityExistsConsideration";
+    }
 }

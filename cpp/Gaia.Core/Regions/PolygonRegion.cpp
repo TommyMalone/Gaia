@@ -31,4 +31,9 @@ namespace Gaia::Core::Regions
 
         return true;
     }
+
+    std::string_view PolygonRegion::GetTypeName() const
+    {
+        return "PolygonRegion";
+    }
 }

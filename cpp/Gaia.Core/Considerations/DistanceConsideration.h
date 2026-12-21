@@ -93,5 +93,9 @@ namespace Gaia::Core::Considerations
         std::unique_ptr<Targets::TargetBase> _toTarget;
         bool _ignoreHeight = false;
         WeightFunctions::WeightValues _missingTargetWeights = WeightFunctions::WeightValues::Neutral;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

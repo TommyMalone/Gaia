@@ -103,4 +103,9 @@ namespace Gaia::Core::Reasoners
 
         return selected;
     }
+
+    std::string_view DualUtilityReasoner::GetTypeName() const
+    {
+        return "DualUtilityReasoner";
+    }
 }

@@ -3,13 +3,61 @@
 #include <algorithm>
 #include <cstddef>
 
+#include "Factories/AiCreationData.h"
+#include "Factories/ComponentDescription.h"
 #include "Porting/Numbers.h"
+#include "Specifications/SpecificationNode.h"
 #include "Spatial/MathHelpers.h"
 
 namespace Gaia::Core::Regions
 {
+    using Factories::AiCreationData;
+    using Factories::AttributeDescription;
+    using Factories::AttributeKind;
+    using Factories::ComponentDescription;
+    using Factories::DescriptionBuilder;
+    using Factories::SlotDescription;
     using Spatial::MathHelpers;
     using Spatial::Vector2;
+    using Specifications::SpecificationNode;
+
+    struct PolygonRegionBase::StaticFields
+    {
+        DescriptionBuilder CornerBuilder = DescriptionBuilder("One corner of the footprint.");
+
+        AttributeDescription PositionAttribute = CornerBuilder.Required(
+            "Position", AttributeKind::Vector2,
+            "Where the corner is in the shape's plane, measured from Origin, the first number along the shape's right and "
+            "the second along its forward, the world's X and Z while the shape is unturned.");
+
+        // Port only: CornerDescription, the description CornerBuilder.Build() makes for CornerSlot, held here because
+        // the slot points at it.
+        ComponentDescription CornerDescription = CornerBuilder.Build();
+
+        SlotDescription CornerSlot = SlotDescription("Corner", "Corner", CornerDescription, MinCornerCount,
+                                                     SlotDescription::Unbounded);
+    };
+
+    const PolygonRegionBase::StaticFields& PolygonRegionBase::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const DescriptionBuilder& PolygonRegionBase::CornerBuilder()
+    {
+        return GetStaticFields().CornerBuilder;
+    }
+
+    const AttributeDescription& PolygonRegionBase::PositionAttribute()
+    {
+        return GetStaticFields().PositionAttribute;
+    }
+
+    const SlotDescription& PolygonRegionBase::CornerSlot()
+    {
+        return GetStaticFields().CornerSlot;
+    }
 
     const std::vector<Vector2>& PolygonRegionBase::GetCorners() const
     {
@@ -21,7 +69,30 @@ namespace Gaia::Core::Regions
         return static_cast<int>(_corners.size()) >= MinCornerCount;
     }
 
-    // Pending loading: LoadFootprint.
+    bool PolygonRegionBase::LoadFootprint(AiCreationData& creationData)
+    {
+        SpecificationNode& node = creationData.GetNode();
+
+        for (const std::shared_ptr<SpecificationNode>& child : node.GetChildren())
+        {
+            if (child->GetName() != CornerSlot().GetName())
+            {
+                continue;
+            }
+
+            // Port only: the local the C# declares inside the call as out Vector2 corner.
+            Vector2 corner;
+
+            if (!child->ReadVector2(PositionAttribute().GetName(), corner))
+            {
+                return false;
+            }
+
+            AddCorner(corner);
+        }
+
+        return true;
+    }
 
     void PolygonRegionBase::AddCorner(Vector2 corner)
     {
@@ -40,7 +111,11 @@ namespace Gaia::Core::Regions
         _corners.push_back(corner);
     }
 
-    // Pending loading: DescribeFootprint.
+    DescriptionBuilder PolygonRegionBase::DescribeFootprint(std::string_view summary)
+    {
+        // Port: the builder is moved out of the chain, since it is never copied.
+        return std::move(DescribeShape(summary).Add(CornerSlot()));
+    }
 
     bool PolygonRegionBase::IsInFootprint(Vector2 point) const
     {

@@ -2,6 +2,15 @@
 
 #include <limits>
 #include <string>
+#include <vector>
+
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+
+namespace Gaia::Core::Specifications
+{
+    class SpecificationNode;
+}
 
 namespace Gaia::Core::WeightFunctions
 {
@@ -13,6 +22,14 @@ namespace Gaia::Core::WeightFunctions
     // Port: IEquatable<WeightValues>, which C++ has no interface for. Equals(WeightValues) and the operators are ported.
     class WeightValues
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# struct that cannot be constexpr, made once in the
+        // C# order the first time one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
         /// <summary>How much this consideration wants its option chosen.</summary>
         /// <remarks>
@@ -57,25 +74,57 @@ namespace Gaia::Core::WeightFunctions
         /// <summary>Vetoes the option, whatever the rest of its considerations report.</summary>
         static const WeightValues Vetoed;
 
-        // Not in the pilot: AddendAttribute, a description for loading from a file.
+    private:
+        static const Factories::AttributeDescription& AddendAttribute();
 
-        // Not in the pilot: MultiplierAttribute, a description for loading from a file.
+        static const Factories::AttributeDescription& MultiplierAttribute();
 
-        // Not in the pilot: RankAttribute, a description for loading from a file.
+        static const Factories::AttributeDescription& RankAttribute();
 
-        // Not in the pilot: VetoAttribute, a description for loading from a file.
+        static const Factories::AttributeDescription& VetoAttribute();
 
-        // Not in the pilot: Attributes, a description for loading from a file.
+    public:
+        // Internal to the library.
+        /// <summary>
+        ///     Describes the four attributes TryRead reads over <see cref="Neutral" />, for a description whose element reads
+        ///     them.
+        /// </summary>
+        /// <remarks>
+        ///     The factory refuses any attribute an element's description does not name, so an attribute TryRead reads is
+        ///     listed here and in DescribeAttributes, or every element that carries it is refused before TryRead runs.
+        /// </remarks>
+        static const std::vector<Factories::AttributeDescription>& Attributes();
 
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        /// <summary>Describes an element that is one set of weight values and nothing else.</summary>
+        static const Factories::ComponentDescription& Description();
 
-        // Not in the pilot: DescribeAttributes, a description for loading from a file.
+        // Internal to the library.
+        /// <summary>
+        ///     Describes the four attributes TryRead reads over the given defaults, for an element whose identity is not
+        ///     Neutral.
+        /// </summary>
+        /// <remarks>A rank of <see cref="NoRank" /> is no text a designer would write, so it is described as having no default.</remarks>
+        static std::vector<Factories::AttributeDescription> DescribeAttributes(WeightValues defaults);
 
-        // Not in the pilot: Number, which prints a default for a description for loading from a file.
+    private:
+        /// <summary>Prints a default invariantly, so a decimal mark is always a point.</summary>
+        static std::string Number(float value);
 
-        // Not in the pilot: TryRead(SpecificationNode, out WeightValues), which reads values from a file.
+    public:
+        // Internal to the library.
+        /// <summary>Reads the optional Addend, Multiplier, Rank and Veto attributes of an element as one set of weight values.</summary>
+        /// <remarks>
+        ///     An absent attribute keeps its identity value, so an element saying nothing reads as <see cref="Neutral" />. A
+        ///     veto is written Veto="true", in any casing, and a Veto beside a Multiplier is refused whatever either says, since
+        ///     both name the multiplier.
+        /// </remarks>
+        /// <seealso>"Modular AI", Section 8.6.2.1, Listing 8.9</seealso>
+        static bool TryRead(const Specifications::SpecificationNode& node, WeightValues& values);
 
-        // Not in the pilot: TryRead(SpecificationNode, WeightValues, out WeightValues), which reads values from a file.
+        // Internal to the library.
+        /// <summary>Reads the same attributes over the given defaults, for an element whose identity is not Neutral.</summary>
+        static bool TryRead(const Specifications::SpecificationNode& node, WeightValues defaults, WeightValues& values);
 
         bool Equals(WeightValues other) const;
 

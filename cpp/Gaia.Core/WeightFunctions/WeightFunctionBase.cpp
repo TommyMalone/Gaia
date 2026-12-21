@@ -1,5 +1,7 @@
 #include "WeightFunctions/WeightFunctionBase.h"
 
+#include <string>
+
 #include "Porting/GaiaAssert.h"
 
 namespace Gaia::Core::WeightFunctions
@@ -28,9 +30,19 @@ namespace Gaia::Core::WeightFunctions
         return false;
     }
 
+    bool WeightFunctionBase::Init(Factories::AiCreationData& creationData)
+    {
+        return OnInit(creationData);
+    }
+
+    bool WeightFunctionBase::OnInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        return true;
+    }
+
     WeightValues WeightFunctionBase::CalculateBool([[maybe_unused]] bool value)
     {
-        GAIA_ASSERT(false, "This weight function cannot convert a bool.");
+        GAIA_ASSERT(false, std::string(GetTypeName()) + " cannot convert a bool.");
         // Port only: the safe value returned once the assert is compiled out, which leaves the option alone.
         return WeightValues::Neutral;
     }
@@ -42,14 +54,14 @@ namespace Gaia::Core::WeightFunctions
 
     WeightValues WeightFunctionBase::CalculateFloat([[maybe_unused]] float value)
     {
-        GAIA_ASSERT(false, "This weight function cannot convert a float.");
+        GAIA_ASSERT(false, std::string(GetTypeName()) + " cannot convert a float.");
         // Port only: the safe value returned once the assert is compiled out, which leaves the option alone.
         return WeightValues::Neutral;
     }
 
     WeightValues WeightFunctionBase::CalculateString([[maybe_unused]] Strings::AiString value)
     {
-        GAIA_ASSERT(false, "This weight function cannot convert a string.");
+        GAIA_ASSERT(false, std::string(GetTypeName()) + " cannot convert a string.");
         // Port only: the safe value returned once the assert is compiled out, which leaves the option alone.
         return WeightValues::Neutral;
     }

@@ -11,6 +11,11 @@ namespace Gaia::Core::Options
     class OptionBase;
 }
 
+namespace Gaia::Core::Factories
+{
+    class AiCreationData;
+}
+
 namespace Gaia::Core::Considerations
 {
     /// <summary>The set of considerations belonging to one option.</summary>
@@ -84,7 +89,10 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         const std::vector<std::unique_ptr<ConsiderationBase>>& GetConsiderations() const;
 
-        // Not in the pilot: Init, which loads one consideration for each child of a node from a file.
+        // Internal to the library.
+        /// <summary>Loads one consideration into the set for each Consideration child the node holds.</summary>
+        /// <returns>True when every child loaded. False after reporting what went wrong.</returns>
+        bool Init(Factories::AiCreationData& creationData);
 
         // Internal to the library.
         /// <summary>Evaluates every consideration and combines the results.</summary>

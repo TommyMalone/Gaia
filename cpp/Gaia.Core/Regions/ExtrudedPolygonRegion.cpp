@@ -48,4 +48,9 @@ namespace Gaia::Core::Regions
 
         return true;
     }
+
+    std::string_view ExtrudedPolygonRegion::GetTypeName() const
+    {
+        return "ExtrudedPolygonRegion";
+    }
 }

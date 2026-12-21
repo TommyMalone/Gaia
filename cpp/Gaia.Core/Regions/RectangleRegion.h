@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Regions/PlanarRegionBase.h"
 #include "Spatial/Vector2.h"
 #include "Spatial/Vector3.h"
@@ -61,5 +63,9 @@ namespace Gaia::Core::Regions
         ///     in the rectangle's own plane, since the rectangle ignores height.
         /// </remarks>
         bool TryGetRandomLocalPosition(Spatial::Vector3& local) override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

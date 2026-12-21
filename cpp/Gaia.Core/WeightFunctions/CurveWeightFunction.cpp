@@ -63,4 +63,9 @@ namespace Gaia::Core::WeightFunctions
     // Pending loading: WarnAboutNegativeKeyframes.
 
     // Pending loading: TryLoadCurve.
+
+    std::string_view CurveWeightFunction::GetTypeName() const
+    {
+        return "CurveWeightFunction";
+    }
 }

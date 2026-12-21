@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include "Services/Random/IRandomSource.h"
@@ -118,5 +119,9 @@ namespace Gaia::Core::WeightFunctions
         // Backing fields of the auto-properties above.
         WeightValues _defaultWeights;
         Services::Random::IRandomSource* _randomSource = &_defaultRandomSource;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

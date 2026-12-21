@@ -109,4 +109,9 @@ namespace Gaia::Core::Targets
 
         return nullptr;
     }
+
+    std::string_view ByNameTarget::GetTypeName() const
+    {
+        return "ByNameTarget";
+    }
 }

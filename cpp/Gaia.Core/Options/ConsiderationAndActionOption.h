@@ -1,5 +1,10 @@
 #pragma once
 
+#include <string_view>
+
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Options/OptionBase.h"
 #include "Strings/AiString.h"
 
@@ -15,14 +20,22 @@ namespace Gaia::Core::Options
     class ConsiderationAndActionOption final : public OptionBase
     {
     private:
-        // Not in the pilot: Builder, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: ConsiderationSlot, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Not in the pilot: ActionSlot, a description for loading from a file.
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::SlotDescription& ConsiderationSlot();
+
+        static const Factories::SlotDescription& ActionSlot();
 
     public:
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Internal to the library.
         /// <summary>Creates an option for the factories to build. Init loads its name and children.</summary>
@@ -36,6 +49,11 @@ namespace Gaia::Core::Options
         explicit ConsiderationAndActionOption(Strings::AiString name);
 
     protected:
-        // Not in the pilot: OnInit, which loads the option's children from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

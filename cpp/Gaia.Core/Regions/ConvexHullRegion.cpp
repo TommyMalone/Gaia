@@ -162,4 +162,9 @@ namespace Gaia::Core::Regions
         _boundsMax = Vector3(Porting::Max(_boundsMax.GetX(), corner.GetX()), Porting::Max(_boundsMax.GetY(), corner.GetY()),
                              Porting::Max(_boundsMax.GetZ(), corner.GetZ()));
     }
+
+    std::string_view ConvexHullRegion::GetTypeName() const
+    {
+        return "ConvexHullRegion";
+    }
 }

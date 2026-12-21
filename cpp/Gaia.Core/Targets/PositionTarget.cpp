@@ -22,4 +22,9 @@ namespace Gaia::Core::Targets
 
         return true;
     }
+
+    std::string_view PositionTarget::GetTypeName() const
+    {
+        return "PositionTarget";
+    }
 }

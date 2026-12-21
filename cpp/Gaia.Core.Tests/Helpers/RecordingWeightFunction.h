@@ -3,6 +3,7 @@
 #include <Strings/AiString.h>
 #include <WeightFunctions/WeightFunctionBase.h>
 #include <WeightFunctions/WeightValues.h>
+#include <string_view>
 
 namespace Gaia::Core::Tests::Helpers
 {
@@ -60,7 +61,8 @@ namespace Gaia::Core::Tests::Helpers
         void SetDeselectCount(int value);
 
     protected:
-        // Not in the pilot: OnInit, which refuses a load from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
     public:
         /// <summary>Remembers the value as LastBool, counts the call and reports Result.</summary>
@@ -96,5 +98,9 @@ namespace Gaia::Core::Tests::Helpers
         int _calculationCount = 0;
         int _selectCount = 0;
         int _deselectCount = 0;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

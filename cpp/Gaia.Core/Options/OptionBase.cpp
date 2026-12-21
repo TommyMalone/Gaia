@@ -1,14 +1,42 @@
 #include "Options/OptionBase.h"
 
+#include <string>
+
 #include "Considerations/TuningConsideration.h"
+#include "Factories/AiCreationData.h"
 #include "Porting/GaiaAssert.h"
+#include "Porting/Invariant.h"
+#include "Services/Log/LogSinkExtensions.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Options
 {
     using Actions::ActionBase;
     using Considerations::ConsiderationBase;
+    using Considerations::TuningConsideration;
+    using Factories::AiCreationData;
+    using Factories::AttributeDescription;
+    using Factories::AttributeKind;
+    using Specifications::SpecificationNode;
     using Strings::AiString;
     using WeightFunctions::WeightValues;
+
+    struct OptionBase::StaticFields
+    {
+        AttributeDescription NameAttribute = AttributeDescription::Required(
+            "Name", "Name", AttributeKind::String, "What the option is called in decisions and the log.");
+    };
+
+    const OptionBase::StaticFields& OptionBase::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const AttributeDescription& OptionBase::NameAttribute()
+    {
+        return GetStaticFields().NameAttribute;
+    }
 
     OptionBase::OptionBase()
     {
@@ -105,6 +133,27 @@ namespace Gaia::Core::Options
         return true;
     }
 
+    bool OptionBase::Init(AiCreationData& creationData)
+    {
+        std::string name;
+
+        if (!creationData.GetNode().ReadString(NameAttribute().GetName(), name))
+        {
+            return false;
+        }
+
+        SetName(name);
+
+        if (!OnInit(creationData))
+        {
+            return false;
+        }
+
+        EnsureTuningConsideration();
+        WarnWhenFixedValuesCannotSelect(creationData);
+        return true;
+    }
+
     void OptionBase::AddConsideration(std::unique_ptr<ConsiderationBase> consideration)
     {
         _considerations.Add(std::move(consideration));
@@ -131,6 +180,40 @@ namespace Gaia::Core::Options
         }
 
         AddConsideration(std::make_unique<Considerations::TuningConsideration>());
+    }
+
+    void OptionBase::WarnWhenFixedValuesCannotSelect(const AiCreationData& creationData)
+    {
+        float addendSum = 0.0f;
+        float multiplierProduct = 1.0f;
+
+        for (const std::unique_ptr<ConsiderationBase>& consideration : _considerations.GetConsiderations())
+        {
+            // In the C#, a Stryker directive stands here, turning off a mutant of a pattern whose variable is used after
+            // the if, which does not compile. Stryker does not run on the C++.
+            // Port: the type pattern is not TuningConsideration tuning is AsTuningConsideration, null for any other
+            // consideration, since the port has no RTTI.
+            const TuningConsideration* tuning = consideration->AsTuningConsideration();
+
+            if (tuning == nullptr)
+            {
+                return;
+            }
+
+            addendSum += tuning->GetWeights().GetAddend();
+            multiplierProduct *= tuning->GetWeights().GetMultiplier();
+        }
+
+        if (addendSum * multiplierProduct <= 0.0f)
+        {
+            SpecificationNode& node = creationData.GetNode();
+
+            Services::Log::LogWarning(creationData.GetLogSink(), creationData.GetLogChannel(),
+                                      "Line " + Porting::FormatInvariant(node.GetLineNumber()) + ", the " +
+                                          node.GetNameSpelling() +
+                                          " element's fixed values sum to a weight of 0 or less, a reasoner that "
+                                          "selects by weight can never select it");
+        }
     }
 
     void OptionBase::Calculate()

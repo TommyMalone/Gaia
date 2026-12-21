@@ -39,7 +39,8 @@ namespace Gaia::Core::Tests::Helpers
         /// <inheritdoc />
         std::string_view GetQueryPhrase() const override;
 
-        // Not in the pilot: OnInit, which refuses a load from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         bool CanConvert(WeightFunctions::WeightFunctionBase& weightFunction) override;
@@ -51,5 +52,9 @@ namespace Gaia::Core::Tests::Helpers
         // Backing fields of the auto-properties above.
         float _queryResult = 0.0f;
         int _calculateWeightsCount = 0;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

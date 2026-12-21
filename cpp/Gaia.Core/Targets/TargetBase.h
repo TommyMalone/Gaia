@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Entities/EntityBase.h"
+#include "Factories/IAiComponent.h"
 #include "Spatial/Transform.h"
 #include "Spatial/Vector3.h"
 
@@ -12,8 +13,7 @@ namespace Gaia::Core::Targets
     ///     position, an actor or a list in code. Loading fills the same members.
     /// </remarks>
     /// <seealso>"Modular AI", Section 8.5.5, Listing 8.5</seealso>
-    // Pending loading: IAiComponent base and Init.
-    class TargetBase
+    class TargetBase : public Factories::IAiComponent
     {
     protected:
         // Port only: the protected constructor, which the deleted copy below would otherwise hide.
@@ -36,10 +36,21 @@ namespace Gaia::Core::Targets
         /// <summary>True if the target can be used right now. A target that tracks an entity is invalid while it cannot find one.</summary>
         virtual bool IsValid() const;
 
-        // Pending loading: Init.
+        /// <summary>Loads this component's configuration from the creation data's node.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived target overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
-        // Pending loading: OnInit.
+    protected:
+        /// <summary>Loads the derived target's own configuration.</summary>
+        /// <remarks>
+        ///     The factory has already refused whatever the description does not name, and the default returns true, so a
+        ///     target with nothing of its own to load leaves this alone.
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData);
 
+    public:
         /// <summary>Finds where the target is. A target with an Entity reports that entity's Position.</summary>
         /// <returns>True if the target has a position to give.</returns>
         virtual bool TryGetPosition(Spatial::Vector3& position) = 0;

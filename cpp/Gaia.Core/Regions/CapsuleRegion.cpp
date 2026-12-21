@@ -49,4 +49,9 @@ namespace Gaia::Core::Regions
 
         return TryRejectionSample(Vector3::Zero - reach, reach, local);
     }
+
+    std::string_view CapsuleRegion::GetTypeName() const
+    {
+        return "CapsuleRegion";
+    }
 }

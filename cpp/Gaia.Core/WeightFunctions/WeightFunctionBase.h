@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Factories/IAiComponent.h"
 #include "Strings/AiString.h"
 #include "WeightFunctions/WeightValues.h"
 
@@ -15,8 +16,7 @@ namespace Gaia::Core::WeightFunctions
     ///     through <see cref="Factories.GaiaLoader" />.
     /// </remarks>
     /// <seealso>"Modular AI", Section 8.5.2, Listing 8.2</seealso>
-    // Not in the pilot: IAiComponent, the interface the factories build through.
-    class WeightFunctionBase
+    class WeightFunctionBase : public Factories::IAiComponent
     {
     protected:
         // Port only: the protected constructor, which keeps the class abstract as C# declares it.
@@ -47,10 +47,21 @@ namespace Gaia::Core::WeightFunctions
         /// <summary>True when CalculateString converts rather than asserts.</summary>
         virtual bool ConvertsString() const;
 
-        // Not in the pilot: Init, which loads the function from a file.
+        /// <summary>Loads this function's configuration from the creation data's node.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived function overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
-        // Not in the pilot: OnInit, which loads the derived function from a file.
+    protected:
+        /// <summary>Loads the derived function's own configuration.</summary>
+        /// <remarks>
+        ///     The factory has already refused whatever the description does not name, and the default returns true, so a
+        ///     weight function with nothing of its own to load leaves this alone.
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData);
 
+    public:
         /// <summary>Converts a bool.</summary>
         /// <exception cref="GAIA_ASSERT">This function does not convert a bool.</exception>
         virtual WeightValues CalculateBool(bool value);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Spatial/Vector3.h"
 #include "Targets/TargetBase.h"
 
@@ -32,5 +34,9 @@ namespace Gaia::Core::Targets
     private:
         // Backing field of the auto-property above.
         Spatial::Vector3 _position;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

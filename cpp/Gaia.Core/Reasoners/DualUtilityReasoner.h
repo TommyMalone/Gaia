@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Options/OptionBase.h"
 #include "Reasoners/ReasonerBase.h"
 #include "Services/Random/IRandomSource.h"
@@ -71,5 +73,9 @@ namespace Gaia::Core::Reasoners
         // Backing fields of the auto-properties above.
         Services::Random::IRandomSource* _randomSource = &_defaultRandomSource;
         float _weightScreeningFactor = 0.0f;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

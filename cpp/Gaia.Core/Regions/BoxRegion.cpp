@@ -46,4 +46,9 @@ namespace Gaia::Core::Regions
 
         return true;
     }
+
+    std::string_view BoxRegion::GetTypeName() const
+    {
+        return "BoxRegion";
+    }
 }

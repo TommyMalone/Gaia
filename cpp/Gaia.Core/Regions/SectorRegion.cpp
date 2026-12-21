@@ -101,4 +101,9 @@ namespace Gaia::Core::Regions
 
         return Vector2::SquaredDistance(alongTheSide * distanceAlong, folded) <= tolerance * tolerance;
     }
+
+    std::string_view SectorRegion::GetTypeName() const
+    {
+        return "SectorRegion";
+    }
 }

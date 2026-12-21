@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Regions/PlanarRegionBase.h"
 #include "Spatial/Vector2.h"
 #include "Spatial/Vector3.h"
@@ -110,5 +112,9 @@ namespace Gaia::Core::Regions
 
         // Backing field of the auto-property above.
         float _range = 0.0f;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

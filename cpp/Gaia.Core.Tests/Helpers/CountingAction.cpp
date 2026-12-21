@@ -38,4 +38,9 @@ namespace Gaia::Core::Tests::Helpers
     {
         _updateCount++;
     }
+
+    std::string_view CountingAction::GetTypeName() const
+    {
+        return "CountingAction";
+    }
 }

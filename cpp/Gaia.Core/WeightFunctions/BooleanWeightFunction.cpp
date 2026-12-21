@@ -41,4 +41,9 @@ namespace Gaia::Core::WeightFunctions
     {
         return value ? GetTrueWeights() : GetFalseWeights();
     }
+
+    std::string_view BooleanWeightFunction::GetTypeName() const
+    {
+        return "BooleanWeightFunction";
+    }
 }

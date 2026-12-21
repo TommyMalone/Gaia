@@ -6,6 +6,8 @@
 #include "Actions/ActionBase.h"
 #include "Considerations/ConsiderationBase.h"
 #include "Considerations/ConsiderationSet.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/IAiComponent.h"
 #include "Strings/AiString.h"
 #include "WeightFunctions/WeightValues.h"
 
@@ -16,11 +18,23 @@ namespace Gaia::Core::Options
     ///     is chosen.
     /// </summary>
     /// <seealso>"Modular AI", Section 8.3.1, Listing 8.11</seealso>
-    // Not in the pilot: IAiComponent, the interface the factories build through.
-    class OptionBase
+    class OptionBase : public Factories::IAiComponent
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
-        // Not in the pilot: NameAttribute, a description for loading from a file.
+        /// <summary>Describes the Name attribute Init reads by on every option, for a derived option's description to add.</summary>
+        /// <remarks>
+        ///     Public so that a game's own option adds this to its description rather than describing the Name attribute
+        ///     again.
+        /// </remarks>
+        static const Factories::AttributeDescription& NameAttribute();
 
     private:
         // Port: the option owns its actions, and its consideration set owns its considerations.
@@ -152,10 +166,15 @@ namespace Gaia::Core::Options
         /// <summary>True once every action on this option reports that it is done.</summary>
         bool IsDone() const;
 
-        // Not in the pilot: Init, which loads the option from a file.
+        /// <summary>Loads this option's configuration from the creation data's node.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived option overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
     protected:
-        // Not in the pilot: OnInit, which loads the derived option from a file.
+        /// <summary>Loads the derived option's own configuration.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData) = 0;
 
     public:
         /// <summary>Adds a consideration to the set that scores this option.</summary>
@@ -183,7 +202,14 @@ namespace Gaia::Core::Options
         void EnsureTuningConsideration();
 
     private:
-        // Not in the pilot: WarnWhenFixedValuesCannotSelect, which warns about an option loaded from a file.
+        /// <summary>Warns when every consideration is a fixed tuning whose combined weight can never select the option.</summary>
+        /// <remarks>
+        ///     Only fixed values can be judged at load, since one dynamic consideration is enough to make the weight depend
+        ///     on the world. A fixed weight of 0 or less fails <see cref="IsValid" /> every cycle, so under a reasoner that
+        ///     selects by weight the option can never run. A designer can set such a weight on purpose as an off switch, and the
+        ///     option still loads, with this one warning.
+        /// </remarks>
+        void WarnWhenFixedValuesCannotSelect(const Factories::AiCreationData& creationData);
 
     public:
         /// <summary>Recalculates what the considerations add up to.</summary>

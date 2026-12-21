@@ -2,8 +2,11 @@
 
 #include "Considerations/GroupConsiderationBase.h"
 #include "Considerations/TuningConsideration.h"
+#include "Factories/AiCreationData.h"
+#include "Factories/FactorySet.h"
 #include "Porting/GaiaAssert.h"
 #include "Porting/Numbers.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Considerations
 {
@@ -59,6 +62,29 @@ namespace Gaia::Core::Considerations
     const std::vector<std::unique_ptr<ConsiderationBase>>& ConsiderationSet::GetConsiderations() const
     {
         return _considerations;
+    }
+
+    bool ConsiderationSet::Init(Factories::AiCreationData& creationData)
+    {
+        Specifications::SpecificationNode& node = creationData.GetNode();
+
+        // Every child is a Consideration, since the factory refused anything else against the description.
+        for (const std::shared_ptr<Specifications::SpecificationNode>& child : node.GetChildren())
+        {
+            // Port: the child's creation data is a named local, since TryCreate takes it by reference, and so is the
+            // consideration the C# declares inside the call as out ConsiderationBase? consideration.
+            Factories::AiCreationData childData = creationData.ForChild(*child);
+            std::unique_ptr<ConsiderationBase> consideration;
+
+            if (!creationData.GetFactories().GetConsiderations().TryCreate(childData, consideration))
+            {
+                return false;
+            }
+
+            Add(std::move(consideration));
+        }
+
+        return true;
     }
 
     void ConsiderationSet::Calculate()

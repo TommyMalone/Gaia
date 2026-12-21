@@ -44,5 +44,9 @@ namespace Gaia::Core::Considerations
     private:
         /// <summary>True if at least one entity in the list is still valid.</summary>
         static bool AnyValid(const std::vector<Entities::EntityBase*>& entities);
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

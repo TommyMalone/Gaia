@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Reasoners/ReasonerBase.h"
 
 namespace Gaia::Core::Reasoners
@@ -17,5 +19,9 @@ namespace Gaia::Core::Reasoners
     protected:
         /// <inheritdoc />
         void Think() override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

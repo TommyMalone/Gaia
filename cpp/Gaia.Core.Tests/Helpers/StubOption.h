@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <Actions/ActionBase.h>
@@ -23,6 +24,11 @@ namespace Gaia::Core::Tests::Helpers
                    std::vector<std::unique_ptr<Actions::ActionBase>> actions);
 
     protected:
-        // Not in the pilot: OnInit, which refuses a load from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

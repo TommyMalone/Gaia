@@ -22,4 +22,15 @@ namespace Gaia::Core::Tests::Helpers
         // enable, so a spec can read the option's weight without a reasoner.
         EnsureTuningConsideration();
     }
+
+    bool StubOption::OnInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        // Built in code with its values set by hand, so a load is a spec mistake and is reported as one.
+        return false;
+    }
+
+    std::string_view StubOption::GetTypeName() const
+    {
+        return "StubOption";
+    }
 }

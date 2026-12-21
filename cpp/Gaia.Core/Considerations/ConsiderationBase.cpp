@@ -36,6 +36,16 @@ namespace Gaia::Core::Considerations
         _option = value;
     }
 
+    bool ConsiderationBase::Init(Factories::AiCreationData& creationData)
+    {
+        return OnInit(creationData);
+    }
+
+    bool ConsiderationBase::OnInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        return true;
+    }
+
     void ConsiderationBase::AttachTo(Options::OptionBase& option)
     {
         SetOption(&option);

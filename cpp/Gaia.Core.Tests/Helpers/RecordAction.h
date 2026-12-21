@@ -70,5 +70,9 @@ namespace Gaia::Core::Tests::Helpers
     private:
         /// <summary>Appends the entry for the given phase to the log, as "Name.Phase".</summary>
         void Record(std::string_view phase);
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

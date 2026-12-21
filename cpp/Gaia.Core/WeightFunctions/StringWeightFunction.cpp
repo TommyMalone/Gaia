@@ -56,4 +56,9 @@ namespace Gaia::Core::WeightFunctions
 
         return Porting::TryGetValue(_entries, value, weights) ? weights : GetDefaultWeights();
     }
+
+    std::string_view StringWeightFunction::GetTypeName() const
+    {
+        return "StringWeightFunction";
+    }
 }

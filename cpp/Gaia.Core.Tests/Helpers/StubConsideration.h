@@ -2,6 +2,7 @@
 
 #include <Considerations/ConsiderationBase.h>
 #include <WeightFunctions/WeightValues.h>
+#include <string_view>
 
 namespace Gaia::Core::Tests::Helpers
 {
@@ -26,10 +27,15 @@ namespace Gaia::Core::Tests::Helpers
         void Veto();
 
     protected:
-        // Not in the pilot: OnInit, which refuses a load from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
     public:
         /// <summary>Does nothing, since Weights is set by hand rather than calculated.</summary>
         void Calculate() override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

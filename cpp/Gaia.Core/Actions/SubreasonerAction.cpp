@@ -97,4 +97,9 @@ namespace Gaia::Core::Actions
     {
         return this;
     }
+
+    std::string_view SubreasonerAction::GetTypeName() const
+    {
+        return "SubreasonerAction";
+    }
 }

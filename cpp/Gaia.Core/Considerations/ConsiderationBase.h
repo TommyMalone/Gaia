@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Factories/IAiComponent.h"
 #include "WeightFunctions/WeightValues.h"
 
 namespace Gaia::Core::Options
@@ -24,8 +25,7 @@ namespace Gaia::Core::Considerations
     ///     <see cref="Factories.GaiaLoader" />.
     /// </remarks>
     /// <seealso>"Modular AI", Section 8.5.1, Listing 8.1</seealso>
-    // Not in the pilot: IAiComponent, the interface the factories build through.
-    class ConsiderationBase
+    class ConsiderationBase : public Factories::IAiComponent
     {
     protected:
         // Port only: the protected constructor, which keeps the class abstract as C# declares it.
@@ -67,10 +67,21 @@ namespace Gaia::Core::Considerations
         void SetOption(Options::OptionBase* value);
 
     public:
-        // Not in the pilot: Init, which loads the consideration from a file.
+        /// <summary>Loads this consideration's configuration from the creation data's node.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived consideration overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
-        // Not in the pilot: OnInit, which loads the derived consideration from a file.
+    protected:
+        /// <summary>Loads the derived consideration's own configuration.</summary>
+        /// <remarks>
+        ///     The factory has already refused whatever the description does not name, and the default returns true, so a
+        ///     consideration with nothing of its own to load leaves this alone.
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData);
 
+    public:
         /// <summary>Called once per decision cycle to evaluate the situation and store the result in Weights.</summary>
         virtual void Calculate() = 0;
 

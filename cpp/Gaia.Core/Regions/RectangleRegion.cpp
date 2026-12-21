@@ -56,4 +56,9 @@ namespace Gaia::Core::Regions
 
         return true;
     }
+
+    std::string_view RectangleRegion::GetTypeName() const
+    {
+        return "RectangleRegion";
+    }
 }

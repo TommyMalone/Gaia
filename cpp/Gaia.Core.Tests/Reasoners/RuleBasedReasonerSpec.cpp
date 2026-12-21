@@ -1,3 +1,5 @@
+#include <string_view>
+
 #include <doctest.h>
 
 #include <Actions/ActionBase.h>
@@ -124,6 +126,13 @@ namespace Gaia::Core::Tests::Reasoners
             void OnDisable() override
             {
                 _log.push_back("Reasoner.OnDisable");
+            }
+
+        public:
+            // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+            std::string_view GetTypeName() const override
+            {
+                return "DisableRecordingReasoner";
             }
         };
     };

@@ -104,7 +104,9 @@ namespace Gaia::Core::Brains
         /// </remarks>
         void SetMonitor(Services::Diagnostics::BrainMonitor* value);
 
-        // Not in the pilot: Init, which loads the brain from a file.
+        // Pending loading: Init, which loads the brain from a file and keeps in the brain a share of the creation data's
+        // default sources (AiCreationData::GetDefaultSources), so a component loaded with the default time or random
+        // source reads it while the brain runs.
 
         /// <summary>Hands control to the brain, which starts RootReasoner deciding.</summary>
         /// <remarks>

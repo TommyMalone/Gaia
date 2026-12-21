@@ -182,4 +182,9 @@ namespace Gaia::Core::Considerations
         return weightFunction != nullptr ? weightFunction->CalculateFloat(static_cast<float>(elapsedTime.GetValue()))
                                          : WeightValues::Neutral;
     }
+
+    std::string_view ExecutionHistoryConsideration::GetTypeName() const
+    {
+        return "ExecutionHistoryConsideration";
+    }
 }

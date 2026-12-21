@@ -116,4 +116,9 @@ namespace Gaia::Core::Considerations
     // Pending loading: ReportNotHoldingOtherThanOne.
 
     // Pending loading: WarnWhenATuningFixesTheAnswer.
+
+    std::string_view GroupConsideration::GetTypeName() const
+    {
+        return "GroupConsideration";
+    }
 }

@@ -21,4 +21,9 @@ namespace Gaia::Core::Reasoners
 
         SelectOption(chosenOption);
     }
+
+    std::string_view RuleBasedReasoner::GetTypeName() const
+    {
+        return "RuleBasedReasoner";
+    }
 }

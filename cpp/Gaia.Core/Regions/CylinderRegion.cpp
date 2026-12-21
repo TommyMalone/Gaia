@@ -53,4 +53,9 @@ namespace Gaia::Core::Regions
 
         return true;
     }
+
+    std::string_view CylinderRegion::GetTypeName() const
+    {
+        return "CylinderRegion";
+    }
 }

@@ -25,9 +25,15 @@ namespace Gaia::Core::Targets
         return true;
     }
 
-    // Pending loading: Init.
+    bool TargetBase::Init(Factories::AiCreationData& creationData)
+    {
+        return OnInit(creationData);
+    }
 
-    // Pending loading: OnInit.
+    bool TargetBase::OnInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        return true;
+    }
 
     bool TargetBase::TryGetTransform(Transform& transform)
     {

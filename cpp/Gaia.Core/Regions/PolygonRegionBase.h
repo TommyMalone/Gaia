@@ -1,7 +1,11 @@
 #pragma once
 
+#include <string_view>
 #include <vector>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Regions/PlanarRegionBase.h"
 #include "Spatial/Vector2.h"
 
@@ -17,14 +21,23 @@ namespace Gaia::Core::Regions
     class PolygonRegionBase : public PlanarRegionBase
     {
     private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
         /// <summary>The fewest corners that enclose any area at all.</summary>
         static constexpr int MinCornerCount = 3;
 
-        // Pending loading: CornerBuilder.
+        static const Factories::DescriptionBuilder& CornerBuilder();
 
-        // Pending loading: PositionAttribute.
+        /// <summary>Describes the Position attribute <see cref="LoadFootprint" /> reads a corner by.</summary>
+        static const Factories::AttributeDescription& PositionAttribute();
 
-        // Pending loading: CornerSlot.
+        /// <summary>Describes the Corner children <see cref="LoadFootprint" /> reads by.</summary>
+        static const Factories::SlotDescription& CornerSlot();
 
         std::vector<Spatial::Vector2> _corners;
         Spatial::Vector2 _boundsMax;
@@ -38,14 +51,26 @@ namespace Gaia::Core::Regions
         bool HasArea() const;
 
     protected:
-        // Pending loading: LoadFootprint.
+        /// <summary>Loads the footprint's corners from the node's Corner children.</summary>
+        /// <remarks>
+        ///     Only the Corner children are read, so an OriginTarget beside them, which Init has loaded, is left alone. A
+        ///     Corner with no Position fails the read here. The factory refuses fewer than three corners once the shape's Init
+        ///     returns, since a footprint without area contains nothing and can only have been a mistake.
+        /// </remarks>
+        /// <returns>True when the corners loaded. False after reporting what went wrong.</returns>
+        bool LoadFootprint(Factories::AiCreationData& creationData);
 
     public:
         /// <summary>Adds the next corner around the edge, widening the bounds to hold it.</summary>
         void AddCorner(Spatial::Vector2 corner);
 
     protected:
-        // Pending loading: DescribeFootprint.
+        /// <summary>
+        ///     Starts the description of a footprint shape, carrying the Corner children <see cref="LoadFootprint" /> reads
+        ///     by on top of what DescribeShape carries, so a shape adds what it reads of its own and nothing else.
+        /// </summary>
+        /// <param name="summary">One line saying what the shape is, in a designer's words.</param>
+        static Factories::DescriptionBuilder DescribeFootprint(std::string_view summary);
 
         /// <summary>Tests whether a point of the plane is inside the footprint.</summary>
         /// <remarks>

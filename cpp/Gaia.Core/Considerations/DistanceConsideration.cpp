@@ -89,4 +89,9 @@ namespace Gaia::Core::Considerations
     }
 
     // Pending loading: TryLoadTarget.
+
+    std::string_view DistanceConsideration::GetTypeName() const
+    {
+        return "DistanceConsideration";
+    }
 }

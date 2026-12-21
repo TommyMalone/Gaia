@@ -2,24 +2,50 @@
 
 #include <algorithm>
 
+#include "Factories/AiCreationData.h"
+#include "Factories/ConceptualAbstraction.h"
+#include "Factories/FactorySet.h"
 #include "Porting/GaiaAssert.h"
+#include "Porting/Invariant.h"
 #include "Services/Diagnostics/ReasonerMonitor.h"
 #include "Services/Log/LogSeverity.h"
 #include "Services/Log/LogSinkExtensions.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Reasoners
 {
+    using Factories::AiCreationData;
+    using Factories::ConceptualAbstraction;
+    using Factories::SlotDescription;
     using Options::OptionBase;
     using Services::Diagnostics::ReasonerMonitor;
     using Services::Log::ILogSink;
     using Services::Log::LogSeverity;
+    using Specifications::SpecificationNode;
     using Strings::AiString;
+
+    struct ReasonerBase::StaticFields
+    {
+        SlotDescription OptionSlot =
+            SlotDescription("Option", "Option", ConceptualAbstraction::Options, 0, SlotDescription::Unbounded);
+    };
+
+    const ReasonerBase::StaticFields& ReasonerBase::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
 
     Services::Log::TraceLogSink ReasonerBase::DefaultLogSink;
 
     ReasonerBase::ReasonerBase() = default;
 
     ReasonerBase::~ReasonerBase() = default;
+
+    const SlotDescription& ReasonerBase::OptionSlot()
+    {
+        return GetStaticFields().OptionSlot;
+    }
 
     const std::vector<std::unique_ptr<OptionBase>>& ReasonerBase::GetOptions() const
     {
@@ -104,6 +130,70 @@ namespace Gaia::Core::Reasoners
     bool ReasonerBase::IsSelectionDone() const
     {
         return GetSelectedOption() != nullptr && GetSelectedOption()->IsDone();
+    }
+
+    bool ReasonerBase::Init(AiCreationData& creationData)
+    {
+        if (!LoadOptions(creationData))
+        {
+            return false;
+        }
+
+        return OnInit(creationData);
+    }
+
+    bool ReasonerBase::OnInit([[maybe_unused]] AiCreationData& creationData)
+    {
+        return true;
+    }
+
+    bool ReasonerBase::LoadOptions(AiCreationData& creationData)
+    {
+        SpecificationNode& node = creationData.GetNode();
+
+        SetLogSink(creationData.GetLogSink());
+        SetLogChannel(creationData.GetLogChannel());
+
+        // Every child is an Option, since the factory refused anything else against the description.
+        for (const std::shared_ptr<SpecificationNode>& child : node.GetChildren())
+        {
+            // Port: the child's creation data is a named local, since TryCreate takes it by reference, and so is the
+            // option the C# declares inside the call as out OptionBase? option.
+            AiCreationData childData = creationData.ForChild(*child);
+            std::unique_ptr<OptionBase> option;
+
+            if (!creationData.GetFactories().GetOptions().TryCreate(childData, option))
+            {
+                return false;
+            }
+
+            WarnWhenAnEarlierOptionSharesTheName(*option, *child);
+            AddOption(std::move(option));
+        }
+
+        return true;
+    }
+
+    void ReasonerBase::WarnWhenAnEarlierOptionSharesTheName(const OptionBase& option, const SpecificationNode& node)
+    {
+        if (!GetLogSink().IsEnabled(LogSeverity::Warning))
+        {
+            return;
+        }
+
+        for (int index = 0; index < static_cast<int>(GetMutableOptions().size()); index++)
+        {
+            if (GetMutableOptions()[static_cast<std::size_t>(index)]->GetName() == option.GetName())
+            {
+                Services::Log::LogWarning(GetLogSink(), GetLogChannel(),
+                                          "Line " + Porting::FormatInvariant(node.GetLineNumber()) + ", the " +
+                                              node.GetNameSpelling() + " element shares the name " +
+                                              option.GetName().GetText() +
+                                              " with an earlier option, their log lines and records cannot be told "
+                                              "apart");
+                return;
+            }
+        }
     }
 
     void ReasonerBase::AddOption(std::unique_ptr<OptionBase> option)

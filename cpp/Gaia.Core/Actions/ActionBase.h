@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/IAiComponent.h"
 #include "Services/Log/ILogSink.h"
 #include "Services/Log/TraceLogSink.h"
 #include "Strings/AiString.h"
@@ -18,9 +20,16 @@ namespace Gaia::Core::Actions
     ///     <see cref="Factories.GaiaLoader" />.
     /// </remarks>
     /// <seealso>"Modular AI", Section 8.5.4, Listing 8.4</seealso>
-    // Not in the pilot: IAiComponent, the interface the factories build through.
-    class ActionBase
+    class ActionBase : public Factories::IAiComponent
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     protected:
         // Port only: the protected constructor, which keeps the class abstract as C# declares it.
         ActionBase();
@@ -33,7 +42,8 @@ namespace Gaia::Core::Actions
         ActionBase(const ActionBase&) = delete;
         ActionBase& operator=(const ActionBase&) = delete;
 
-        // Not in the pilot: NameAttribute, a description for loading from a file.
+        /// <summary>Describes the Name attribute Init reads by on every action, for a derived action's description to add.</summary>
+        static const Factories::AttributeDescription& NameAttribute();
 
         /// <summary>What this action is called, which is how its entries are recognized in the log.</summary>
         Strings::AiString GetName() const;
@@ -67,10 +77,19 @@ namespace Gaia::Core::Actions
         /// </remarks>
         virtual bool IsDone() const = 0;
 
-        // Not in the pilot: Init, which loads the action from a file.
+        /// <summary>Loads this action's configuration from the creation data's node.</summary>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived action overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
     protected:
-        // Not in the pilot: OnInit, which loads the derived action from a file.
+        /// <summary>Loads the derived action's own configuration.</summary>
+        /// <remarks>
+        ///     The factory has already refused whatever the description does not name, and the default returns true, so an
+        ///     action with nothing of its own to load leaves this alone.
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData);
 
     public:
         /// <summary>Starts the action.</summary>

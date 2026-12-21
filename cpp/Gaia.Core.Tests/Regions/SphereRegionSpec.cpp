@@ -1,5 +1,6 @@
 #include <cmath>
 #include <memory>
+#include <string_view>
 #include <vector>
 
 #include <doctest.h>
@@ -101,6 +102,13 @@ namespace Gaia::Core::Tests::Regions
         private:
             // Backing field of the auto-property above.
             int _askCount = 0;
+
+        public:
+            // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+            std::string_view GetTypeName() const override
+            {
+                return "CountingTarget";
+            }
         };
     };
 

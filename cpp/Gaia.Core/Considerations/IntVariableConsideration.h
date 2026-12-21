@@ -33,5 +33,9 @@ namespace Gaia::Core::Considerations
         /// <inheritdoc />
         WeightFunctions::WeightValues CalculateWeights(WeightFunctions::WeightFunctionBase& weightFunction,
                                                        DataStores::DataStoreBase& dataStore) override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

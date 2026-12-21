@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 
 #include "Actions/ActionBase.h"
 #include "Actions/SubreasonerCompletion.h"
@@ -116,5 +117,9 @@ namespace Gaia::Core::Actions
         std::unique_ptr<Reasoners::ReasonerBase> _reasoner;
         SubreasonerCompletion _doneWhen = SubreasonerCompletion::SelectedOptionDone;
         int _nothingEligibleCycleLimit = 1;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

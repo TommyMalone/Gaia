@@ -95,4 +95,9 @@ namespace Gaia::Core::WeightFunctions
             }
         }
     }
+
+    std::string_view FloatSequenceWeightFunction::GetTypeName() const
+    {
+        return "FloatSequenceWeightFunction";
+    }
 }

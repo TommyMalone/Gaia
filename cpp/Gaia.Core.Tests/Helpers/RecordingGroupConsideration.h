@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include <Considerations/ConsiderationBase.h>
@@ -77,5 +78,9 @@ namespace Gaia::Core::Tests::Helpers
         float _firstAddendAtCombine = 0.0f;
         WeightFunctions::WeightValues _totalsAtCombine;
         float _addendSum = 0.0f;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

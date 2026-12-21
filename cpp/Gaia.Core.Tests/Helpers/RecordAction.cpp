@@ -41,4 +41,9 @@ namespace Gaia::Core::Tests::Helpers
     {
         _log.push_back(GetName().GetText() + "." + std::string(phase));
     }
+
+    std::string_view RecordAction::GetTypeName() const
+    {
+        return "RecordAction";
+    }
 }

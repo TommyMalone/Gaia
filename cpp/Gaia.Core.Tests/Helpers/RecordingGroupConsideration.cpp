@@ -91,4 +91,9 @@ namespace Gaia::Core::Tests::Helpers
 
         return GetAnswer().value_or(GetTotals());
     }
+
+    std::string_view RecordingGroupConsideration::GetTypeName() const
+    {
+        return "RecordingGroupConsideration";
+    }
 }

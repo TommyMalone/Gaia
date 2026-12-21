@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "DataStores/DataStoreBase.h"
 #include "Entities/EntityBase.h"
 #include "Spatial/Transform.h"
@@ -90,5 +92,9 @@ namespace Gaia::Core::Targets
         DataStores::DataStoreBase* _dataStore = nullptr;
         Strings::AiString _listName = Strings::AiString::Empty;
         Strings::AiString _entityName = Strings::AiString::Empty;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

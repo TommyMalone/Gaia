@@ -1,6 +1,12 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
+
+#include "Factories/AttributeDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/IAiComponent.h"
+#include "Factories/SlotDescription.h"
 
 #include "Services/Random/IRandomSource.h"
 #include "Services/Random/Xoshiro128RandomSource.h"
@@ -24,9 +30,16 @@ namespace Gaia::Core::Regions
     ///     </para>
     /// </remarks>
     /// <seealso>"Modular AI", Section 8.5.6, Listing 8.6</seealso>
-    // Pending loading: IAiComponent base and Init.
-    class RegionBase
+    class RegionBase : public Factories::IAiComponent
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     protected:
         // Port only: the protected constructor, which the deleted copy below would otherwise hide.
         RegionBase();
@@ -74,17 +87,27 @@ namespace Gaia::Core::Regions
         static constexpr float BoundaryTolerance = 0.001f;
 
     private:
-        // Pending loading: OriginAttribute.
+        /// <summary>Describes the optional Origin attribute <see cref="Init" /> reads by.</summary>
+        static const Factories::AttributeDescription& OriginAttribute();
 
-        // Pending loading: RotationAttribute.
+        /// <summary>Describes the optional Rotation attribute <see cref="Init" /> reads by.</summary>
+        static const Factories::AttributeDescription& RotationAttribute();
 
-        // Pending loading: ScaleAttribute.
+        /// <summary>Describes the optional Scale attribute <see cref="Init" /> reads by.</summary>
+        static const Factories::AttributeDescription& ScaleAttribute();
 
-        // Pending loading: AbsoluteRotationAttribute.
+        /// <summary>Describes the optional AbsoluteRotation attribute <see cref="Init" /> reads by.</summary>
+        static const Factories::AttributeDescription& AbsoluteRotationAttribute();
 
-        // Pending loading: AbsoluteScaleAttribute.
+        /// <summary>Describes the optional AbsoluteScale attribute <see cref="Init" /> reads by.</summary>
+        static const Factories::AttributeDescription& AbsoluteScaleAttribute();
 
-        // Pending loading: OriginTargetSlot.
+        /// <summary>Describes the optional OriginTarget child <see cref="Init" /> loads, which DescribeShape gives every shape.</summary>
+        /// <remarks>
+        ///     Init reads only the child of this name, so a hull's Plane children and a footprint's Corner children are read
+        ///     beside it as what they are.
+        /// </remarks>
+        static const Factories::SlotDescription& OriginTargetSlot();
 
         Spatial::Vector3 _ownTolerance = Spatial::Vector3(BoundaryTolerance, BoundaryTolerance, BoundaryTolerance);
 
@@ -220,15 +243,46 @@ namespace Gaia::Core::Regions
         /// </summary>
         float GetToleranceInAnyDirection() const;
 
-        // Pending loading: Init.
+        /// <summary>Loads this region's configuration from the creation data's node.</summary>
+        /// <remarks>
+        ///     Every region samples through the creation data's random source, is placed by its Origin, Rotation and Scale
+        ///     attributes and its two absolute flags, and may follow an OriginTarget child, so the base takes the source, reads
+        ///     the five attributes and loads the child before OnInit, keeping the default for whichever is absent. A Scale with a
+        ///     zero component is refused with its line.
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: final, since the C# implements the interface with a member no derived region overrides.
+        bool Init(Factories::AiCreationData& creationData) final;
 
     protected:
-        // Pending loading: DescribeShape.
+        /// <summary>
+        ///     Starts the description of a shape, carrying the Origin, Rotation, Scale, AbsoluteRotation and AbsoluteScale
+        ///     attributes and the OriginTarget child that <see cref="Init" /> reads, so a shape adds what it reads of its own and
+        ///     nothing else.
+        /// </summary>
+        /// <remarks>They are recorded first, so they come before the shape's own attributes and children in its description.</remarks>
+        /// <param name="summary">One line saying what the shape is, in a designer's words.</param>
+        static Factories::DescriptionBuilder DescribeShape(std::string_view summary);
 
-        // Pending loading: OnInit.
+        /// <summary>Loads the derived region's own configuration.</summary>
+        /// <remarks>
+        ///     The factory has already refused whatever the description does not name, and the default returns true, so a
+        ///     region with nothing of its own to load leaves this alone.
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        virtual bool OnInit(Factories::AiCreationData& creationData);
 
     private:
-        // Pending loading: LoadOriginTarget.
+        /// <summary>Loads the node's OriginTarget child, if it has one.</summary>
+        /// <remarks>
+        ///     The factory has already refused a second OriginTarget against the shape's description. Every other child is
+        ///     the shape's own and is left to it.
+        /// </remarks>
+        /// <param name="creationData">The creation data whose node carries the OriginTarget child, and whose factories build it.</param>
+        /// <param name="originTarget">The loaded target, or null when the node has no OriginTarget child.</param>
+        /// <returns>True when the OriginTarget child loaded, or there is none. False after reporting what went wrong.</returns>
+        static bool LoadOriginTarget(Factories::AiCreationData& creationData,
+                                     std::unique_ptr<Targets::TargetBase>& originTarget);
 
     public:
         /// <summary>Tests whether a position is inside the region.</summary>

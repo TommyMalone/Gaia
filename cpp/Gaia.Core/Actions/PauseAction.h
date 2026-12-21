@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Actions/ActionBase.h"
 #include "Services/Time/ITimeSource.h"
 #include "Services/Time/Seconds.h"
@@ -70,5 +72,9 @@ namespace Gaia::Core::Actions
         // Backing fields of the auto-properties above.
         Services::Time::Seconds _duration;
         Services::Time::ITimeSource* _timeSource = &_defaultTimeSource;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

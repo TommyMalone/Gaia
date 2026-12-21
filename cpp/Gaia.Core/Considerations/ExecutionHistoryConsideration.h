@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 
 #include "Considerations/ConsiderationBase.h"
 #include "Services/Time/ITimeSource.h"
@@ -194,5 +195,9 @@ namespace Gaia::Core::Considerations
         std::unique_ptr<WeightFunctions::WeightFunctionBase> _finishedWeightFunction;
         std::unique_ptr<WeightFunctions::WeightFunctionBase> _neverRunWeightFunction;
         std::unique_ptr<WeightFunctions::WeightFunctionBase> _sinceLastRunWeightFunction;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

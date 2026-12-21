@@ -27,4 +27,9 @@ namespace Gaia::Core::Considerations
                    ? weightFunction.CalculateBool(value)
                    : GetMissingVariableWeightsOrWarn();
     }
+
+    std::string_view BooleanVariableConsideration::GetTypeName() const
+    {
+        return "BooleanVariableConsideration";
+    }
 }

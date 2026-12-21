@@ -23,4 +23,9 @@ namespace Gaia::Core::Considerations
     {
         return this;
     }
+
+    std::string_view TuningConsideration::GetTypeName() const
+    {
+        return "TuningConsideration";
+    }
 }

@@ -28,4 +28,9 @@ namespace Gaia::Core::Considerations
                    ? weightFunction.CalculateString(value)
                    : GetMissingVariableWeightsOrWarn();
     }
+
+    std::string_view StringVariableConsideration::GetTypeName() const
+    {
+        return "StringVariableConsideration";
+    }
 }

@@ -43,4 +43,9 @@ namespace Gaia::Core::WeightFunctions
     {
         return GetWeights();
     }
+
+    std::string_view ConstantWeightFunction::GetTypeName() const
+    {
+        return "ConstantWeightFunction";
+    }
 }

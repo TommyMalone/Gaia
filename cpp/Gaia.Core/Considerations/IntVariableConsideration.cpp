@@ -27,4 +27,9 @@ namespace Gaia::Core::Considerations
                    ? weightFunction.CalculateInt(value)
                    : GetMissingVariableWeightsOrWarn();
     }
+
+    std::string_view IntVariableConsideration::GetTypeName() const
+    {
+        return "IntVariableConsideration";
+    }
 }

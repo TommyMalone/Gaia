@@ -61,4 +61,9 @@ namespace Gaia::Core::Targets
 
         return true;
     }
+
+    std::string_view SelfTarget::GetTypeName() const
+    {
+        return "SelfTarget";
+    }
 }

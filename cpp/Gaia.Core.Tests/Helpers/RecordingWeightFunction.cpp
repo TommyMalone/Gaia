@@ -50,6 +50,12 @@ namespace Gaia::Core::Tests::Helpers
         return _deselectCount;
     }
 
+    bool RecordingWeightFunction::OnInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        // Built in code with its values set by hand, so a load is a spec mistake and is reported as one.
+        return false;
+    }
+
     WeightValues RecordingWeightFunction::CalculateBool(bool value)
     {
         SetLastBool(value);
@@ -128,5 +134,10 @@ namespace Gaia::Core::Tests::Helpers
     void RecordingWeightFunction::SetDeselectCount(int value)
     {
         _deselectCount = value;
+    }
+
+    std::string_view RecordingWeightFunction::GetTypeName() const
+    {
+        return "RecordingWeightFunction";
     }
 }

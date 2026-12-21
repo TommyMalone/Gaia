@@ -49,4 +49,9 @@ namespace Gaia::Core::Reasoners
                              : nullptr);
         } while (GetSelectedOption() != nullptr && GetSelectedOption()->IsDone());
     }
+
+    std::string_view SequenceReasoner::GetTypeName() const
+    {
+        return "SequenceReasoner";
+    }
 }

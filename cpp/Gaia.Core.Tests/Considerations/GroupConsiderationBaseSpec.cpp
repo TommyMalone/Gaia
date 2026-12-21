@@ -1,3 +1,5 @@
+#include <string_view>
+
 #include <doctest.h>
 
 #include <Considerations/ConsiderationBase.h>
@@ -57,6 +59,13 @@ namespace Gaia::Core::Tests::Considerations
             {
                 SetWeights(WeightValues(GetWeights().GetAddend() + 1.0f, GetWeights().GetMultiplier(),
                                         GetWeights().GetRank()));
+            }
+
+        public:
+            // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+            std::string_view GetTypeName() const override
+            {
+                return "CountingConsideration";
             }
         };
     };

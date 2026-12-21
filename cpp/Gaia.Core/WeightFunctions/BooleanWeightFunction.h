@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "WeightFunctions/WeightFunctionBase.h"
 #include "WeightFunctions/WeightValues.h"
 
@@ -50,5 +52,9 @@ namespace Gaia::Core::WeightFunctions
         // Backing fields of the auto-properties above.
         WeightValues _trueWeights;
         WeightValues _falseWeights;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

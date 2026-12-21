@@ -4,6 +4,7 @@
 #include <limits>
 #include <memory>
 #include <span>
+#include <string>
 #include <vector>
 
 #include <doctest.h>
@@ -386,8 +387,7 @@ namespace Gaia::Core::Tests::Regions
 
             Transform placement(origin, rotation);
             Transform turn(Vector3::Zero, rotation);
-            // Pending loading: string shape = region.GetType().Name, which needs IAiComponent's GetTypeName. The
-            // messages below leave the shape's name out.
+            std::string shape(region.GetTypeName());
             double worst = std::numeric_limits<double>::lowest();
 
             for (Vector3 point : onTheBoundary)
@@ -395,7 +395,8 @@ namespace Gaia::Core::Tests::Regions
                 Vector3 inTheWorld = placement.ToWorld(point);
 
                 CHECK_MESSAGE(region.IsInRegion(inTheWorld) == true,
-                              (point.ToString() + " is on the boundary, carried out to " + inTheWorld.ToString()));
+                              (shape + ", " + point.ToString() + " is on the boundary, carried out to " +
+                               inTheWorld.ToString()));
 
                 worst = std::max(worst, pastItsBoundary(placement.ToLocal(inTheWorld)));
             }
@@ -403,7 +404,7 @@ namespace Gaia::Core::Tests::Regions
             // Port: the worst point's distance is written with FormatInvariant, the shortest text that reads back to it,
             // where the C# writes it with three decimals, F3.
             CHECK_MESSAGE(worst * 1000.0 <= limit,
-                          ("its worst point comes back " + FormatInvariant(worst * 1000.0) +
+                          (shape + ", its worst point comes back " + FormatInvariant(worst * 1000.0) +
                            " mm past its boundary, over the limit of " + FormatInvariant(limit) + " mm"));
 
             for (const auto& [point, outward] : waysOut)
@@ -411,7 +412,8 @@ namespace Gaia::Core::Tests::Regions
                 Vector3 twoMillimetersOut = placement.ToWorld(point) + turn.ToWorld(outward) * 0.002f;
 
                 CHECK_MESSAGE(region.IsInRegion(twoMillimetersOut) == false,
-                              ("two millimeters out from " + point.ToString() + ", at " + twoMillimetersOut.ToString()));
+                              (shape + ", two millimeters out from " + point.ToString() + ", at " +
+                               twoMillimetersOut.ToString()));
             }
         }
 

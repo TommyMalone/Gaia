@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Entities/Actor.h"
 #include "Entities/EntityBase.h"
 #include "Spatial/Transform.h"
@@ -47,5 +49,9 @@ namespace Gaia::Core::Targets
     private:
         // Backing field of the auto-property above.
         Entities::Actor* _self = nullptr;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

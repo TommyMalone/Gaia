@@ -56,4 +56,9 @@ namespace Gaia::Core::Actions
     {
         _isRunning = false;
     }
+
+    std::string_view PauseAction::GetTypeName() const
+    {
+        return "PauseAction";
+    }
 }

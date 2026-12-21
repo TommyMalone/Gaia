@@ -33,4 +33,9 @@ namespace Gaia::Core::Regions
 
         return true;
     }
+
+    std::string_view CircleRegion::GetTypeName() const
+    {
+        return "CircleRegion";
+    }
 }

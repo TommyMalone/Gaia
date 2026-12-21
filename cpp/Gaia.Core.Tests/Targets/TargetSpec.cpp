@@ -287,8 +287,7 @@ namespace Gaia::Core::Tests::Targets
                 Transform transform;
                 target->TryGetTransform(transform);
 
-                // Pending loading: the message, target.GetType().Name, which needs IAiComponent's GetTypeName.
-                CHECK(transform.GetOrigin() == position);
+                CHECK_MESSAGE(transform.GetOrigin() == position, target->GetTypeName());
             }
         }
 

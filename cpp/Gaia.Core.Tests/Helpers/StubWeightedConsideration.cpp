@@ -30,6 +30,12 @@ namespace Gaia::Core::Tests::Helpers
         return "a float";
     }
 
+    bool StubWeightedConsideration::OnInit([[maybe_unused]] Factories::AiCreationData& creationData)
+    {
+        // Built in code with its values set by hand, so a load is a spec mistake and is reported as one.
+        return false;
+    }
+
     bool StubWeightedConsideration::CanConvert(WeightFunctionBase& weightFunction)
     {
         return weightFunction.ConvertsFloat();
@@ -40,5 +46,10 @@ namespace Gaia::Core::Tests::Helpers
         SetCalculateWeightsCount(GetCalculateWeightsCount() + 1);
 
         return weightFunction.CalculateFloat(GetQueryResult());
+    }
+
+    std::string_view StubWeightedConsideration::GetTypeName() const
+    {
+        return "StubWeightedConsideration";
     }
 }

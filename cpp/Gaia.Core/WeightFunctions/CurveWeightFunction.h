@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <string_view>
 
 #include "Curves/Curve.h"
 #include "WeightFunctions/WeightFunctionBase.h"
@@ -102,5 +103,9 @@ namespace Gaia::Core::WeightFunctions
         std::unique_ptr<Curves::Curve> _addendCurve;
         std::unique_ptr<Curves::Curve> _multiplierCurve;
         float _rank = WeightValues::NoRank;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

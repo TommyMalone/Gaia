@@ -4,8 +4,14 @@
 #include <string_view>
 
 #include "Considerations/ConsiderationBase.h"
+#include "Factories/SlotDescription.h"
 #include "WeightFunctions/WeightFunctionBase.h"
 #include "WeightFunctions/WeightValues.h"
+
+namespace Gaia::Core::Specifications
+{
+    class SpecificationNode;
+}
 
 namespace Gaia::Core::Considerations
 {
@@ -22,8 +28,25 @@ namespace Gaia::Core::Considerations
     /// <seealso>"Modular AI", Section 8.5.2</seealso>
     class WeightedConsiderationBase : public ConsiderationBase
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
-        // Not in the pilot: WeightFunctionSlot, a description for loading from a file.
+        /// <summary>
+        ///     Describes the one WeightFunction child a weighted consideration needs and reads by, for a derived
+        ///     consideration's description to add.
+        /// </summary>
+        /// <remarks>
+        ///     Public so that a weighted consideration a game writes adds the piece its base reads rather than restating the
+        ///     element name in a description of its own. The slot's minimum of one is the factory's to hold once the
+        ///     consideration's Init returns.
+        /// </remarks>
+        static const Factories::SlotDescription& WeightFunctionSlot();
 
         /// <summary>
         ///     The weight function this consideration hands its query result to. A consideration with none reports neutral
@@ -52,7 +75,16 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         virtual std::string_view GetQueryPhrase() const = 0;
 
-        // Not in the pilot: TryLoadWeightFunction, which builds the weight function from a file.
+    public:
+        // Internal to the library.
+        /// <summary>Builds a WeightFunction child element into <see cref="GetWeightFunction" />.</summary>
+        /// <remarks>
+        ///     The function's kind is checked here, at load, because a function that cannot convert what the consideration
+        ///     measures would otherwise load clean and assert on the decision path the first time the option is evaluated.
+        /// </remarks>
+        bool TryLoadWeightFunction(Specifications::SpecificationNode& child, Factories::AiCreationData& creationData);
+
+    protected:
 
         /// <summary>True when the given function converts the kind of value this consideration hands it.</summary>
         virtual bool CanConvert(WeightFunctions::WeightFunctionBase& weightFunction) = 0;

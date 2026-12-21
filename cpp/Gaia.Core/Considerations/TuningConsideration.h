@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "Considerations/ConsiderationBase.h"
 #include "WeightFunctions/WeightValues.h"
 
@@ -38,5 +40,9 @@ namespace Gaia::Core::Considerations
         // Internal to the library.
         // Port only: answers this consideration, standing in for the type test consideration is TuningConsideration.
         const TuningConsideration* AsTuningConsideration() const override;
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }

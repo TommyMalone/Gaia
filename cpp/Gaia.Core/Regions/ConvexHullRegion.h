@@ -1,5 +1,6 @@
 #pragma once
 
+#include <string_view>
 #include <vector>
 
 #include "Regions/RegionBase.h"
@@ -113,5 +114,9 @@ namespace Gaia::Core::Regions
 
         /// <summary>Widens the bounds to take in another corner, or starts them at it for the first corner found.</summary>
         void IncludeInBounds(Spatial::Vector3 corner);
+
+    public:
+        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        std::string_view GetTypeName() const override;
     };
 }
