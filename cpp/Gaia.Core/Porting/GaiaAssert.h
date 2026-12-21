@@ -54,8 +54,12 @@ namespace Gaia::Core::Porting
         }                                                                                                             \
     } while (false)
 #else
+// The condition and the message are named in sizeof, which evaluates neither, so a parameter or local read only by an
+// assert is still used and nothing runs.
 #define GAIA_ASSERT(condition, message)                                                                               \
     do                                                                                                                \
     {                                                                                                                 \
+        static_cast<void>(sizeof(condition));                                                                         \
+        static_cast<void>(sizeof(message));                                                                           \
     } while (false)
 #endif

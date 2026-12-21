@@ -58,6 +58,9 @@ namespace Gaia::Core::Brains
         Brain(const Brain&) = delete;
         Brain& operator=(const Brain&) = delete;
 
+        // Port only: the destructor, defined where BrainMonitor is complete, since the brain may own a monitor.
+        ~Brain();
+
         /// <summary>The values the components of this character share among themselves.</summary>
         /// <remarks>
         ///     The brain makes its own blackboard, and <see cref="Factories.GaiaLoader" /> accepts a kept one at load, so a
@@ -127,6 +130,18 @@ namespace Gaia::Core::Brains
         /// </remarks>
         void SetMonitor(Services::Diagnostics::BrainMonitor* value);
 
+        // Internal to the library.
+        // Port only: SetOwnedMonitor, Monitor's setter for a monitor the library made, such as the one GaiaLoader makes
+        // from its MonitorSettings. The brain owns that monitor and frees it with itself, where the game owns a monitor it
+        // sets through SetMonitor. In C# the collector keeps either alive.
+        void SetOwnedMonitor(std::unique_ptr<Services::Diagnostics::BrainMonitor> value);
+
+        // Internal to the library.
+        // Port only: SetOwnedRandomSource, which hands the brain a random source the library made for it, such as the one
+        // GaiaLoader derives for a brain whose load is given none, so the components that read it can for as long as the
+        // brain lives. In C# the collector keeps it alive.
+        void SetOwnedRandomSource(std::unique_ptr<Services::Random::IRandomSource> value);
+
         /// <summary>Loads this brain's configuration from the creation data's node.</summary>
         /// <remarks>
         ///     <para>
@@ -181,6 +196,14 @@ namespace Gaia::Core::Brains
         // Port only: the share of the default time and random sources of the creation data Init loaded from, kept so the
         // components that took them can read them while the brain lives. In C# the collector keeps them alive.
         std::shared_ptr<Factories::AiCreationData::DefaultSources> _defaultSources;
+
+        // Port only: the monitor SetOwnedMonitor handed over, which the brain owns. It is declared before the root
+        // reasoner, so it is freed after the reasoners that name its reasoner monitors.
+        std::unique_ptr<Services::Diagnostics::BrainMonitor> _ownedMonitor;
+
+        // Port only: the random source SetOwnedRandomSource handed over, which the brain owns. It is declared before the
+        // root reasoner, so it is freed after the components that read it.
+        std::unique_ptr<Services::Random::IRandomSource> _ownedRandomSource;
 
         // Backing fields of the auto-properties above.
         // Port: the blackboard is shared, since a host swapping a character's brain hands the old brain's blackboard to

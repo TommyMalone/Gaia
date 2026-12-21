@@ -166,4 +166,9 @@ namespace Gaia::Core::Services::Random
     {
         return (value << count) | (value >> (32 - count));
     }
+
+    Xoshiro128RandomSource* Xoshiro128RandomSource::AsXoshiro128RandomSource()
+    {
+        return this;
+    }
 }

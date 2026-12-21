@@ -2,6 +2,8 @@
 
 namespace Gaia::Core::Services::Random
 {
+    class Xoshiro128RandomSource;
+
     /// <summary>Supplies the random values needed throughout Gaia. A roll is one value taken from the source.</summary>
     /// <remarks>The source is injected rather than accessed statically, so that tests can substitute a deterministic source.</remarks>
     /// <seealso>"Modular AI", Section 8.4.4.6</seealso>
@@ -37,5 +39,13 @@ namespace Gaia::Core::Services::Random
         /// <returns>A value at or above minInclusive and below maxExclusive.</returns>
         /// <exception cref="GAIA_ASSERT">minInclusive is above maxExclusive.</exception>
         virtual int NextInt(int minInclusive, int maxExclusive) = 0;
+
+        // Internal to the library.
+        // Port only: the type test C# writes as randomSource is Xoshiro128RandomSource. The port has no RTTI, so this
+        // answers null and Xoshiro128RandomSource overrides it to answer itself.
+        virtual Xoshiro128RandomSource* AsXoshiro128RandomSource()
+        {
+            return nullptr;
+        }
     };
 }
