@@ -1,5 +1,7 @@
 #include "Considerations/ConsiderationSet.h"
 
+#include "Considerations/GroupConsiderationBase.h"
+#include "Considerations/TuningConsideration.h"
 #include "Porting/GaiaAssert.h"
 #include "Porting/Numbers.h"
 
@@ -108,9 +110,11 @@ namespace Gaia::Core::Considerations
             added.AttachTo(*_option);
         }
 
-        // Port: C# matches TuningConsideration or a GroupConsiderationBase with HasTuning by type. Groups are not in the
-        // pilot, and HoldsTuning stands in for the type test.
-        if (added.HoldsTuning())
+        // Port: C# tests the type with the pattern consideration is TuningConsideration or GroupConsiderationBase
+        // { HasTuning: true }. The port has no RTTI, and AsTuningConsideration and AsGroupConsiderationBase answer the
+        // type test.
+        if (added.AsTuningConsideration() != nullptr ||
+            (added.AsGroupConsiderationBase() != nullptr && added.AsGroupConsiderationBase()->HasTuning()))
         {
             // Set once and never cleared, since nothing removes a consideration from the set.
             SetHasTuning(true);

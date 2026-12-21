@@ -95,4 +95,20 @@ namespace Gaia::Core::Porting
 
         return std::signbit(second) ? first : second;
     }
+
+    float Min(float first, float second)
+    {
+        // The order of the tests is .NET's own, MathF.Min in System.Private.CoreLib.
+        if (first != second)
+        {
+            if (!std::isnan(first))
+            {
+                return first < second ? first : second;
+            }
+
+            return first;
+        }
+
+        return std::signbit(first) ? first : second;
+    }
 }

@@ -1,0 +1,20 @@
+# Comments reworded or dropped: considerations
+
+Rows for `cpp/PORTING_COMMENTS.md`, from the considerations slice.
+
+| File | Member | C# text | C++ text | Why |
+| --- | --- | --- | --- | --- |
+| Considerations/RankOperator, Considerations/BooleanOperator | `<Enum>Names`, `ToString` | (no member) | Port-only members, each with its own `// Port only:` comment. | C++ cannot list an enum's names; the table is the one place a new value is added. |
+| Considerations/ConsiderationBase, ConsiderationSet, TuningConsideration | `HoldsTuning` | (no member) | Replaced: the pilot's row for `HoldsTuning` is superseded. `AsTuningConsideration` and `AsGroupConsiderationBase` are port-only members with their own comments, and the `// Port:` line in `ConsiderationSet.Add` now names the C# pattern and the two members. | Groups exist now, and the type test is written as the C# writes it. |
+| Considerations/GroupConsiderationBase | `Considerations` remarks | "A foreach over this list allocates a boxed enumerator each time it runs and an indexed for does not, so a group or a host that reads it every cycle loops by index." | "A loop over this list allocates nothing, whether by index or by a range for, so a group or a host that reads it every cycle may use either." | A C++ range for over a vector allocates nothing. The same rewording as `OptionBase.Considerations`. |
+| Considerations/GroupConsiderationBase, GroupConsideration | the constructor taking considerations | (summary only) | Adds `<remarks>Port: the group owns the considerations from here on.</remarks>` | Ownership rule. |
+| Tests Helpers/RecordingGroupConsideration | the constructor taking considerations | (summary only) | Adds `<remarks>Port: the group owns the considerations from here on.</remarks>` | Ownership rule. |
+| Tests Considerations/GroupConsiderationSpec | `GroupOf` | (summary only) | Adds `<remarks>Port: the group owns the considerations, and the caller owns the group.</remarks>` | Ownership rule. |
+| Tests Considerations/GroupConsiderationSpec | fixture fields `_firstInner`, `_secondInner` | (no comment) | "Port: the group owns the two stubs, and the fixture keeps a pointer to each to read and set it." | Ownership rule. |
+| Tests Considerations/GroupConsiderationSpec | `TakesTheLowestRankUnderMin`, `AddsTheRanksUnderSum`, `AddsOnlyTheRanksOfTheConsiderationsThatAllowUnderOr` | (no comment) | "Port: the fixture's two stubs belong to _group, and a consideration has one owner, so this group holds two stubs of its own that report what the fixture's report." | One object cannot be owned by two groups. |
+| Tests Considerations/GroupConsiderationSpec | the three `[TestCase]` tests | (no comment) | "Port: the C# method's body, run once for each of its [TestCase] rows below. No row reads the fixture." | Says how the rows are run. |
+| Tests Considerations/GroupConsiderationBaseSpec | `CalculatesWhatItHoldsBeforeAskingHowToCombine` | (no comment) | "Port: the group owns what it holds, and the test keeps a pointer to read it." | Ownership rule. |
+| Tests Options/OptionBaseSpec | `TellsTheConsiderationsInsideAGroupWhichOptionTheyBelongTo` | (no comment) | "Port: the group owns the inner consideration and the option owns the group, so the test keeps a pointer to each." | Ownership rule. |
+| Tests Options/ConsiderationAndActionOptionSpec | `CountsATuningInAGroupBuiltInCode`, `CountsATuningInsideAGroupAGameDerives` | (no comment) | "Port: a DualUtilityReasoner stands in for the C#'s RuleBasedReasoner, which is not in this slice. Both take Enable from ReasonerBase, which is what supplies the default." | RuleBasedReasoner is another agent's slice. |
+| Tests Integration/AllocationSpec | class `// Port:` block | "...The monitor, PauseAction, the regions and the groups are not in the pilot..." | "...The monitor, PauseAction and the regions are not in the pilot..." | The groups are ported now. |
+| Porting/Numbers | `Min` | (no C# twin) | Its own summary, beside `Max`'s. | New support function for `MathF.Min`. |

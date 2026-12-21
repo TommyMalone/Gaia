@@ -9,6 +9,10 @@ namespace Gaia::Core::Options
 
 namespace Gaia::Core::Considerations
 {
+    // Port only: the two types the type tests below answer, declared here since each derives this class.
+    class GroupConsiderationBase;
+    class TuningConsideration;
+
     /// <summary>
     ///     One thing an option takes into account. Each cycle a consideration looks at the situation and reports an
     ///     addend, a multiplier and a rank as its <see cref="WeightValues" />, and what holds it, the option's
@@ -110,10 +114,14 @@ namespace Gaia::Core::Considerations
 
     public:
         // Internal to the library.
-        // Port only: whether this is a TuningConsideration, which ConsiderationSet.Add learns in C# with a type pattern.
-        // The port has no RTTI, so TuningConsideration overrides this to answer true. Group considerations are not in the
-        // pilot.
-        virtual bool HoldsTuning() const;
+        // Port only: the type test C# writes as consideration is TuningConsideration. The port has no RTTI, so this
+        // answers null and TuningConsideration overrides it to answer itself.
+        virtual const TuningConsideration* AsTuningConsideration() const;
+
+        // Internal to the library.
+        // Port only: the type test C# writes as consideration is GroupConsiderationBase. The port has no RTTI, so this
+        // answers null and GroupConsiderationBase overrides it to answer itself.
+        virtual const GroupConsiderationBase* AsGroupConsiderationBase() const;
 
     private:
         // Backing fields of the auto-properties above.

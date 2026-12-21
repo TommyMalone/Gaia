@@ -3,6 +3,8 @@
 #include <Blackboards/BrainBlackboard.h>
 #include <Considerations/BooleanVariableConsideration.h>
 #include <Considerations/FloatVariableConsideration.h>
+#include <Considerations/IntVariableConsideration.h>
+#include <Considerations/StringVariableConsideration.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/RecordingWeightFunction.h>
 #include <Helpers/SpecSupport.h>
@@ -77,7 +79,20 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(consideration.GetWeights() == _reportedWeights);
         }
 
-        // Skipped: ReadsAnIntAndHandsItAlong, which covers only IntVariableConsideration, not in the pilot.
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "ReadsAnIntAndHandsItAlong")
+        {
+            _blackboard->SetInt("Hunger", 7);
+
+            IntVariableConsideration consideration;
+            consideration.SetDataStore(_blackboard.get());
+            consideration.SetVariableName("Hunger");
+            consideration.SetWeightFunction(std::move(_ownedWeightFunction));
+
+            consideration.Calculate();
+
+            CHECK(_weightFunction->GetLastInt() == 7);
+            CHECK(consideration.GetWeights() == _reportedWeights);
+        }
 
         TEST_CASE_FIXTURE(VariableConsiderationSpec, "ReadsAFloatAndHandsItAlong")
         {
@@ -94,7 +109,20 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(consideration.GetWeights() == _reportedWeights);
         }
 
-        // Skipped: ReadsAStringAndHandsItAlong, which covers only StringVariableConsideration, not in the pilot.
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "ReadsAStringAndHandsItAlong")
+        {
+            _blackboard->SetString("Side", "Enemy");
+
+            StringVariableConsideration consideration;
+            consideration.SetDataStore(_blackboard.get());
+            consideration.SetVariableName("Side");
+            consideration.SetWeightFunction(std::move(_ownedWeightFunction));
+
+            consideration.Calculate();
+
+            CHECK(_weightFunction->GetLastString().GetText() == "Enemy");
+            CHECK(consideration.GetWeights() == _reportedWeights);
+        }
 
         TEST_CASE_FIXTURE(VariableConsiderationSpec, "ReportsItsMissingValuesWhenTheStoreHasNothingUnderThatName")
         {

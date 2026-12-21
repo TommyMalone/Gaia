@@ -71,8 +71,13 @@ namespace Gaia::Core::Considerations
     {
     }
 
-    bool ConsiderationBase::HoldsTuning() const
+    const TuningConsideration* ConsiderationBase::AsTuningConsideration() const
     {
-        return false;
+        return nullptr;
+    }
+
+    const GroupConsiderationBase* ConsiderationBase::AsGroupConsiderationBase() const
+    {
+        return nullptr;
     }
 }
