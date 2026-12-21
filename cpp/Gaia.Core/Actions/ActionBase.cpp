@@ -81,4 +81,9 @@ namespace Gaia::Core::Actions
     void ActionBase::OnUpdate()
     {
     }
+
+    SubreasonerAction* ActionBase::AsSubreasonerAction()
+    {
+        return nullptr;
+    }
 }

@@ -1,6 +1,7 @@
 #include <doctest.h>
 
 #include <Actions/ActionBase.h>
+#include <Actions/SubreasonerAction.h>
 #include <Considerations/ConsiderationBase.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
@@ -8,9 +9,11 @@
 #include <Helpers/StubConsideration.h>
 #include <Helpers/StubOption.h>
 #include <Options/OptionBase.h>
+#include <Reasoners/RuleBasedReasoner.h>
 #include <Reasoners/SequenceReasoner.h>
 #include <WeightFunctions/WeightValues.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -20,6 +23,7 @@ namespace Gaia::Core::Tests::Reasoners
 {
     using namespace Gaia::Core::Reasoners;
     using Gaia::Core::Actions::ActionBase;
+    using Gaia::Core::Actions::SubreasonerAction;
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::WeightFunctions::WeightValues;
     using Helpers::MakeOwnedList;
@@ -305,6 +309,49 @@ namespace Gaia::Core::Tests::Reasoners
                           "an abandoned run is not a finished one, being enabled again starts it over");
         }
 
-        // Skipped: HoldsItsStepThroughATransientVeto, which needs SubreasonerAction, ported in the next commit.
+        TEST_CASE_FIXTURE(SequenceReasonerSpec, "HoldsItsStepThroughATransientVeto")
+        {
+            // One cycle in which the nested RuleBasedReasoner has nothing eligible must hold the sequence at the fight step
+            // rather than read as that step completing. With nothing selected, the nested reasoner has no selected option
+            // to be done, so under its default rule the SubreasonerAction holding it is not done and the sequence stays
+            // on that step.
+            auto nested = std::make_unique<RuleBasedReasoner>();
+            auto ownedNestedGate = std::make_unique<StubConsideration>(WeightValues::Neutral);
+            StubConsideration& nestedGate = *ownedNestedGate;
+            auto nestedAction = std::make_unique<RecordAction>("Nested.Work", *_executed, false);
+            auto nestedOption = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(std::move(ownedNestedGate)),
+                                                             MakeOwnedList<ActionBase>(std::move(nestedAction)));
+            nested->AddOption(std::move(nestedOption));
+
+            auto fightStep = std::make_unique<SubreasonerAction>(std::move(nested));
+            auto fightOption = std::make_unique<StubOption>(
+                MakeOwnedList<ConsiderationBase>(std::make_unique<StubConsideration>(WeightValues::Neutral)),
+                MakeOwnedList<ActionBase>(std::move(fightStep)));
+
+            auto lootAction = std::make_unique<RecordAction>("Loot", *_executed, false);
+            auto lootOption = std::make_unique<StubOption>(
+                MakeOwnedList<ConsiderationBase>(std::make_unique<StubConsideration>(WeightValues::Neutral)),
+                MakeOwnedList<ActionBase>(std::move(lootAction)));
+
+            SequenceReasoner sequence;
+            sequence.AddOption(std::move(fightOption));
+            sequence.AddOption(std::move(lootOption));
+            sequence.Enable();
+
+            sequence.Update();
+
+            nestedGate.Veto();
+            sequence.Update();
+
+            nestedGate.Set(WeightValues::Neutral);
+            sequence.Update();
+
+            CHECK_MESSAGE(std::none_of(_executed->begin(), _executed->end(),
+                                       [](const std::string& entry) { return entry == "Loot.Select"; }),
+                          "the cycle with nothing eligible did not advance the sequence past the fight");
+            CHECK_MESSAGE(std::count_if(_executed->begin(), _executed->end(),
+                                        [](const std::string& entry) { return entry == "Nested.Work.Select"; }) == 2,
+                          "the nested work resumed once something was eligible again");
+        }
     }
 }
