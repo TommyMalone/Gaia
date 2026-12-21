@@ -3,6 +3,10 @@
 #include <string_view>
 #include <unordered_map>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Strings/AiString.h"
 #include "WeightFunctions/WeightFunctionBase.h"
 #include "WeightFunctions/WeightValues.h"
@@ -21,18 +25,26 @@ namespace Gaia::Core::WeightFunctions
     class StringWeightFunction final : public WeightFunctionBase
     {
     private:
-        // Pending loading: EntryBuilder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: TextAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: Builder.
+        static const Factories::DescriptionBuilder& EntryBuilder();
 
-        // Pending loading: EntrySlot.
+        static const Factories::AttributeDescription& TextAttribute();
 
-        // Pending loading: DefaultSlot.
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::SlotDescription& EntrySlot();
+
+        static const Factories::SlotDescription& DefaultSlot();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         std::unordered_map<Strings::AiString, WeightValues> _entries;
@@ -61,7 +73,8 @@ namespace Gaia::Core::WeightFunctions
         void AddEntry(Strings::AiString value, WeightValues weights);
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
     public:
         /// <inheritdoc />

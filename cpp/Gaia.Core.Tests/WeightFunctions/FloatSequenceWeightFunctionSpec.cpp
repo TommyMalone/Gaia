@@ -1,6 +1,8 @@
 #include <doctest.h>
 
+#include <Factories/AiCreationData.h>
 #include <Helpers/AssertRecorder.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Services/Random/FixedRandomSource.h>
@@ -9,13 +11,19 @@
 #include <WeightFunctions/FloatSequenceWeightFunction.h>
 
 #include <memory>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace Gaia::Core::Tests::WeightFunctions
 {
     using namespace Gaia::Core::WeightFunctions;
     using Gaia::Core::Services::Random::FixedRandomSource;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
+    using Gaia::Core::Factories::AiCreationData;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="FloatSequenceWeightFunction" />.</summary>
     class FloatSequenceWeightFunctionSpec
@@ -216,28 +224,258 @@ namespace Gaia::Core::Tests::WeightFunctions
             CHECK(_randomizedEntry->IsRandomized() == true);
         }
 
-        // Skipped: LoadsItsEntriesAndDefaultInOrder, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "LoadsItsEntriesAndDefaultInOrder")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry Threshold=\"50\" Multiplier=\"0\"/>\n"
+                                                 "    <Entry Threshold=\"300\" Addend=\"1\"/>\n"
+                                                 "    <Default Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: RollsALoadedEntryAsItLoads, which covers only Init, loading from a file.
+            FloatSequenceWeightFunction loaded;
 
-        // Skipped: RefusesRerollOnSelectOnAFixedThreshold, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK_MESSAGE(loaded.CalculateFloat(40.0f) == WeightValues::Vetoed, "below the first threshold");
+            CHECK_MESSAGE(loaded.CalculateFloat(100.0f) == WeightValues(1.0f, 1.0f, WeightValues::NoRank),
+                          "between the thresholds");
+            CHECK_MESSAGE(loaded.CalculateFloat(400.0f) == WeightValues::Vetoed, "above both, the default");
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Skipped: RefusesARerollOnSelectThatIsNotABoolean, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RollsALoadedEntryAsItLoads")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"10\" ThresholdMax=\"20\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            FixedRandomSource halfRoll(0.5f);
+            creationData.SetRandomSource(halfRoll);
 
-        // Skipped: LoadsAnEntryThatHoldsItsFirstRoll, which covers only Init, loading from a file.
+            FloatSequenceWeightFunction loaded;
 
-        // Skipped: RerollsALoadedRangeOnSelectUnlessToldNotTo, which covers only Init, loading from a file.
+            // A roll of 0.5 lands the threshold at 15, between the loaded 10 and 20, before any selection.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.CalculateFloat(14.0f) == WeightValues::Vetoed);
+            CHECK(loaded.CalculateFloat(16.0f) == WeightValues::Neutral);
+        }
 
-        // Skipped: RefusesAnEntryMixingItsThresholdForms, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesRerollOnSelectOnAFixedThreshold")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry Threshold=\"50\" RerollOnSelect=\"false\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: RefusesAnEntryWithNoThresholdOrHalfARange, which covers only Init, loading from a file.
+            FloatSequenceWeightFunction loaded;
 
-        // Skipped: RefusesAnEntryOutOfOrder, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == false);
+            CHECK_MESSAGE((_logSink->GetEntries() ==
+                           StringList{
+                               "Error guard.xml Line 2, the Entry element sets RerollOnSelect on a fixed threshold",
+                           }),
+                          "a fixed entry has nothing to reroll");
+        }
 
-        // Skipped: RefusesAnEntryThatStartsInsideTheRolledRangeBeforeIt, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesARerollOnSelectThatIsNotABoolean")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"10\" ThresholdMax=\"20\" RerollOnSelect=\"sometimes\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: LoadsAnEntryStartingWhereTheRangeBeforeItEnds, which covers only Init, loading from a file.
+            FloatSequenceWeightFunction loaded;
 
-        // Skipped: RefusesARangeWhoseMaximumIsBelowItsMinimum, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Entry element's RerollOnSelect is not true or false, it reads \"sometimes\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "LoadsAnEntryThatHoldsItsFirstRoll")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"10\" ThresholdMax=\"20\" RerollOnSelect=\"false\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            FixedRandomSource halfRoll(0.5f);
+            creationData.SetRandomSource(halfRoll);
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+
+            // Loading rolled the threshold to 15. A selection under a source that would roll 19 leaves it there.
+            FixedRandomSource highRoll(0.9f);
+            loaded.SetRandomSource(highRoll);
+            loaded.Select();
+
+            CHECK(loaded.CalculateFloat(14.0f) == WeightValues::Vetoed);
+            CHECK_MESSAGE(loaded.CalculateFloat(16.0f) == WeightValues::Neutral, "the entry held 15");
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RerollsALoadedRangeOnSelectUnlessToldNotTo")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"10\" ThresholdMax=\"20\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            FixedRandomSource halfRoll(0.5f);
+            creationData.SetRandomSource(halfRoll);
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+
+            // Loading rolled the threshold to 15. The entry writes no RerollOnSelect, so a selection under a source of 0.9
+            // rolls it again, to 19.
+            FixedRandomSource highRoll(0.9f);
+            loaded.SetRandomSource(highRoll);
+            loaded.Select();
+
+            CHECK_MESSAGE(loaded.CalculateFloat(18.5f) == WeightValues::Vetoed, "the entry rolled 19");
+            CHECK(loaded.CalculateFloat(19.5f) == WeightValues::Neutral);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesAnEntryMixingItsThresholdForms")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry Threshold=\"50\" ThresholdMin=\"10\" ThresholdMax=\"20\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Entry element mixes Threshold with ThresholdMin and ThresholdMax",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesAnEntryWithNoThresholdOrHalfARange")
+        {
+            // Port: the C# array of (string entry, string missingAttribute) tuples is an array of pairs.
+            const std::pair<std::string_view, std::string_view> cases[] = {
+                {"<Entry Multiplier=\"0\"/>", "Threshold"},
+                {"<Entry ThresholdMin=\"10\" Multiplier=\"0\"/>", "ThresholdMax"},
+                {"<Entry ThresholdMax=\"20\" Multiplier=\"0\"/>", "ThresholdMin"},
+            };
+
+            for (const auto& [entry, missingAttribute] : cases)
+            {
+                RecordingLogSink logSink;
+                std::string snippet =
+                    "<WeightFunction Type=\"FloatSequence\">\n    " + std::string(entry) + "\n</WeightFunction>";
+                // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points
+                // at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                FloatSequenceWeightFunction loaded;
+
+                CHECK_MESSAGE(loaded.Init(creationData) == false, std::string(entry));
+                CHECK_MESSAGE((logSink.GetEntries() ==
+                               StringList{
+                                   "Error guard.xml Line 2, the Entry element has no " + std::string(missingAttribute) +
+                                       " attribute",
+                               }),
+                              std::string(entry));
+            }
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesAnEntryOutOfOrder")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry Threshold=\"300\" Addend=\"1\"/>\n"
+                                                 "    <Entry Threshold=\"50\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 3, the Entry element is out of order, it starts at 50 and the entry before it reaches 300",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesAnEntryThatStartsInsideTheRolledRangeBeforeIt")
+        {
+            // A source of 0 rolls the range to 10, so 15 starts above the rolled threshold and inside the range. A check
+            // against the rolled threshold would pass the entry on to AddEntry, which asserts.
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"10\" ThresholdMax=\"20\" Multiplier=\"0\"/>\n"
+                                                 "    <Entry Threshold=\"15\" Addend=\"1\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            FixedRandomSource zeroRoll(0.0f);
+            creationData.SetRandomSource(zeroRoll);
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 3, the Entry element is out of order, it starts at 15 and the entry before it reaches 20",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "LoadsAnEntryStartingWhereTheRangeBeforeItEnds")
+        {
+            // Bands that touch are what a designer writes, each starting where the one before it ends.
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"10\" ThresholdMax=\"20\" Multiplier=\"0\"/>\n"
+                                                 "    <Entry Threshold=\"20\" Addend=\"1\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(FloatSequenceWeightFunctionSpec, "RefusesARangeWhoseMaximumIsBelowItsMinimum")
+        {
+            constexpr std::string_view snippet = "<WeightFunction Type=\"FloatSequence\">\n"
+                                                 "    <Entry ThresholdMin=\"20\" ThresholdMax=\"10\" Multiplier=\"0\"/>\n"
+                                                 "</WeightFunction>";
+            // Port: the creation data lives in the parsed snippet, beside the node and the factory set it points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            FloatSequenceWeightFunction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Entry element's ThresholdMax 10 is below its ThresholdMin 20",
+                  });
+        }
     }
 }

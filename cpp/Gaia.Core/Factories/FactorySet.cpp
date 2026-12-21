@@ -18,6 +18,11 @@
 #include "Targets/ByNameTarget.h"
 #include "Targets/PositionTarget.h"
 #include "Targets/SelfTarget.h"
+#include "WeightFunctions/BooleanWeightFunction.h"
+#include "WeightFunctions/ConstantWeightFunction.h"
+#include "WeightFunctions/CurveWeightFunction.h"
+#include "WeightFunctions/FloatSequenceWeightFunction.h"
+#include "WeightFunctions/StringWeightFunction.h"
 
 namespace Gaia::Core::Factories
 {
@@ -28,6 +33,11 @@ namespace Gaia::Core::Factories
     using Reasoners::ReasonerBase;
     using Regions::RegionBase;
     using Targets::TargetBase;
+    using WeightFunctions::BooleanWeightFunction;
+    using WeightFunctions::ConstantWeightFunction;
+    using WeightFunctions::CurveWeightFunction;
+    using WeightFunctions::FloatSequenceWeightFunction;
+    using WeightFunctions::StringWeightFunction;
     using WeightFunctions::WeightFunctionBase;
 
     FactorySet::FactorySet()
@@ -108,11 +118,26 @@ namespace Gaia::Core::Factories
             []() -> std::unique_ptr<TargetBase> { return std::make_unique<Targets::SelfTarget>(); },
             Targets::SelfTarget::Description());
 
-        // Pending loading: ConstantWeightFunction registration.
-        // Pending loading: BooleanWeightFunction registration.
-        // Pending loading: StringWeightFunction registration.
-        // Pending loading: FloatSequenceWeightFunction registration.
-        // Pending loading: CurveWeightFunction registration.
+        GetWeightFunctions().Register(
+            "Constant",
+            []() -> std::unique_ptr<WeightFunctionBase> { return std::make_unique<ConstantWeightFunction>(); },
+            ConstantWeightFunction::Description());
+        GetWeightFunctions().Register(
+            "Boolean",
+            []() -> std::unique_ptr<WeightFunctionBase> { return std::make_unique<BooleanWeightFunction>(); },
+            BooleanWeightFunction::Description());
+        GetWeightFunctions().Register(
+            "String",
+            []() -> std::unique_ptr<WeightFunctionBase> { return std::make_unique<StringWeightFunction>(); },
+            StringWeightFunction::Description());
+        GetWeightFunctions().Register(
+            "FloatSequence",
+            []() -> std::unique_ptr<WeightFunctionBase> { return std::make_unique<FloatSequenceWeightFunction>(); },
+            FloatSequenceWeightFunction::Description());
+        GetWeightFunctions().Register(
+            "Curve",
+            []() -> std::unique_ptr<WeightFunctionBase> { return std::make_unique<CurveWeightFunction>(); },
+            CurveWeightFunction::Description());
     }
 
     ComponentFactory<ActionBase>& FactorySet::GetActions()
