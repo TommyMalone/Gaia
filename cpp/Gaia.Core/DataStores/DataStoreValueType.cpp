@@ -4,24 +4,12 @@ namespace Gaia::Core::DataStores
 {
     std::string_view ToString(DataStoreValueType value)
     {
-        switch (value)
+        for (const Porting::EnumerationEntry<DataStoreValueType>& entry : DataStoreValueTypeNames)
         {
-            case DataStoreValueType::Bool:
-                return "Bool";
-            case DataStoreValueType::Int:
-                return "Int";
-            case DataStoreValueType::Float:
-                return "Float";
-            case DataStoreValueType::String:
-                return "String";
-            case DataStoreValueType::Vector3:
-                return "Vector3";
-            case DataStoreValueType::Rotation:
-                return "Rotation";
-            case DataStoreValueType::Entity:
-                return "Entity";
-            case DataStoreValueType::EntityList:
-                return "EntityList";
+            if (entry.Value == value)
+            {
+                return entry.Name;
+            }
         }
 
         return "";

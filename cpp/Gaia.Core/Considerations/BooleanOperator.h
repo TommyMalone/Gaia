@@ -49,6 +49,13 @@ namespace Gaia::Core::Considerations
         {BooleanOperator::Not, "Not"},
     }};
 
+    // Port only: DescribeEnumeration(BooleanOperator), what C# reflection tells about the enum, found by
+    // argument-dependent lookup where EnumerationTable reads it.
+    constexpr Porting::EnumerationDefinition<BooleanOperator, 3> DescribeEnumeration(BooleanOperator)
+    {
+        return {"BooleanOperator", false, BooleanOperatorNames};
+    }
+
     // Port only: ToString(BooleanOperator), the name C# prints for an enum value.
     std::string_view ToString(BooleanOperator value);
 }

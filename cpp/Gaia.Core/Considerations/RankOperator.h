@@ -40,6 +40,13 @@ namespace Gaia::Core::Considerations
         {RankOperator::Sum, "Sum"},
     }};
 
+    // Port only: DescribeEnumeration(RankOperator), what C# reflection tells about the enum, found by
+    // argument-dependent lookup where EnumerationTable reads it.
+    constexpr Porting::EnumerationDefinition<RankOperator, 3> DescribeEnumeration(RankOperator)
+    {
+        return {"RankOperator", false, RankOperatorNames};
+    }
+
     // Port only: ToString(RankOperator), the name C# prints for an enum value.
     std::string_view ToString(RankOperator value);
 }

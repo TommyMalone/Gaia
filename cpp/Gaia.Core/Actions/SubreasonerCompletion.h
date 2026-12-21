@@ -1,6 +1,9 @@
 #pragma once
 
+#include <array>
 #include <string_view>
+
+#include "Porting/EnumerationEntry.h"
 
 namespace Gaia::Core::Actions
 {
@@ -26,6 +29,21 @@ namespace Gaia::Core::Actions
         /// </summary>
         ReasonerDone,
     };
+
+    // Port only: SubreasonerCompletionNames, every value of SubreasonerCompletion with the name C# gives it, in
+    // declaration order. The one place a new value is added, read by ToString and by EnumerationTable.
+    inline constexpr std::array<Porting::EnumerationEntry<SubreasonerCompletion>, 3> SubreasonerCompletionNames{{
+        {SubreasonerCompletion::SelectedOptionDone, "SelectedOptionDone"},
+        {SubreasonerCompletion::NothingEligible, "NothingEligible"},
+        {SubreasonerCompletion::ReasonerDone, "ReasonerDone"},
+    }};
+
+    // Port only: DescribeEnumeration(SubreasonerCompletion), what C# reflection tells about the enum, found by
+    // argument-dependent lookup where EnumerationTable reads it.
+    constexpr Porting::EnumerationDefinition<SubreasonerCompletion, 3> DescribeEnumeration(SubreasonerCompletion)
+    {
+        return {"SubreasonerCompletion", false, SubreasonerCompletionNames};
+    }
 
     // Port only: ToString(SubreasonerCompletion), the name C# prints for an enum value.
     std::string_view ToString(SubreasonerCompletion value);

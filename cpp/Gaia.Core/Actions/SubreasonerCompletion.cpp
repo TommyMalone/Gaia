@@ -4,14 +4,12 @@ namespace Gaia::Core::Actions
 {
     std::string_view ToString(SubreasonerCompletion value)
     {
-        switch (value)
+        for (const Porting::EnumerationEntry<SubreasonerCompletion>& entry : SubreasonerCompletionNames)
         {
-            case SubreasonerCompletion::SelectedOptionDone:
-                return "SelectedOptionDone";
-            case SubreasonerCompletion::NothingEligible:
-                return "NothingEligible";
-            case SubreasonerCompletion::ReasonerDone:
-                return "ReasonerDone";
+            if (entry.Value == value)
+            {
+                return entry.Name;
+            }
         }
 
         return "";

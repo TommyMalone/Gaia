@@ -4,14 +4,12 @@ namespace Gaia::Core::Services::Log
 {
     std::string_view ToString(LogSeverity value)
     {
-        switch (value)
+        for (const Porting::EnumerationEntry<LogSeverity>& entry : LogSeverityNames)
         {
-            case LogSeverity::Message:
-                return "Message";
-            case LogSeverity::Warning:
-                return "Warning";
-            case LogSeverity::Error:
-                return "Error";
+            if (entry.Value == value)
+            {
+                return entry.Name;
+            }
         }
 
         return "";
