@@ -98,6 +98,12 @@ namespace Gaia::Core::Tests::Considerations
         SelfTarget* _selfTarget = nullptr;
         PositionTarget* _positionTarget = nullptr;
 
+        // Port only: the entity, list and store WorksWithAByNameTargetAtEitherEnd makes, owned here and declared before
+        // the consideration, whose target refers to them.
+        std::unique_ptr<StubEntity> _lookout;
+        std::vector<EntityBase*> _contacts;
+        std::unique_ptr<StubDataStore> _store;
+
         std::unique_ptr<DistanceConsideration> _consideration;
     };
 
@@ -186,11 +192,16 @@ namespace Gaia::Core::Tests::Considerations
         {
             // The end that tracks a contact is a ByNameTarget on the contact list, since a ByNameTarget is the one target
             // that finds an entity in a list.
-            StubEntity lookout("Lookout");
+            // Port only: the entity, list and store the C# makes as locals are the fixture's, named here as the C# names
+            // them, since the consideration's target only refers to them.
+            _lookout = std::make_unique<StubEntity>("Lookout");
+            StubEntity& lookout = *_lookout;
             lookout.SetPosition(Vector3(0.0f, 0.0f, 50.0f));
-            std::vector<EntityBase*> contacts = {&lookout};
+            _contacts = {&lookout};
+            std::vector<EntityBase*>& contacts = _contacts;
 
-            StubDataStore store;
+            _store = std::make_unique<StubDataStore>();
+            StubDataStore& store = *_store;
             store.SetEntityList("Contacts", contacts);
 
             auto lookoutTarget = std::make_unique<ByNameTarget>();

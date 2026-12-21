@@ -7,7 +7,9 @@
 #include <Blackboards/BrainBlackboard.h>
 #include <DataStores/DataStoreBase.h>
 #include <DataStores/DataStoreEntry.h>
+#include <DataStores/DataStoreValueType.h>
 #include <Entities/EntityBase.h>
+#include <Porting/EnumerationNames.h>
 #include <Services/Log/ILogSink.h>
 #include <Spatial/Rotation.h>
 #include <Spatial/Vector3.h>
@@ -58,14 +60,13 @@ namespace Gaia::Core::Tests::DataStores
 
     protected:
         /// <summary>
-        ///     Every kind a store holds, written out since C++ cannot read the kinds from the enumeration. Write and TryRead
-        ///     below name each kind, so a kind added later fails the tests that walk the kinds until all three learn it.
+        ///     Every kind a store holds, read from the enumeration. Write and TryRead below name each kind, so a kind added
+        ///     later fails the tests that walk the kinds until both learn it.
         /// </summary>
-        static constexpr DataStoreValueType ValueTypes[] = {
-            DataStoreValueType::Bool,     DataStoreValueType::Int,    DataStoreValueType::Float,
-            DataStoreValueType::String,   DataStoreValueType::Vector3, DataStoreValueType::Rotation,
-            DataStoreValueType::Entity,   DataStoreValueType::EntityList,
-        };
+        // Port: Enum.GetValues is Porting::GetEnumValues over the enum's table of names, a constexpr table set before any
+        // code runs, so a kind added to the enumeration and its table is walked here too.
+        static inline const std::vector<DataStoreValueType> ValueTypes =
+            Gaia::Core::Porting::GetEnumValues(DescribeEnumeration(DataStoreValueType()));
 
         std::unique_ptr<StubDataStore> _dataStore;
         std::unique_ptr<StubEntity> _guard;
