@@ -1,4 +1,5 @@
 # parse_bool: ValueParsing.TryParseBool, true or false compared with StringComparison.OrdinalIgnoreCase, written by cpp/Reference/DotNetValues.
+# lines: 34 by hand, 1000 random
 hand.0	true	=	1	1
 hand.1	True	=	1	1
 hand.2	TRUE	=	1	1

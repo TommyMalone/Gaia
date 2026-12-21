@@ -2,8 +2,7 @@
 // a .NET library call, it reads what cpp/Reference/DotNetValues wrote .NET 10 giving, computes the same values with
 // the port's own code, and requires every line to come out the same.
 //
-// An item is one test here, one function in DotNetValues and one file under Golden/values. A line may differ only if
-// it is listed by name below under the limit it shows, and then only in the way that limit allows.
+// An item is one test here, one function in DotNetValues and one file under Golden/values. Every line must match.
 
 #include <doctest.h>
 
@@ -104,6 +103,19 @@ namespace Gaia::Core::Tests::Porting
             "a", "A", "z", "Z", "m", "M", "\xC3\xA9", "\xC3\x89", "\xC3\xBE", "\xC3\x9E", "\xC3\xA0", "\xC3\x80",
             "\xC3\xB6", "\xC3\x96", "\xC3\x9F", "\xC3\x9F", "\xC3\xBF", "\xC3\xBF", "\xC3\x97", "\xC3\x97", "1", "1",
             " ", " ", "\xC2\xB5", "\xC2\xB5", "\xE6\x97\xA5", "\xE6\x97\xA5", "\xC3", "\xC3", "\xFF", "\xFF",
+        };
+
+        /// <summary>The letters whose mappings are unusual, case partners in pairs, as in DotNetValues.</summary>
+        const std::vector<std::string> WideCaseTokens = {
+            "\xC4\xB0", "i", "\xC4\xB1", "I", "\xC5\xBF", "s", "\xC5\xBF", "S", "\xC2\xB5", "\xCE\xBC", "\xC2\xB5",
+            "\xCE\x9C", "\xC3\xBF", "\xC5\xB8", "\xE2\x84\xAA", "k", "\xE2\x84\xAA", "K", "\xE1\xBA\x9E", "\xC3\x9F",
+            "\xCF\x83", "\xCE\xA3", "\xCF\x82", "\xCE\xA3", "\xCF\x82", "\xCF\x83", "\xE1\x8E\xA0", "\xEA\xAD\xB0",
+            "\xF0\x90\x90\x80", "\xF0\x90\x90\xA8", "\xE1\xB2\x90", "\xE1\x83\x90", "\xC7\x85", "\xC7\x86",
+            "\xEA\x9F\x8B", "\xC9\xA4", "\xF0\x90\xB5\x90", "\xF0\x90\xB5\xB0", "\xE2\x84\xA6", "\xCF\x89",
+        };
+
+        constexpr int PartnerOffsets[] = {
+            1, -1, 32, -32, 34, -34, 40, -40, 48, -48, 64, -64, 80, -80, 0xBC0, -0xBC0, 0x1C60, -0x1C60, 0x97D0, -0x97D0,
         };
 
         const std::vector<std::string> HashTokens = {
@@ -261,22 +273,6 @@ namespace Gaia::Core::Tests::Porting
             return text.rfind(prefix, 0) == 0;
         }
 
-        /// <summary>Whether any UTF-16 code unit the text decodes to lies beyond Latin-1.</summary>
-        bool HasUnitBeyondLatin1(std::string_view bytes)
-        {
-            Utf16Reader reader(bytes);
-
-            while (reader.MoveNext())
-            {
-                if (reader.GetCurrent() > 0xFF)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         // How DotNetValues draws each random line's inputs, statement for statement.
 
         std::string RandomFloatText(SplitMix64& random, std::size_t index)
@@ -425,6 +421,75 @@ namespace Gaia::Core::Tests::Porting
             }
 
             return {Field::Text(left), Field::Text(right)};
+        }
+
+        /// <summary>The code point a value counts to, counting past the surrogates.</summary>
+        char32_t SkipSurrogates(std::uint32_t value)
+        {
+            return value < 0xD800 ? value : value + 0x800;
+        }
+
+        /// <summary>
+        ///     A code point that is not a surrogate, in equal shares from the whole range, from the Basic Multilingual
+        ///     Plane, and from U+10400 to U+1E95F.
+        /// </summary>
+        char32_t RandomScalar(SplitMix64& random)
+        {
+            switch (random.Below(3))
+            {
+            case 0:
+                return SkipSurrogates(random.Below(0x110000 - 0x800));
+            case 1:
+                return SkipSurrogates(random.Below(0x10000 - 0x800));
+            default:
+                return 0x10400 + random.Below(0x1E960 - 0x10400);
+            }
+        }
+
+        bool IsScalar(long long value)
+        {
+            return value >= 0 && value <= 0x10FFFF && (value < 0xD800 || value > 0xDFFF);
+        }
+
+        /// <summary>A text of letters from anywhere in Unicode, and beside it the same text, each letter kept or swapped.</summary>
+        Inputs RandomWidePair(SplitMix64& random)
+        {
+            std::uint32_t count = 1 + random.Below(4);
+            std::string left;
+            std::string right;
+
+            for (std::uint32_t position = 0; position < count; position++)
+            {
+                if (random.Below(2) == 0)
+                {
+                    std::size_t token = random.Below(static_cast<std::uint32_t>(WideCaseTokens.size()));
+                    left += WideCaseTokens[token];
+                    right += WideCaseTokens[random.Below(4) == 0 ? token : token ^ 1u];
+                    continue;
+                }
+
+                char32_t scalar = RandomScalar(random);
+                long long partner = static_cast<long long>(scalar) + random.Pick(PartnerOffsets);
+                left += Field::ScalarUtf8(scalar);
+                right += Field::ScalarUtf8(random.Below(4) == 0 || !IsScalar(partner) ? scalar
+                                                                                        : static_cast<char32_t>(partner));
+            }
+
+            return {Field::Text(left), Field::Text(right)};
+        }
+
+        /// <summary>A text of up to eight letters, each one of the unusual letters or a random code point.</summary>
+        std::string RandomWideText(SplitMix64& random)
+        {
+            std::uint32_t count = random.Below(9);
+            std::string text;
+
+            for (std::uint32_t position = 0; position < count; position++)
+            {
+                text += random.Below(2) == 0 ? random.Pick(WideCaseTokens) : Field::ScalarUtf8(RandomScalar(random));
+            }
+
+            return text;
         }
 
         float PickAngle(SplitMix64& random)
@@ -656,6 +721,52 @@ namespace Gaia::Core::Tests::Porting
             return {"Twins", false, TwinsNames};
         }
 
+        /// <summary>
+        ///     Two members whose names differ only in the casing of Greek letters, a final sigma among them. C++ names the
+        ///     enumerators in ASCII, and the table spells them as the C# declares them.
+        /// </summary>
+        enum class GreekTwins
+        {
+            Sofias,
+            Beta,
+            SOFIAS,
+        };
+
+        inline constexpr std::array<EnumerationEntry<GreekTwins>, 3> GreekTwinsNames{{
+            {GreekTwins::Sofias, "\xCF\x83\xCE\xBF\xCF\x86\xCE\xAF\xCE\xB1\xCF\x82"},
+            {GreekTwins::Beta, "Beta"},
+            {GreekTwins::SOFIAS, "\xCE\xA3\xCE\x9F\xCE\xA6\xCE\x8A\xCE\x91\xCE\xA3"},
+        }};
+
+        constexpr EnumerationDefinition<GreekTwins, 3> DescribeEnumeration(GreekTwins)
+        {
+            return {"GreekTwins", false, GreekTwinsNames};
+        }
+
+        /// <summary>
+        ///     Members whose names lowering joins and .NET's ordinal casing keeps apart: the Kelvin sign beside K, and the
+        ///     dotless i beside I. C++ names the enumerators in ASCII, and the table spells them as the C# declares them.
+        /// </summary>
+        enum class Apart
+        {
+            Kelvin,
+            KelvinSign,
+            Int,
+            DotlessInt,
+        };
+
+        inline constexpr std::array<EnumerationEntry<Apart>, 4> ApartNames{{
+            {Apart::Kelvin, "Kelvin"},
+            {Apart::KelvinSign, "\xE2\x84\xAA" "elvin"},
+            {Apart::Int, "Int"},
+            {Apart::DotlessInt, "\xC4\xB1nt"},
+        }};
+
+        constexpr EnumerationDefinition<Apart, 4> DescribeEnumeration(Apart)
+        {
+            return {"Apart", false, ApartNames};
+        }
+
         /// <summary>One member, which the expected names list alone.</summary>
         enum class Lone
         {
@@ -785,6 +896,8 @@ namespace Gaia::Core::Tests::Porting
                 {"Twins", DeclaredComputes<Twins>()},
                 {"Lone", DeclaredComputes<Lone>()},
                 {"Pair", DeclaredComputes<Pair>()},
+                {"GreekTwins", DeclaredComputes<GreekTwins>()},
+                {"Apart", DeclaredComputes<Apart>()},
             };
             return computes;
         }
@@ -807,12 +920,15 @@ namespace Gaia::Core::Tests::Porting
             {"\xC3\x8F", "\xC3\xAF", "\xC3\xBF", "stra\xC3\x9F" "e", "\xC3\x89t\xC3\xA9"},
             {},
             {"", "x"},
+            {"\xCE\xA3\xCE\xBF\xCF\x86\xCE\xAF\xCE\xB1\xCF\x82", "\xE2\x84\xAA" "elvin", "\xC4\xB0nt", "\xE1\x8E\xA0",
+             "\xF0\x90\x90\x80", "\xE1\xB2\x90", "\xC7\x85"},
         };
 
         const std::vector<std::string> ChoiceTokens = {
             "a", "A", "b", "B", "in", "IN", "t", "T", "x", " ", Nul, "\xC5\xBF", "\xC4\xB1", "\xC4\xB0", "\xE2\x84\xAA",
             "\xC3\xAF", "\xC3\x8F", "\xC3\x9F", "\xE1\xBA\x9E", "\xC3\xBF", "\xC5\xB8", "Bool", "bool", "Entity", "List",
-            "stra", "e",
+            "stra", "e", "\xCF\x83", "\xCE\xA3", "\xCF\x82", "\xE1\x8E\xA0", "\xEA\xAD\xB0",
+            "\xF0\x90\x90\x80", "\xF0\x90\x90\xA8", "\xE1\xB2\x90", "\xE1\x83\x90", "elvin", "\xC7\x85", "\xC7\x86",
         };
 
         /// <summary>A code unit that is, half the time, in or beside the surrogates, and otherwise any.</summary>
@@ -1004,7 +1120,7 @@ namespace Gaia::Core::Tests::Porting
             CheckValues(item);
         }
 
-        TEST_CASE("LowersEachCodeUnitAsDotNetDoesWithinItsRecordedLimit")
+        TEST_CASE("LowersEachCodeUnitAsDotNetDoes")
         {
             ValuesItem item;
             item.Name = "lower_invariant";
@@ -1020,28 +1136,17 @@ namespace Gaia::Core::Tests::Porting
 
                 return outputs;
             };
-
-            // The recorded limit: a capital beyond Latin-1 is not lowered. These blocks of 256 code units hold such
-            // capitals, and in them a code unit may differ only by being one, left as it is where .NET lowers it.
-            item.LimitLines = {
-                "block.01", "block.02", "block.03", "block.04", "block.05", "block.10", "block.13", "block.1c",
-                "block.1e", "block.1f", "block.21", "block.24", "block.2c", "block.a6", "block.a7", "block.ff",
-            };
-            item.IsLimitDifference = [](const GoldenLine& line, std::size_t output, const std::string& actual)
-            {
-                std::uint32_t unit = (Field::ToHex(line.Inputs[0]) << 8) | static_cast<std::uint32_t>(output);
-                return unit > 0xFF && actual == Field::Unit(static_cast<char16_t>(unit));
-            };
             CheckValues(item);
         }
 
-        TEST_CASE("ComparesIgnoringCaseAsDotNetDoesWithinItsRecordedLimit")
+        TEST_CASE("ComparesIgnoringCaseAsDotNetDoes")
         {
             ValuesItem item;
             item.Name = "equals_ignore_case";
             item.Seed = 109;
-            item.MinimumRandomLines = 1000;
-            item.Regenerate = [](SplitMix64& random, std::size_t) { return RandomCasePair(random); };
+            item.MinimumRandomLines = 2000;
+            item.Regenerate = [](SplitMix64& random, std::size_t index)
+            { return index < 1000 ? RandomCasePair(random) : RandomWidePair(random); };
             item.Compute = [](const GoldenLine& line)
             {
                 Outputs outputs;
@@ -1058,15 +1163,25 @@ namespace Gaia::Core::Tests::Porting
                     return outputs;
                 }
 
+                // Each input is a code point and its partners, joined by dots, and each output one digit per partner.
                 if (StartsWith(line.Name, "partners."))
                 {
                     for (const std::string& partners : line.Inputs)
                     {
-                        std::string unit = Field::Utf8(static_cast<char16_t>(Field::ToHex(partners.substr(0, 4))));
-                        std::string upper = Field::Utf8(static_cast<char16_t>(Field::ToHex(partners.substr(5, 4))));
-                        std::string lower = Field::Utf8(static_cast<char16_t>(Field::ToHex(partners.substr(10, 4))));
-                        outputs.push_back(Field::Bool(EqualsOrdinalIgnoreCase(unit, upper)) +
-                                          Field::Bool(EqualsOrdinalIgnoreCase(unit, lower)));
+                        std::size_t end = partners.find('.');
+                        std::string scalar = Field::ScalarUtf8(Field::ToHex(partners.substr(0, end)));
+                        std::string digits;
+
+                        while (end != std::string::npos)
+                        {
+                            std::size_t start = end + 1;
+                            end = partners.find('.', start);
+                            std::string partner = Field::ScalarUtf8(Field::ToHex(
+                                partners.substr(start, end == std::string::npos ? std::string::npos : end - start)));
+                            digits += Field::Bool(EqualsOrdinalIgnoreCase(scalar, partner));
+                        }
+
+                        outputs.push_back(digits);
                     }
 
                     return outputs;
@@ -1076,58 +1191,28 @@ namespace Gaia::Core::Tests::Porting
                     EqualsOrdinalIgnoreCase(Field::ToText(line.Inputs[0]), Field::ToText(line.Inputs[1]))));
                 return outputs;
             };
-
-            // The recorded limit: case partners beyond Latin-1 are not matched. A listed line may differ only where .NET
-            // calls two texts equal, the port does not, and a character beyond Latin-1 is involved. The partners lines are
-            // the blocks of 256 code units with such case partners; partners.00 is here for U+00B5 and U+00FF, Latin-1
-            // small letters whose capitals, U+039C and U+0178, lie beyond it. The pairs are U+00FF against U+0178, U+00B5
-            // against U+03BC and U+039C, a Greek word against itself lowered, and U+10400 against U+10428.
-            item.LimitLines = {
-                "partners.00", "partners.01", "partners.02", "partners.03", "partners.04", "partners.05", "partners.10",
-                "partners.13", "partners.1c", "partners.1d", "partners.1e", "partners.1f", "partners.21", "partners.24",
-                "partners.2c", "partners.2d", "partners.a6", "partners.a7", "partners.ab", "partners.ff", "pair.8",
-                "pair.9", "pair.10", "pair.16", "pair.17",
-            };
-            item.IsLimitDifference = [](const GoldenLine& line, std::size_t output, const std::string& actual)
-            {
-                if (StartsWith(line.Name, "partners."))
-                {
-                    const std::string& partners = line.Inputs[output];
-                    std::uint32_t unit = Field::ToHex(partners.substr(0, 4));
-                    std::uint32_t upper = Field::ToHex(partners.substr(5, 4));
-                    std::uint32_t lower = Field::ToHex(partners.substr(10, 4));
-                    const std::string& expected = line.Outputs[output];
-                    bool upperIsLimit = expected[0] == actual[0] || (expected[0] == '1' && (unit > 0xFF || upper > 0xFF));
-                    bool lowerIsLimit = expected[1] == actual[1] || (expected[1] == '1' && (unit > 0xFF || lower > 0xFF));
-                    return upperIsLimit && lowerIsLimit;
-                }
-
-                return line.Outputs[output] == "1" && actual == "0" &&
-                       (HasUnitBeyondLatin1(Field::ToText(line.Inputs[0])) ||
-                        HasUnitBeyondLatin1(Field::ToText(line.Inputs[1])));
-            };
             CheckValues(item);
         }
 
-        TEST_CASE("HashesTextAsDotNetDoesWithinItsRecordedLimit")
+        TEST_CASE("HashesTextAsDotNetDoes")
         {
             ValuesItem item;
             item.Name = "hash";
             item.Seed = 110;
             item.MinimumRandomLines = 1000;
             item.Regenerate = [](SplitMix64& random, std::size_t index)
-            { return Inputs{Field::Text(RegisteredPrefix + random.Tokens(index < 3000 ? ByteTokens : HashTokens, 0, 8))}; };
-            item.Compute = [](const GoldenLine& line)
-            { return Outputs{Field::Hash(Strings::AiStringTable::Register(Field::ToText(line.Inputs[0])))}; };
-
-            // The recorded limit: text holding a capital beyond Latin-1 hashes as if that capital were lower case only in
-            // .NET. DotNetValues writes these lines on purpose, to show the limit is still the one recorded.
-            item.LimitLines = {
-                "limit.greek", "limit.cyrillic", "limit.a.macron", "limit.y.diaeresis", "limit.kelvin", "limit.sharp.s",
-                "limit.roman.numeral",
+            {
+                std::string text = index < 3000   ? random.Tokens(ByteTokens, 0, 8)
+                                   : index < 4000 ? random.Tokens(HashTokens, 0, 8)
+                                                  : RandomWideText(random);
+                return Inputs{Field::Text(RegisteredPrefix + text)};
             };
-            item.IsLimitDifference = [](const GoldenLine& line, std::size_t, const std::string&)
-            { return HasUnitBeyondLatin1(Field::ToText(line.Inputs[0])); };
+            item.Compute = [](const GoldenLine& line)
+            {
+                std::string text = Field::ToText(line.Inputs[0]);
+                return Outputs{Field::Hash(Strings::AiStringTable::Register(text)),
+                               Field::Int(Strings::AiString(text).GetHashCode())};
+            };
             CheckValues(item);
         }
 
@@ -1144,7 +1229,7 @@ namespace Gaia::Core::Tests::Porting
 
         TEST_CASE("TakesTheMagnitudeAsMathFAbsDoes")
         {
-            CheckValues(UnaryItem("math_abs", 113, PickAnyFloat, [](float value) { return std::abs(value); }));
+            CheckValues(UnaryItem("math_abs", 113, PickAnyFloat, [](float value) { return std::fabs(value); }));
         }
 
         TEST_CASE("TakesTheSquareRootAsMathFSqrtDoes")
@@ -1700,16 +1785,6 @@ namespace Gaia::Core::Tests::Porting
                     Field::ToText(line.Inputs[1]), ChoiceLists[static_cast<std::size_t>(Field::ToInt(line.Inputs[0]))],
                     choice);
                 return Outputs{Field::Bool(isMatched), Field::Text(choice)};
-            };
-
-            // The recorded limit: case partners beyond Latin-1 are not matched. These lines hold U+0178, the capital of
-            // U+00FF, against the list that spells the choice U+00FF, and may differ only by matching nothing where .NET
-            // matches that choice.
-            item.LimitLines = {"hand.32.2", "random.1129", "random.1893"};
-            item.IsLimitDifference = [](const GoldenLine& line, std::size_t output, const std::string& actual)
-            {
-                return line.Outputs[0] == "1" && HasUnitBeyondLatin1(Field::ToText(line.Inputs[1])) &&
-                       actual == (output == 0 ? Field::Bool(false) : Field::Text(""));
             };
             CheckValues(item);
         }

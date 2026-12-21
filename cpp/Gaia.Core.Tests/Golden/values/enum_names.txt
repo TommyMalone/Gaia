@@ -1,4 +1,5 @@
 # enum_names: Enum.GetNames, Enum.GetValues and ToString, and EnumerationTable.Build of the enums named, written by cpp/Reference/DotNetValues.
+# lines: 37 by hand, 0 random
 names.LogSeverity	LogSeverity	=	3	Message	0	Warning	1	Error	2
 table.LogSeverity	LogSeverity	=	3	Message	0	Warning	1	Error	2	Message,\x20Warning\x20or\x20Error	0	
 tostring.LogSeverity	LogSeverity	=	Message	Warning	Error
@@ -32,3 +33,7 @@ names.Lone	Lone	=	1	Only	0
 table.Lone	Lone	=	1	Only	0	Only	0	
 names.Pair	Pair	=	2	Yes	0	No	1
 table.Pair	Pair	=	2	Yes	0	No	1	Yes\x20or\x20No	0	
+names.GreekTwins	GreekTwins	=	3	\xcf\x83\xce\xbf\xcf\x86\xce\xaf\xce\xb1\xcf\x82	0	Beta	1	\xce\xa3\xce\x9f\xce\xa6\xce\x8a\xce\x91\xce\xa3	2
+table.GreekTwins	GreekTwins	=	3	\xcf\x83\xce\xbf\xcf\x86\xce\xaf\xce\xb1\xcf\x82	0	Beta	1	\xce\xa3\xce\x9f\xce\xa6\xce\x8a\xce\x91\xce\xa3	2	\xcf\x83\xce\xbf\xcf\x86\xce\xaf\xce\xb1\xcf\x82,\x20Beta\x20or\x20\xce\xa3\xce\x9f\xce\xa6\xce\x8a\xce\x91\xce\xa3	1	The\x20enumeration\x20GreekTwins\x20has\x20the\x20members\x20\xcf\x83\xce\xbf\xcf\x86\xce\xaf\xce\xb1\xcf\x82\x20and\x20\xce\xa3\xce\x9f\xce\xa6\xce\x8a\xce\x91\xce\xa3,\x20whose\x20names\x20differ\x20only\x20in\x20casing,\x20so\x20a\x20file\x20could\x20not\x20tell\x20them\x20apart.
+names.Apart	Apart	=	4	Kelvin	0	\xe2\x84\xaaelvin	1	Int	2	\xc4\xb1nt	3
+table.Apart	Apart	=	4	Kelvin	0	\xe2\x84\xaaelvin	1	Int	2	\xc4\xb1nt	3	Kelvin,\x20\xe2\x84\xaaelvin,\x20Int\x20or\x20\xc4\xb1nt	0	

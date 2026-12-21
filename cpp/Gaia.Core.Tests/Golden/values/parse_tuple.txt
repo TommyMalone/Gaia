@@ -1,4 +1,5 @@
 # parse_tuple: ValueParsing.TryParseVector2, TryParseVector3 and TryParseRotation, written by cpp/Reference/DotNetValues.
+# lines: 165 by hand, 3000 random
 hand.0.0	0	(0,\x201.5)	=	1	00000000	3fc00000
 hand.0.1	1	(0,\x201.5)	=	0	00000000	00000000	00000000
 hand.0.2	2	(0,\x201.5)	=	0	00000000	00000000	00000000

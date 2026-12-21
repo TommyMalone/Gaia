@@ -1,4 +1,5 @@
 # math_cos: MathF.Cos, written by cpp/Reference/DotNetValues.
+# lines: 27 by hand, 2000 random
 special.0	00000000	=	3f800000
 special.1	80000000	=	3f800000
 special.2	3f800000	=	3f0a5140

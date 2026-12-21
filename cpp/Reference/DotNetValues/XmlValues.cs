@@ -196,6 +196,22 @@ internal static class XmlValues
         "<a>\n<b Type=\"x\" TYPE=\"y\" c=\"1\" C=\"2\"/>\n<!-- kept? -->\n<d/>\n</a>",
         "<a>\n<b c=\"1\" C=\"2\">\n<!-- under refused -->\n<d e=\"1\" E=\"2\"/>\n</b>\n<!-- lead lost -->\n<f/>\n</a>",
         "<a>\n<xmlns/>\n<!-- after refused -->\n</a>",
+
+        // Attributes whose names differ only in casing beyond Latin-1, which the C# compares through AiString, lowering
+        // each code unit: refused where lowering joins them, and read where it does not, as for the dotted capital I, the
+        // final sigma, the micro sign and Deseret, beyond U+FFFF.
+        "<a v\u212Aelvin=\"1\" vkelvin=\"2\"/>",
+        "<a v\u03A3=\"1\" v\u03C3=\"2\"/>",
+        "<a v\u03C2=\"1\" v\u03C3=\"2\"/>",
+        "<a v\u1E9E=\"1\" v\u00DF=\"2\"/>",
+        "<a v\u0130=\"1\" vi=\"2\"/>",
+        "<a v\u00B5=\"1\" v\u03BC=\"2\"/>",
+        "<a v\u0100=\"1\" v\u0101=\"2\"/>",
+        "<a v\u0410=\"1\" v\u0430=\"2\"/>",
+        "<a v\u13A0=\"1\" v\uAB70=\"2\"/>",
+        "<a v\u1C90=\"1\" v\u10D0=\"2\"/>",
+        "<a v\U00010400=\"1\" v\U00010428=\"2\"/>",
+        "<\u0391 v=\"1\">\n<\u03B1 V=\"2\" \u0101=\"3\" \u0100=\"4\"/>\n</\u0391>",
     };
 
     /// <summary>The documents random lines start from, before tokens are put into them.</summary>

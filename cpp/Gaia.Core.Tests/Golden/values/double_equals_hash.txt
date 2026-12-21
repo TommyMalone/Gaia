@@ -1,4 +1,5 @@
 # double_equals_hash: double.Equals and double.GetHashCode, written by cpp/Reference/DotNetValues.
+# lines: 625 by hand, 2000 random
 special.0.0	0000000000000000	0000000000000000	=	1	0
 special.0.1	0000000000000000	8000000000000000	=	1	0
 special.0.2	0000000000000000	3ff0000000000000	=	0	0

@@ -72,6 +72,7 @@ internal static class SpecificationValues
         new[] { "\u00CF", "\u00EF", "\u00FF", "stra\u00DFe", "\u00C9t\u00E9" },
         Array.Empty<string>(),
         new[] { "", "x" },
+        new[] { "\u03A3\u03BF\u03C6\u03AF\u03B1\u03C2", "\u212Aelvin", "\u0130nt", "\u13A0", "\U00010400", "\u1C90", "\u01C5" },
     };
 
     /// <summary>Texts matched against every list of choices.</summary>
@@ -81,12 +82,15 @@ internal static class SpecificationValues
         "EntityLis", "Vector3", "VECTOR3", "vector 3", "a", "A", "b", "B", "ab", "Ab", "aB", "AB", "abc", "", " ", "x", "X",
         "\u00CF", "\u00EF", "\u00FF", "\u0178", "STRA\u00DFE", "strasse", "STRASSE", "stra\u1E9Ee", "\u00C9T\u00C9",
         "\u00E9t\u00E9", "Bool\0", "\0", "\u017F", "\u0131nt", "\u0130NT", "\u212Aey", "\uFF22ool",
+        "\u03C3\u03BF\u03C6\u03AF\u03B1\u03C2", "\u03A3\u039F\u03A6\u038A\u0391\u03A3", "\u03A3\u039F\u03A6\u0399\u0391\u03A3",
+        "kelvin", "\u212AELVIN", "int", "\u0130NT", "\uAB70", "\U00010428", "\u10D0", "\u01C4", "\u01C6",
     };
 
     /// <summary>The tokens the random choice texts are made of.</summary>
     private static readonly byte[][] ChoiceTokens = NumberReading.Tokens(
         "a", "A", "b", "B", "in", "IN", "t", "T", "x", " ", "\0", "\u017F", "\u0131", "\u0130", "\u212A", "\u00EF", "\u00CF",
-        "\u00DF", "\u1E9E", "\u00FF", "\u0178", "Bool", "bool", "Entity", "List", "stra", "e");
+        "\u00DF", "\u1E9E", "\u00FF", "\u0178", "Bool", "bool", "Entity", "List", "stra", "e", "\u03C3", "\u03A3", "\u03C2",
+        "\u13A0", "\uAB70", "\U00010400", "\U00010428", "\u1C90", "\u10D0", "elvin", "\u01C5", "\u01C6");
 
     /// <summary>
     ///     XmlConvert.IsStartNCNameChar, IsNCNameChar and IsXmlChar for every code unit, in blocks of 256, each written as
@@ -322,6 +326,8 @@ internal static class SpecificationValues
         WriteEnum<Twins>(file, false);
         WriteEnum<Lone>(file, false);
         WriteEnum<Pair>(file, false);
+        WriteEnum<GreekTwins>(file, false);
+        WriteEnum<Apart>(file, false);
     }
 
     private static void WriteEnum<TEnum>(GoldenFile file, bool writeToString) where TEnum : struct, Enum
@@ -559,6 +565,26 @@ internal static class SpecificationValues
         Alpha,
         Beta,
         ALPHA,
+    }
+
+    /// <summary>Two members whose names differ only in the casing of Greek letters, a final sigma among them.</summary>
+    internal enum GreekTwins
+    {
+        σοφίας,
+        Beta,
+        ΣΟΦΊΑΣ,
+    }
+
+    /// <summary>
+    ///     Members whose names lowering joins and .NET's ordinal casing keeps apart: the Kelvin sign beside K, and the
+    ///     dotless i beside I.
+    /// </summary>
+    internal enum Apart
+    {
+        Kelvin,
+        \u212Aelvin,
+        Int,
+        \u0131nt,
     }
 
     /// <summary>One member, which the expected names list alone.</summary>

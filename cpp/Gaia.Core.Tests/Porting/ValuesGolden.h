@@ -103,6 +103,9 @@ namespace Gaia::Core::Tests::Porting
         /// <summary>The UTF-8 of one UTF-16 code unit that is not a surrogate.</summary>
         std::string Utf8(char16_t unit);
 
+        /// <summary>The UTF-8 of one code point that is not a surrogate.</summary>
+        std::string ScalarUtf8(char32_t scalar);
+
         /// <summary>
         ///     Text read as .NET reads UTF-8, through Porting::Utf16Reader, and written back as UTF-8, so every malformed
         ///     sequence becomes the bytes of U+FFFD, as Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes)) gives.
@@ -135,15 +138,6 @@ namespace Gaia::Core::Tests::Porting
 
         /// <summary>How many random lines the file must hold at least.</summary>
         std::size_t MinimumRandomLines = 0;
-
-        /// <summary>
-        ///     The lines that may differ, each named, because of a limit the port records. Every one must differ, and only
-        ///     in outputs IsLimitDifference accepts.
-        /// </summary>
-        std::vector<std::string> LimitLines;
-
-        /// <summary>Whether a differing output of a listed line is the recorded limit and nothing else.</summary>
-        std::function<bool(const GoldenLine& line, std::size_t output, const std::string& actual)> IsLimitDifference;
     };
 
     /// <summary>What comparing one item found.</summary>
@@ -152,14 +146,13 @@ namespace Gaia::Core::Tests::Porting
         std::size_t Lines = 0;
         std::size_t Values = 0;
         std::size_t RandomLines = 0;
-        std::size_t LimitLines = 0;
-        std::size_t LimitValues = 0;
         std::vector<std::string> Failures;
     };
 
     /// <summary>
     ///     Reads the item's golden file, checks every random line's inputs against SplitMix64, computes every line with
-    ///     the port, and compares each output field.
+    ///     the port, and compares each output field. Every line must match, and the file must hold as many lines by
+    ///     hand and at random as its second line says DotNetValues wrote.
     /// </summary>
     ValuesResult CompareValues(const ValuesItem& item);
 

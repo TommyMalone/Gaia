@@ -1,4 +1,5 @@
 # trim: string.Trim over text decoded from UTF-8, written back as UTF-8, written by cpp/Reference/DotNetValues.
+# lines: 272 by hand, 1000 random
 hand.0		=	
 hand.1	\x20	=	
 hand.2	x	=	x

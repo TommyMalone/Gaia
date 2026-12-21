@@ -1,4 +1,5 @@
 # math_asin: MathF.Asin, written by cpp/Reference/DotNetValues.
+# lines: 27 by hand, 2000 random
 special.0	00000000	=	00000000
 special.1	80000000	=	80000000
 special.2	3f800000	=	3fc90fdb

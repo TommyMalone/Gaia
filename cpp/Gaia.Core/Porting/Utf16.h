@@ -35,15 +35,16 @@ namespace Gaia::Core::Porting
     };
 
     /// <summary>
-    ///     Lowers one UTF-16 code unit as char.ToLowerInvariant does, for A to Z and the capitals of the Latin-1
-    ///     Supplement, U+00C0 to U+00DE without U+00D7. Every other code unit comes back unchanged, which differs from .NET
-    ///     for capitals beyond Latin-1.
+    ///     Lowers one UTF-16 code unit as char.ToLowerInvariant does, by the simple lower case mapping, from the table
+    ///     Porting/CaseTables.h holds. A surrogate comes back unchanged, as in .NET, so text lowered code unit by code unit
+    ///     keeps a character beyond U+FFFF as it is.
     /// </summary>
     char16_t ToLowerInvariant(char16_t character);
 
     /// <summary>
-    ///     Compares two texts code unit by code unit after lowering each with ToLowerInvariant, which is what
-    ///     StringComparison.OrdinalIgnoreCase does within the range ToLowerInvariant covers.
+    ///     Compares two texts as string.Equals with StringComparison.OrdinalIgnoreCase does: code unit by code unit, each by
+    ///     its simple upper case mapping as .NET's ordinal casing has it, which keeps U+0131 and U+017F as they are, and a
+    ///     surrogate pair that stands at the same place in both texts by the upper case of its code point.
     /// </summary>
     bool EqualsOrdinalIgnoreCase(std::string_view left, std::string_view right);
 }

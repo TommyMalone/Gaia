@@ -1,2 +1,3 @@
 # math_constants: MathF.PI, written by cpp/Reference/DotNetValues.
+# lines: 1 by hand, 0 random
 pi	=	40490fdb
