@@ -11,6 +11,7 @@ Rows for the spec table in `cpp/PORTING.md`, from the considerations slice. Coun
 | Options/ConsiderationAndActionOptionSpec | 13 | 3 | `LoadsItsConsiderationsAndActions`, `ScoresThroughTheDefaultTuningWhenNoneIsConfigured`, `CountsATuningInsideAGroupAsItsOwn`, `CountsATuningTwoGroupsDeep`, `AddsTheDefaultBesideAnEmptyGroup`, `AddsTheDefaultBesideAGroupThatHoldsNoTuning`, `RefusesANodeWithNoName`, `WarnsWhenItsFixedValuesCanNeverSelectIt`, `LoadsAGroupedVetoWithNoWarning`, `RefusesElementsItDoesNotTake`: loading, still marked `// Skipped:` by the pilot |
 | Options/OptionBaseSpec | 7 | 7 | None |
 | Porting/PortingSpec (no C# twin) | 0 | 5 | Port only: adds `TakesTheSmallerOfTwoFloatsAsDotNetDoes` for `Porting::Min` |
+| WeightFunctions/StringWeightFunctionSpec | 7 | 5 | `LoadsItsEntriesAndDefault`, `RefusesAnEntryWithNoText`: pending loading |
 
 ### Differences the counting script reports, explained
 
