@@ -3,7 +3,9 @@
 For every spec file under cpp/Gaia.Core.Tests that has a C# twin at the same path under Gaia.Core.Tests, it:
 
 - lists the C# tests ([Test] and [TestCase] methods) and the C++ tests (TEST_CASE and TEST_CASE_FIXTURE), and sorts
-  each C# test into ported, skipped (named by a "// Skipped: Name, reason" comment in the C++) or missing;
+  each C# test into ported, skipped (named by a "// Skipped: Name, reason." or "// Not in C++: Name, reason." comment
+  in the C++), pending (named by a "// Pending loading: Name." comment, accepted for now and listed in its own
+  section, "Pending loading") or missing. "// Not in the pilot:" is not read: a test it names is missing;
 - counts the assertion statements in each test: Assert.That, Assert.Throws and Assert.Fail in C#, every CHECK and
   REQUIRE form and FAIL in C++, and the C++ spec program's CHECK_ASSERTS and CHECK_NO_ASSERTS;
 - compares the literal values, numbers and strings, of each ported test (and its [TestCase] rows) as multisets, and
@@ -43,12 +45,18 @@ CPP_ASSERT = re.compile(r"\b(CHECK|REQUIRE|WARN)(_[A-Z_]+)?\s*\(|\bFAIL(_CHECK)?
 CS_METHOD = re.compile(
     r"\b(?:public|private|internal|protected)?\s*(?:static\s+)?(?:async\s+)?(?:void|Task)\s+(\w+)\s*\(")
 CPP_TEST = re.compile(r"\bTEST_CASE(?:_FIXTURE)?\s*\(\s*(?:([\w:]+)\s*,\s*)?\"([^\"]+)\"")
-SKIPPED = re.compile(r"^\s*Skipped:\s*(\w+),?\s*(.*)$")
+# "// Skipped: <TestName>, <reason>." and "// Not in C++: <TestName>, <reason>." skip a test. "// Pending loading:
+# <TestName>." marks a test that waits for the loading layer: accepted for now, and listed under "Pending loading".
+# "// Not in the pilot:" is no longer read: a test it names is missing.
+SKIPPED = re.compile(r"^\s*(Skipped:|Not in C\+\+:|Pending loading:)\s*(\w+)(?:,|\.?\s*$|\.\s)\s*(.*)$")
 NUMBER = re.compile(
     r"(?<![\w.])(-\s*)?(0[xX][0-9a-fA-F_']+|(?:\d[\d_']*)?\.?\d[\d_']*(?:[eE][+-]?\d+)?)([fFdDmMuUlL]*)(?![\w.])")
 STRING = re.compile(r"(\$*@?\$*)(\"\"\"[\s\S]*?\"\"\"|\"(?:\\.|[^\"\\\n])*\")|'(?:\\.|[^'\\\n])'")
 NOT_VALUES = re.compile(r"^[ \t]*#[ \t]*include[^\n]*$|\bTEST_SUITE\s*\(\s*\"[^\"]*\"\s*\)", re.MULTILINE)
 UNARY_BEFORE = set("(,=[{:?<>!&|+-*/%") | {""}
+PENDING = "pending loading"
+MARKERS = ("Skipped:", "Not in C++:", "Pending loading:", "Not in the pilot:", "Port", "Internal to the library.",
+           "Backing field")
 
 
 def main():
@@ -73,10 +81,11 @@ def main():
              "Written by `cpp/tools/count_specs.py`. A C# test is ported when a C++ test has its name, skipped when a",
              "`// Skipped:` comment in the C++ names it, and missing otherwise. Assertions are counted as statements",
              "in the source, so a check inside a loop over `[TestCase]` rows counts once on each side.", "",
-             "| Spec file | C# tests | `[TestCase]` rows | C++ tests | Skipped | Missing | C++ only | "
+             "| Spec file | C# tests | `[TestCase]` rows | C++ tests | Skipped | Pending loading | Missing | C++ only | "
              "C# assertions (ported tests) | C++ assertions | Literal differences | Cannot fail |",
-             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
     details = []
+    pending_tests = []
     cannot_fail = []
     totals = collections.Counter()
 
@@ -84,7 +93,9 @@ def main():
         cs_tests, cs_outside = read_csharp(cs_path)
         cpp_tests, cpp_outside, skipped = read_cpp(cpp_path)
         ported = [t for t in cs_tests if t in cpp_tests]
-        skipped_here = [t for t in cs_tests if t not in cpp_tests and t in skipped]
+        skipped_here = [t for t in cs_tests if t not in cpp_tests and t in skipped and skipped[t] != PENDING]
+        pending_here = [t for t in cs_tests if t not in cpp_tests and skipped.get(t) == PENDING]
+        pending_tests.extend((name, t) for t in pending_here)
         missing = [t for t in cs_tests if t not in cpp_tests and t not in skipped]
         cpp_only = [t for t in cpp_tests if t not in cs_tests]
         rows = sum(cs_tests[t]["rows"] for t in cs_tests)
@@ -133,9 +144,11 @@ def main():
             cannot_fail.extend("- " + line for line in suspects)
             cannot_fail.append("")
 
-        lines.append(f"| {name} | {len(cs_tests)} | {rows} | {len(cpp_tests)} | {len(skipped_here)} | {len(missing)} | "
+        lines.append(f"| {name} | {len(cs_tests)} | {rows} | {len(cpp_tests)} | {len(skipped_here)} | "
+                     f"{len(pending_here)} | {len(missing)} | "
                      f"{len(cpp_only)} | {cs_assertions} | {cpp_assertions} | {literal_differences} | {len(suspects)} |")
         totals.update({"cs": len(cs_tests), "rows": rows, "cpp": len(cpp_tests), "skipped": len(skipped_here),
+                       "pending": len(pending_here),
                        "missing": len(missing), "cpp_only": len(cpp_only), "cs_assertions": cs_assertions,
                        "cpp_assertions": cpp_assertions, "literals": literal_differences,
                        "cannot_fail": len(suspects)})
@@ -155,13 +168,13 @@ def main():
             cannot_fail.append("")
             cannot_fail.extend("- " + line for line in suspects)
             cannot_fail.append("")
-        lines.append(f"| {name} (no C# twin) | 0 | 0 | {len(cpp_tests)} | 0 | 0 | {len(cpp_tests)} | 0 | {assertions} | 0 | "
-                     f"{len(suspects)} |")
+        lines.append(f"| {name} (no C# twin) | 0 | 0 | {len(cpp_tests)} | 0 | 0 | 0 | {len(cpp_tests)} | 0 | {assertions} | "
+                     f"0 | {len(suspects)} |")
         totals.update({"cpp": len(cpp_tests), "cpp_only": len(cpp_tests), "cpp_assertions": assertions,
                        "cannot_fail": len(suspects)})
 
     lines.append(f"| **Total** | {totals['cs']} | {totals['rows']} | {totals['cpp']} | {totals['skipped']} | "
-                 f"{totals['missing']} | {totals['cpp_only']} | {totals['cs_assertions']} | {totals['cpp_assertions']} | "
+                 f"{totals['pending']} | {totals['missing']} | {totals['cpp_only']} | {totals['cs_assertions']} | {totals['cpp_assertions']} | "
                  f"{totals['literals']} | {totals['cannot_fail']} |")
     lines.append("")
     lines.append("## Assertions that cannot fail")
@@ -170,6 +183,13 @@ def main():
     lines.append("and a ported test with no assertion where its C# twin has some.")
     lines.append("")
     lines.extend(cannot_fail if cannot_fail else ["None.", ""])
+    lines.append("## Pending loading")
+    lines.append("")
+    lines.append("Each C# test the C++ marks `// Pending loading:`, accepted for now while the loading layer is ported.")
+    lines.append(f"This list must shrink to nothing. {len(pending_tests)} tests.")
+    lines.append("")
+    lines.extend([f"- {name}: `{test}`" for name, test in pending_tests] or ["None."])
+    lines.append("")
     lines.append("## Differences by file")
     lines.append("")
     lines.extend(details if details else ["None.", ""])
@@ -241,19 +261,23 @@ def read_cpp(path):
                                  "line": source_text.line_of(text, match.start())}
         taken.append((match.start(), body_end))
     skipped = collections.OrderedDict()
-    pending = None
+    current = None
     previous_end = 0
     for start, end, kind, body in comments:
         found = SKIPPED.match(body)
         between = text[previous_end:start]
         if found:
-            pending = found.group(1)
-            skipped[pending] = found.group(2).strip()
-        elif pending and kind == "//" and body.strip() and between.strip() == "" and between.count("\n") == 1:
+            current = found.group(2)
+            reason = found.group(3).strip()
+            if found.group(1) == "Pending loading:":
+                reason = PENDING
+            skipped[current] = reason
+        elif current and skipped[current] != PENDING and kind == "//" and body.strip() and between.strip() == "" \
+                and between.count("\n") == 1 and not body.strip().startswith(MARKERS):
             # The next line of the same comment.
-            skipped[pending] = (skipped[pending] + " " + body.strip()).strip()
+            skipped[current] = (skipped[current] + " " + body.strip()).strip()
         else:
-            pending = None
+            current = None
         previous_end = end
     return tests, literals_in(remove_ranges(code, taken)), skipped
 
