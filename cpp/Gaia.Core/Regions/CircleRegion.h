@@ -2,6 +2,9 @@
 
 #include <string_view>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Regions/PlanarRegionBase.h"
 #include "Spatial/Vector3.h"
 
@@ -12,12 +15,20 @@ namespace Gaia::Core::Regions
     class CircleRegion final : public PlanarRegionBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: RadiusAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& RadiusAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         /// <summary>How far the region reaches from its middle.</summary>
         float GetRadius() const;
@@ -26,7 +37,8 @@ namespace Gaia::Core::Regions
         void SetRadius(float value);
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         bool IsInShape(Spatial::Vector3 local) override;

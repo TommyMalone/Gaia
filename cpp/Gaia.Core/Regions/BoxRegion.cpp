@@ -2,12 +2,52 @@
 
 #include <cmath>
 
+#include "Factories/AiCreationData.h"
+#include "Factories/AttributeKind.h"
 #include "Spatial/MathHelpers.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Regions
 {
+    using Factories::AiCreationData;
+    using Factories::AttributeDescription;
+    using Factories::AttributeKind;
+    using Factories::ComponentDescription;
+    using Factories::DescriptionBuilder;
     using Spatial::MathHelpers;
     using Spatial::Vector3;
+
+    struct BoxRegion::StaticFields
+    {
+        DescriptionBuilder Builder = DescribeShape("A box that can be placed and turned.");
+
+        AttributeDescription ExtentsAttribute = Builder.Required(
+            "Extents", AttributeKind::Vector3,
+            "Half the box's size along its own right, up and forward. A negative component is read as its size.");
+
+        ComponentDescription Description = Builder.Build();
+    };
+
+    const BoxRegion::StaticFields& BoxRegion::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const DescriptionBuilder& BoxRegion::Builder()
+    {
+        return GetStaticFields().Builder;
+    }
+
+    const AttributeDescription& BoxRegion::ExtentsAttribute()
+    {
+        return GetStaticFields().ExtentsAttribute;
+    }
+
+    const ComponentDescription& BoxRegion::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     BoxRegion::BoxRegion()
     {
@@ -29,7 +69,19 @@ namespace Gaia::Core::Regions
         _extents = Vector3(std::fabs(value.GetX()), std::fabs(value.GetY()), std::fabs(value.GetZ()));
     }
 
-    // Pending loading: OnInit.
+    bool BoxRegion::OnInit(AiCreationData& creationData)
+    {
+        // Port only: the local the C# declares inside the call as out Vector3 extents.
+        Vector3 extents;
+
+        if (!creationData.GetNode().ReadVector3(ExtentsAttribute().GetName(), extents))
+        {
+            return false;
+        }
+
+        SetExtents(extents);
+        return true;
+    }
 
     bool BoxRegion::IsInShape(Vector3 local)
     {

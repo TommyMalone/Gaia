@@ -4,6 +4,7 @@
 
 #include "Entities/Actor.h"
 #include "Entities/EntityBase.h"
+#include "Factories/ComponentDescription.h"
 #include "Spatial/Transform.h"
 #include "Spatial/Vector3.h"
 #include "Targets/TargetBase.h"
@@ -15,8 +16,17 @@ namespace Gaia::Core::Targets
     /// <seealso>"Modular AI", Section 8.5.5</seealso>
     class SelfTarget final : public TargetBase
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         /// <summary>The actor this AI controls.</summary>
         Entities::Actor* GetSelf() const;
@@ -34,8 +44,11 @@ namespace Gaia::Core::Targets
         /// <summary>True while Self is not null and its IsValid is true.</summary>
         bool IsValid() const override;
 
-        // Pending loading: OnInit.
+    protected:
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
+    public:
         /// <inheritdoc />
         bool TryGetPosition(Spatial::Vector3& position) override;
 

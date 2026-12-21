@@ -2,20 +2,141 @@
 
 #include <cmath>
 #include <cstddef>
+#include <memory>
 
+#include "Factories/AiCreationData.h"
+#include "Factories/AttributeKind.h"
+#include "Porting/Invariant.h"
 #include "Porting/Numbers.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Regions
 {
+    using Factories::AiCreationData;
+    using Factories::AttributeDescription;
+    using Factories::AttributeKind;
+    using Factories::ComponentDescription;
+    using Factories::DescriptionBuilder;
+    using Factories::SlotDescription;
     using Spatial::Plane;
     using Spatial::Vector3;
+    using Specifications::SpecificationNode;
+
+    struct ConvexHullRegion::StaticFields
+    {
+        DescriptionBuilder PlaneBuilder = DescriptionBuilder("One plane bounding the volume.");
+
+        AttributeDescription NormalAttribute = PlaneBuilder.Required(
+            "Normal", AttributeKind::Vector3, "Which way the plane faces, pointing out of the volume.");
+
+        AttributeDescription DistanceAttribute = PlaneBuilder.Required(
+            "Distance", AttributeKind::Float,
+            "How far the plane sits from the hull's Origin along its normal, in the hull's own coordinates. The "
+            "Normal's length does not change it. This is the negative of Unity's Plane.distance.");
+
+        DescriptionBuilder Builder = DescribeShape("A volume bounded by planes.");
+
+        // Port only: PlaneDescription, the description PlaneBuilder.Build() makes for PlaneSlot, held here because the
+        // slot points at it.
+        ComponentDescription PlaneDescription = PlaneBuilder.Build();
+
+        SlotDescription PlaneSlot = Builder.Slot("Plane", PlaneDescription, MinPlaneCount, SlotDescription::Unbounded);
+
+        ComponentDescription Description = Builder.Build();
+    };
+
+    const ConvexHullRegion::StaticFields& ConvexHullRegion::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const DescriptionBuilder& ConvexHullRegion::PlaneBuilder()
+    {
+        return GetStaticFields().PlaneBuilder;
+    }
+
+    const AttributeDescription& ConvexHullRegion::NormalAttribute()
+    {
+        return GetStaticFields().NormalAttribute;
+    }
+
+    const AttributeDescription& ConvexHullRegion::DistanceAttribute()
+    {
+        return GetStaticFields().DistanceAttribute;
+    }
+
+    const DescriptionBuilder& ConvexHullRegion::Builder()
+    {
+        return GetStaticFields().Builder;
+    }
+
+    const SlotDescription& ConvexHullRegion::PlaneSlot()
+    {
+        return GetStaticFields().PlaneSlot;
+    }
+
+    const ComponentDescription& ConvexHullRegion::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     const std::vector<Plane>& ConvexHullRegion::GetLocalPlanes() const
     {
         return _planes;
     }
 
-    // Pending loading: OnInit.
+    bool ConvexHullRegion::OnInit(AiCreationData& creationData)
+    {
+        SpecificationNode& node = creationData.GetNode();
+
+        // The factory refused any child the description does not name, and Init has loaded the OriginTarget, so
+        // only the Plane children are read here.
+        for (const std::shared_ptr<SpecificationNode>& child : node.GetChildren())
+        {
+            if (child->GetName() != PlaneSlot().GetName())
+            {
+                continue;
+            }
+
+            // Port only: the locals the C# declares inside the calls as out Vector3 normal and out float distance.
+            Vector3 normal;
+            float distance;
+
+            // In the C#, a Stryker directive stands here, turning off a mutant of an out variable's condition used
+            // after the if, which does not compile. The C++ declares the locals before the if, and Stryker does not
+            // run on it.
+            if (!child->ReadVector3(NormalAttribute().GetName(), normal) ||
+                !child->ReadFloat(DistanceAttribute().GetName(), distance))
+            {
+                return false;
+            }
+
+            if (normal.GetSquaredMagnitude() == 0.0f)
+            {
+                creationData.ReportError("Line " + Porting::FormatInvariant(child->GetLineNumber()) + ", the " +
+                                         child->GetNameSpelling() + " element's Normal has no length");
+                return false;
+            }
+
+            // The Normal is brought to unit length here, so the plane stands at the Distance written. The Plane
+            // constructor would otherwise divide the Distance by the Normal's length as well.
+            AddPlane(Plane(normal / normal.GetMagnitude(), distance));
+        }
+
+        // Refused here rather than left to the factory's count of the slot, since the sentence gives the reason
+        // for the minimum, which a count alone cannot.
+        if (static_cast<int>(_planes.size()) < MinPlaneCount)
+        {
+            creationData.ReportError("Line " + Porting::FormatInvariant(node.GetLineNumber()) + ", the " +
+                                     node.GetNameSpelling() + " element has fewer than " +
+                                     Porting::FormatInvariant(MinPlaneCount) +
+                                     " Plane elements, too few to close a volume");
+            return false;
+        }
+
+        return true;
+    }
 
     void ConvexHullRegion::AddPlane(Plane plane)
     {

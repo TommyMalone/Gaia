@@ -3,6 +3,10 @@
 #include <string_view>
 #include <vector>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Regions/RegionBase.h"
 #include "Spatial/Plane.h"
 #include "Spatial/Vector3.h"
@@ -39,18 +43,26 @@ namespace Gaia::Core::Regions
         /// </summary>
         static constexpr float ParallelTolerance = 0.000001f;
 
-        // Pending loading: PlaneBuilder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: NormalAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: DistanceAttribute.
+        static const Factories::DescriptionBuilder& PlaneBuilder();
 
-        // Pending loading: Builder.
+        static const Factories::AttributeDescription& NormalAttribute();
 
-        // Pending loading: PlaneSlot.
+        static const Factories::AttributeDescription& DistanceAttribute();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::SlotDescription& PlaneSlot();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         std::vector<Spatial::Plane> _planes;
@@ -69,7 +81,8 @@ namespace Gaia::Core::Regions
         const std::vector<Spatial::Plane>& GetLocalPlanes() const;
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
     public:
         /// <summary>Adds another plane to the boundary, in the hull's own coordinates.</summary>

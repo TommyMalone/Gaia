@@ -2,6 +2,9 @@
 
 #include <string_view>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Regions/RegionBase.h"
 #include "Spatial/Vector3.h"
 
@@ -12,12 +15,20 @@ namespace Gaia::Core::Regions
     class BoxRegion final : public RegionBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: ExtentsAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& ExtentsAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         Spatial::Vector3 _extents;
@@ -42,7 +53,8 @@ namespace Gaia::Core::Regions
         void SetExtents(Spatial::Vector3 value);
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         bool IsInShape(Spatial::Vector3 local) override;

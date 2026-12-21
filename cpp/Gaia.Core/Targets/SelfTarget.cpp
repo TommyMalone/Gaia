@@ -1,11 +1,36 @@
 #include "Targets/SelfTarget.h"
 
+#include "Factories/AiCreationData.h"
+#include "Factories/ConceptualAbstraction.h"
+#include "Factories/DescriptionBuilder.h"
+
 namespace Gaia::Core::Targets
 {
     using Entities::Actor;
     using Entities::EntityBase;
+    using Factories::AiCreationData;
+    using Factories::ComponentDescription;
+    using Factories::ConceptualAbstraction;
+    using Factories::DescriptionBuilder;
     using Spatial::Transform;
     using Spatial::Vector3;
+
+    struct SelfTarget::StaticFields
+    {
+        ComponentDescription Description =
+            DescriptionBuilder(ConceptualAbstraction::Targets, "The character itself.").Build();
+    };
+
+    const SelfTarget::StaticFields& SelfTarget::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const ComponentDescription& SelfTarget::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     Actor* SelfTarget::GetSelf() const
     {
@@ -32,7 +57,11 @@ namespace Gaia::Core::Targets
         return GetSelf() != nullptr && GetSelf()->IsValid();
     }
 
-    // Pending loading: OnInit.
+    bool SelfTarget::OnInit(AiCreationData& creationData)
+    {
+        SetSelf(creationData.GetSelf());
+        return true;
+    }
 
     bool SelfTarget::TryGetPosition(Vector3& position)
     {

@@ -2,6 +2,9 @@
 
 #include <string_view>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Spatial/Vector3.h"
 #include "Targets/TargetBase.h"
 
@@ -13,12 +16,20 @@ namespace Gaia::Core::Targets
     class PositionTarget final : public TargetBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: PositionAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& PositionAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         /// <summary>Where this target is.</summary>
         Spatial::Vector3 GetPosition() const;
@@ -26,8 +37,11 @@ namespace Gaia::Core::Targets
         /// <summary>Where this target is.</summary>
         void SetPosition(Spatial::Vector3 value);
 
-        // Pending loading: OnInit.
+    protected:
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
+    public:
         /// <inheritdoc />
         bool TryGetPosition(Spatial::Vector3& position) override;
 

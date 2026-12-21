@@ -2,13 +2,54 @@
 
 #include <cmath>
 
+#include "Factories/AiCreationData.h"
+#include "Factories/AttributeKind.h"
 #include "Spatial/MathHelpers.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Regions
 {
+    using Factories::AiCreationData;
+    using Factories::AttributeDescription;
+    using Factories::AttributeKind;
+    using Factories::ComponentDescription;
+    using Factories::DescriptionBuilder;
     using Spatial::MathHelpers;
     using Spatial::Vector2;
     using Spatial::Vector3;
+
+    struct RectangleRegion::StaticFields
+    {
+        DescriptionBuilder Builder = DescribeShape("A rectangle on the ground, which ignores height.");
+
+        AttributeDescription ExtentsAttribute = Builder.Required(
+            "Extents", AttributeKind::Vector2,
+            "Half the rectangle's size, the first number along its own right and the second along its forward, the "
+            "world's X and Z while it is unturned. A negative component is read as its size.");
+
+        ComponentDescription Description = Builder.Build();
+    };
+
+    const RectangleRegion::StaticFields& RectangleRegion::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const DescriptionBuilder& RectangleRegion::Builder()
+    {
+        return GetStaticFields().Builder;
+    }
+
+    const AttributeDescription& RectangleRegion::ExtentsAttribute()
+    {
+        return GetStaticFields().ExtentsAttribute;
+    }
+
+    const ComponentDescription& RectangleRegion::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     RectangleRegion::RectangleRegion()
     {
@@ -30,7 +71,19 @@ namespace Gaia::Core::Regions
         _extents = Vector2(std::fabs(value.GetX()), std::fabs(value.GetY()));
     }
 
-    // Pending loading: OnInit.
+    bool RectangleRegion::OnInit(AiCreationData& creationData)
+    {
+        // Port only: the local the C# declares inside the call as out Vector2 extents.
+        Vector2 extents;
+
+        if (!creationData.GetNode().ReadVector2(ExtentsAttribute().GetName(), extents))
+        {
+            return false;
+        }
+
+        SetExtents(extents);
+        return true;
+    }
 
     bool RectangleRegion::IsInShape(Vector3 local)
     {

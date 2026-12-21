@@ -2,6 +2,9 @@
 
 #include <string_view>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Regions/PlanarRegionBase.h"
 #include "Spatial/Vector3.h"
 
@@ -13,14 +16,22 @@ namespace Gaia::Core::Regions
     class CylinderRegion final : public PlanarRegionBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: RadiusAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: HalfHeightAttribute.
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& RadiusAttribute();
+
+        static const Factories::AttributeDescription& HalfHeightAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         float _halfHeight = 0.0f;
@@ -40,7 +51,8 @@ namespace Gaia::Core::Regions
         void SetHalfHeight(float value);
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         bool IsInShape(Spatial::Vector3 local) override;

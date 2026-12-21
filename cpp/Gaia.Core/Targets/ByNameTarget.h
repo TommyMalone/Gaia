@@ -4,6 +4,9 @@
 
 #include "DataStores/DataStoreBase.h"
 #include "Entities/EntityBase.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Spatial/Transform.h"
 #include "Spatial/Vector3.h"
 #include "Strings/AiString.h"
@@ -32,14 +35,22 @@ namespace Gaia::Core::Targets
     class ByNameTarget final : public TargetBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: ListAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: EntityAttribute.
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& ListAttribute();
+
+        static const Factories::AttributeDescription& EntityAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         /// <summary>The store holding the list to search.</summary>
         DataStores::DataStoreBase* GetDataStore() const;
@@ -69,8 +80,11 @@ namespace Gaia::Core::Targets
         /// <summary>True while a valid entity with EntityName is in the list.</summary>
         bool IsValid() const override;
 
-        // Pending loading: OnInit.
+    protected:
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
+    public:
         /// <inheritdoc />
         bool TryGetPosition(Spatial::Vector3& position) override;
 

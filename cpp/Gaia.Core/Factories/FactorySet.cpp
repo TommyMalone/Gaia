@@ -5,6 +5,19 @@
 
 #include "Options/ConsiderationAndActionOption.h"
 #include "Porting/GaiaAssert.h"
+#include "Regions/BoxRegion.h"
+#include "Regions/CapsuleRegion.h"
+#include "Regions/CircleRegion.h"
+#include "Regions/ConvexHullRegion.h"
+#include "Regions/CylinderRegion.h"
+#include "Regions/ExtrudedPolygonRegion.h"
+#include "Regions/PolygonRegion.h"
+#include "Regions/RectangleRegion.h"
+#include "Regions/SectorRegion.h"
+#include "Regions/SphereRegion.h"
+#include "Targets/ByNameTarget.h"
+#include "Targets/PositionTarget.h"
+#include "Targets/SelfTarget.h"
 
 namespace Gaia::Core::Factories
 {
@@ -41,20 +54,59 @@ namespace Gaia::Core::Factories
         // Pending loading: RuleBasedReasoner registration.
         // Pending loading: SequenceReasoner registration.
 
-        // Pending loading: BoxRegion registration.
-        // Pending loading: CapsuleRegion registration.
-        // Pending loading: CircleRegion registration.
-        // Pending loading: ConvexHullRegion registration.
-        // Pending loading: CylinderRegion registration.
-        // Pending loading: ExtrudedPolygonRegion registration.
-        // Pending loading: PolygonRegion registration.
-        // Pending loading: RectangleRegion registration.
-        // Pending loading: SectorRegion registration.
-        // Pending loading: SphereRegion registration.
+        GetRegions().Register(
+            "Box",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::BoxRegion>(); },
+            Regions::BoxRegion::Description());
+        GetRegions().Register(
+            "Capsule",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::CapsuleRegion>(); },
+            Regions::CapsuleRegion::Description());
+        GetRegions().Register(
+            "Circle",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::CircleRegion>(); },
+            Regions::CircleRegion::Description());
+        GetRegions().Register(
+            "ConvexHull",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::ConvexHullRegion>(); },
+            Regions::ConvexHullRegion::Description());
+        GetRegions().Register(
+            "Cylinder",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::CylinderRegion>(); },
+            Regions::CylinderRegion::Description());
+        GetRegions().Register(
+            "ExtrudedPolygon",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::ExtrudedPolygonRegion>(); },
+            Regions::ExtrudedPolygonRegion::Description());
+        GetRegions().Register(
+            "Polygon",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::PolygonRegion>(); },
+            Regions::PolygonRegion::Description());
+        GetRegions().Register(
+            "Rectangle",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::RectangleRegion>(); },
+            Regions::RectangleRegion::Description());
+        GetRegions().Register(
+            "Sector",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::SectorRegion>(); },
+            Regions::SectorRegion::Description());
+        GetRegions().Register(
+            "Sphere",
+            []() -> std::unique_ptr<RegionBase> { return std::make_unique<Regions::SphereRegion>(); },
+            Regions::SphereRegion::Description());
 
-        // Pending loading: ByNameTarget registration.
-        // Pending loading: PositionTarget registration.
-        // Pending loading: SelfTarget registration.
+        GetTargets().Register(
+            "ByName",
+            []() -> std::unique_ptr<TargetBase> { return std::make_unique<Targets::ByNameTarget>(); },
+            Targets::ByNameTarget::Description());
+        GetTargets().Register(
+            "Position",
+            []() -> std::unique_ptr<TargetBase> { return std::make_unique<Targets::PositionTarget>(); },
+            Targets::PositionTarget::Description());
+        GetTargets().Register(
+            "Self",
+            []() -> std::unique_ptr<TargetBase> { return std::make_unique<Targets::SelfTarget>(); },
+            Targets::SelfTarget::Description());
 
         // Pending loading: ConstantWeightFunction registration.
         // Pending loading: BooleanWeightFunction registration.
