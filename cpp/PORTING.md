@@ -252,3 +252,16 @@ Choices these rules left open. Each took the option closest to the C#.
 - **Spec lists written inline.** A C# spec writes `new StubOption([first, second], [action])`. C++ cannot write a list of `std::unique_ptr` in braces, since an initializer list copies its items, so the spec writes `MakeOwnedList<ConsiderationBase>(std::move(first), std::move(second))`, a test helper template in a header and an `.inl`. `GetPointers` turns an owning list back into plain pointers, so a spec can compare it with the items it handed over in one check, as NUnit compares two lists of references.
 - **`RecordAction(List<string> log)`**, the constructor a spec registers for loading, is not ported.
 - **`ConsiderationAndActionOptionSpec`** is committed with the reasoner, since its one code-built test enables a reasoner.
+
+### The reasoner, the brain and the actor
+
+- **A reasoner owns its options**, a brain owns its root reasoner and its blackboard (by value), and an actor names a brain the game owns. `Brain(std::unique_ptr<ReasonerBase>)` and the internal `SetRootReasoner` take the reasoner.
+- **`ReasonerBase.Clear`** frees the options, except a selected one, which a port-only `_clearedSelectedOption` keeps until `SelectOption` moves away from it. In C# the garbage collector keeps that option alive while `SelectedOption` names it, and the next cycle deselects it; freeing it would leave a dangling pointer. Nothing in the slice calls `Clear`.
+- **`Debug.Assert` in `SelectOption`** is `GAIA_ASSERT`, with the list search written as `std::any_of`. It runs only where asserts are compiled in, as the C# runs only in Debug.
+- **`Monitor`** on the reasoner and the brain is not in the pilot. Each place the C# calls it (`Monitor?.OnCycle(this)`, `_monitor?.Attach(this)`, `_monitor?.BeginCycle()`) holds a `// Not in the pilot:` line where the call stood.
+- **`FaultPolicy`, `Fault` and `Contain`** are not in the pilot: they exist to catch exceptions, and the port throws none. `Update` runs the cycle as the C# does under `FaultPolicy.Rethrow`, its default, and `Enable` drops the refusal of a faulted brain. `BrainSpec`'s four fault tests are skipped.
+- **The brain's blackboard** is a member, reached with `GetBlackboard()`. Its setter, through which only loading hands a brain a kept blackboard, is not in the pilot.
+- **`DualUtilityReasoner.RandomSource`** starts at a `Xoshiro128RandomSource` the reasoner owns; `SetRandomSource` points it at the game's.
+- **`RuleBasedReasoner` in specs.** `BrainSpec`, `EntitySpec` and `ConsiderationAndActionOptionSpec.AssemblesInCodeWithANameAndADefaultTuning` build a `RuleBasedReasoner`, which is not in the pilot. Each uses a `DualUtilityReasoner` instead and says so in a `// Port:` comment. Every such test runs options that are always valid with weight 1 or always vetoed, where the two reasoners select alike. `BrainSpec.EnablesOnlyOnce` needs a `SequenceReasoner` to observe a restart and is skipped.
+- **`BrainSpec.TakesItsRootReasonerAtConstruction`** hands the fixture's reasoner to a second brain in C#. A brain owns its reasoner, so the C++ test builds a reasoner of its own and checks the brain holds that one.
+- **`DualUtilityReasonerSpec`** puts one neutral tuning in each option where the C# shares one instance between both, since an option owns its considerations.
