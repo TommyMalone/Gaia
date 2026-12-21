@@ -1,19 +1,29 @@
 #include <doctest.h>
 
 #include <Actions/PauseAction.h>
+#include <Factories/AiCreationData.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Services/Time/ManualTimeSource.h>
 #include <Services/Time/Seconds.h>
+#include <Strings/AiString.h>
 
 #include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
 
 namespace Gaia::Core::Tests::Actions
 {
     using namespace Gaia::Core::Actions;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Services::Time::ManualTimeSource;
     using Gaia::Core::Services::Time::Seconds;
+    using Gaia::Core::Strings::AiString;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using StringList = std::vector<std::string>;
 
     /// <summary>Covers <see cref="PauseAction" />.</summary>
     /// <remarks>
@@ -148,8 +158,44 @@ namespace Gaia::Core::Tests::Actions
             CHECK(pauseAction.IsDone() == true);
         }
 
-        // Pending loading: LoadsItsNameAndDuration.
+        TEST_CASE_FIXTURE(PauseActionSpec, "LoadsItsNameAndDuration")
+        {
+            const std::string_view snippet = "<Action Type=\"Pause\" Name=\"Wait\" Duration=\"2\"/>";
+            // Port: the parsed snippet holds the root and the factories the creation data points at, here and below.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesANodeWithNoDuration.
+            creationData.SetTimeSource(*_timeSource);
+
+            AiString waitName = "Wait";
+            Seconds waitTime = Seconds(2.0f);
+            PauseAction loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetName() == waitName);
+            CHECK(loaded.GetDuration() == waitTime);
+
+            loaded.Select();
+
+            CHECK_MESSAGE(loaded.IsDone() == false, "the loaded wait has just started");
+
+            _timeSource->Advance(waitTime);
+
+            CHECK_MESSAGE(loaded.IsDone() == true, "the loaded clock came from the creation data");
+        }
+
+        TEST_CASE_FIXTURE(PauseActionSpec, "RefusesANodeWithNoDuration")
+        {
+            const std::string_view snippet = "<Action Type=\"Pause\" Name=\"Wait\"/>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            PauseAction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() == StringList{
+                                                "Error guard.xml Line 1, the Action element has no Duration attribute",
+                                            });
+        }
     }
 }

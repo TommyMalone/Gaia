@@ -2,6 +2,9 @@
 
 #include <string_view>
 
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Options/OptionBase.h"
 #include "Reasoners/ReasonerBase.h"
 #include "Services/Random/IRandomSource.h"
@@ -18,12 +21,20 @@ namespace Gaia::Core::Reasoners
     class DualUtilityReasoner : public ReasonerBase
     {
     private:
-        // Not in the pilot: Builder, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: WeightScreeningFactorAttribute, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& WeightScreeningFactorAttribute();
 
     public:
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Port only: the public constructor, which C# gives the class without declaring one.
         DualUtilityReasoner();
@@ -56,7 +67,8 @@ namespace Gaia::Core::Reasoners
         void SetWeightScreeningFactor(float value);
 
     protected:
-        // Not in the pilot: OnInit, which loads the reasoner from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         void Think() override;

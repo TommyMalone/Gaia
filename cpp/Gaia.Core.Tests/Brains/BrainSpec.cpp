@@ -5,7 +5,9 @@
 #include <Brains/Brain.h>
 #include <Considerations/ConsiderationBase.h>
 #include <Entities/Actor.h>
+#include <Factories/AiCreationData.h>
 #include <Helpers/AssertRecorder.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
@@ -15,9 +17,11 @@
 #include <Reasoners/SequenceReasoner.h>
 #include <Services/Diagnostics/BrainMonitor.h>
 #include <Services/Diagnostics/MonitorSettings.h>
+#include <Strings/AiString.h>
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Brains
@@ -27,10 +31,13 @@ namespace Gaia::Core::Tests::Brains
     using Gaia::Core::Blackboards::BrainBlackboard;
     using Gaia::Core::Considerations::ConsiderationBase;
     using Gaia::Core::Entities::Actor;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Reasoners::RuleBasedReasoner;
     using Gaia::Core::Reasoners::SequenceReasoner;
     using Gaia::Core::Services::Diagnostics::BrainMonitor;
     using Gaia::Core::Services::Diagnostics::MonitorSettings;
+    using Gaia::Core::Strings::AiString;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
@@ -263,32 +270,200 @@ namespace Gaia::Core::Tests::Brains
             CHECK(_logSink->GetEntries() == StringList{"Warning Sentry brain enabled with no root reasoner"});
         }
 
-        // Skipped: LoadsItsRootReasonerAndStampsItsChannel, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(BrainSpec, "LoadsItsRootReasonerAndStampsItsChannel")
+        {
+            const std::string_view snippet = "<Brain>\n"
+                                             "    <Reasoner Type=\"RuleBased\">\n"
+                                             "        <Option Type=\"ConsiderationAndAction\" Name=\"Idle\"/>\n"
+                                             "    </Reasoner>\n"
+                                             "</Brain>";
+            // Port: the parsed snippet holds the root and the factories the creation data points at, here and below.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: GivesItsOwnBlackboardToWhatItLoads, which covers only Init, loading from a file.
+            creationData.SetSelf(_guard.get());
 
-        // Skipped: RefusesElementsItDoesNotTake, which covers only Init, loading from a file.
+            AiString guardChannel = "Guard";
+            Brain loaded;
 
-        // Skipped: RefusesAnAttributeOnTheBrainElement, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == true);
+            // Port: Is.InstanceOf is the type name the reasoner gives, and a null reasoner fails the check rather than
+            // being read, here and below.
+            CHECK((loaded.GetRootReasoner() != nullptr && loaded.GetRootReasoner()->GetTypeName() == "RuleBasedReasoner"));
+            CHECK_MESSAGE(loaded.GetLogChannel() == guardChannel, "the channel comes from the Self actor's name");
+            CHECK_MESSAGE((loaded.GetRootReasoner() != nullptr && loaded.GetRootReasoner()->GetLogChannel() == guardChannel),
+                          "and reaches the tree beneath");
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Skipped: RefusesATypeOnTheBrainElement, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(BrainSpec, "GivesItsOwnBlackboardToWhatItLoads")
+        {
+            // The Watch option vetoes while SeesPlayer is missing, so it only runs if the loaded consideration reads
+            // the brain's own blackboard, the one the host writes to after loading.
+            const std::string_view snippet = "<Brain>\n"
+                                             "    <Reasoner Type=\"RuleBased\">\n"
+                                             "        <Option Type=\"ConsiderationAndAction\" Name=\"Watch\">\n"
+                                             "            <Consideration Type=\"BooleanVariable\" Variable=\"SeesPlayer\">\n"
+                                             "                <Missing Multiplier=\"0\"/>\n"
+                                             "                <WeightFunction Type=\"Boolean\"/>\n"
+                                             "            </Consideration>\n"
+                                             "        </Option>\n"
+                                             "    </Reasoner>\n"
+                                             "</Brain>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: LoadsABrainElementWithNoReasoner, which covers only Init, loading from a file.
+            Brain loaded;
 
-        // Skipped: RefusesASecondReasoner, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == true);
 
-        // Skipped: StampsItsBlackboardWithItsSinkAndChannel, which covers only Init, loading from a file.
+            loaded.GetBlackboard().SetBool("SeesPlayer", true);
+            loaded.Enable();
+            loaded.Update();
 
-        // Skipped: LetsAFaultOutByDefault, which covers only FaultPolicy, not in the pilot since the port throws none.
+            CHECK_MESSAGE((loaded.GetRootReasoner() != nullptr && loaded.GetRootReasoner()->GetSelectedOption() != nullptr),
+                          "the loaded consideration read the value off the brain's own blackboard");
+        }
 
-        // Skipped: ContainsAFaultWhenAskedTo, which covers only FaultPolicy, not in the pilot since the port throws none.
+        TEST_CASE_FIXTURE(BrainSpec, "RefusesElementsItDoesNotTake")
+        {
+            const std::string_view snippet = "<Brain>\n"
+                                             "    <Option Type=\"ConsiderationAndAction\" Name=\"Stray\"/>\n"
+                                             "</Brain>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: ReportsAFaultThatThrowsAgainWhileStopping, which covers only FaultPolicy, not in the pilot since the
-        // port throws none.
+            Brain loaded;
 
-        // Skipped: StaysStoppedWhenEnabledAfterAFault, which covers only FaultPolicy, not in the pilot since the port
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() == StringList{
+                                                "Error guard.xml Line 2, the Brain element does not take Option elements",
+                                            });
+        }
+
+        TEST_CASE_FIXTURE(BrainSpec, "RefusesAnAttributeOnTheBrainElement")
+        {
+            const std::string_view snippet = "<Brain Name=\"Guard\">\n"
+                                             "    <Reasoner Type=\"RuleBased\"/>\n"
+                                             "</Brain>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            Brain loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK_MESSAGE(loaded.GetRootReasoner() == nullptr, "the refusal comes before any child is built");
+            CHECK(_logSink->GetEntries() == StringList{
+                                                "Error guard.xml Line 1, the Brain element does not take the Name attribute",
+                                            });
+        }
+
+        TEST_CASE_FIXTURE(BrainSpec, "RefusesATypeOnTheBrainElement")
+        {
+            // No factory picks a brain by a Type, so a Type on the root is a stray, refused as any other attribute the
+            // description does not name.
+            LoadingSpecHelpers::LoadedSnippet parsed =
+                LoadingSpecHelpers::ParseForLoad("<Brain Type=\"Guard\"/>", *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            Brain loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() == StringList{
+                                                "Error guard.xml Line 1, the Brain element does not take the Type attribute",
+                                            });
+        }
+
+        TEST_CASE_FIXTURE(BrainSpec, "LoadsABrainElementWithNoReasoner")
+        {
+            // The root's Reasoner slot has a MinCount of 0, so the check after the children load refuses nothing.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad("<Brain/>", *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            Brain loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetRootReasoner() == nullptr);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(BrainSpec, "RefusesASecondReasoner")
+        {
+            const std::string_view snippet = "<Brain>\n"
+                                             "    <Reasoner Type=\"RuleBased\"/>\n"
+                                             "    <Reasoner Type=\"RuleBased\"/>\n"
+                                             "</Brain>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            Brain loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK_MESSAGE((_logSink->GetEntries() ==
+                              StringList{
+                                  "Error guard.xml Line 3, the Brain element takes only one Reasoner element",
+                              }),
+                          "silently keeping one of two reasoners would ship half the author's tree");
+        }
+
+        TEST_CASE_FIXTURE(BrainSpec, "StampsItsBlackboardWithItsSinkAndChannel")
+        {
+            const std::string_view snippet = "<Brain>\n"
+                                             "    <Reasoner Type=\"RuleBased\"/>\n"
+                                             "</Brain>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            creationData.SetSelf(_guard.get());
+
+            Brain loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK_MESSAGE(&loaded.GetBlackboard().GetLogSink() == _logSink.get(),
+                          "a mismatch on the character's own store reports where the brain reports");
+            CHECK(loaded.GetBlackboard().GetLogChannel().GetText() == "Guard");
+        }
+
+        // Skipped: LetsAFaultOutByDefault, which covers only FaultPolicy, not in C++ since the port throws none.
+
+        // Skipped: ContainsAFaultWhenAskedTo, which covers only FaultPolicy, not in C++ since the port throws none.
+
+        // Skipped: ReportsAFaultThatThrowsAgainWhileStopping, which covers only FaultPolicy, not in C++ since the port
         // throws none.
 
-        // Not in the pilot: BuildThrowingBrain, a helper for the skipped fault tests.
+        // Skipped: StaysStoppedWhenEnabledAfterAFault, which covers only FaultPolicy, not in C++ since the port throws
+        // none.
+
+        // Not in C++: BuildThrowingBrain, a helper for the skipped fault tests.
+
+        // Port only: a test with no C# twin. A loaded component given no time or random source of the host's reads the
+        // creation data's default one, which the C# collector keeps alive while the component holds it. The brain keeps
+        // a share of them, so the brain runs after every copy of the creation data is gone, which the memory checkers
+        // would report otherwise.
+        TEST_CASE_FIXTURE(BrainSpec, "KeepsTheDefaultSourcesItsLoadedComponentsRead")
+        {
+            const std::string_view snippet = "<Brain>\n"
+                                             "    <Reasoner Type=\"DualUtility\">\n"
+                                             "        <Option Type=\"ConsiderationAndAction\" Name=\"Wait\">\n"
+                                             "            <Action Type=\"Pause\" Name=\"Wait\" Duration=\"60\"/>\n"
+                                             "        </Option>\n"
+                                             "    </Reasoner>\n"
+                                             "</Brain>";
+            Brain loaded;
+
+            {
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                CHECK(loaded.Init(creationData) == true);
+            }
+
+            // The reasoner rolls on its default random source, and the pause reads the time from its default clock.
+            loaded.Enable();
+            loaded.Update();
+            loaded.Update();
+
+            CHECK((loaded.GetRootReasoner() != nullptr && loaded.GetRootReasoner()->GetSelectedOption() != nullptr));
+        }
     }
 }

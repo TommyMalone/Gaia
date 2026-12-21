@@ -32,14 +32,25 @@
 #include "WeightFunctions/CurveWeightFunction.h"
 #include "WeightFunctions/FloatSequenceWeightFunction.h"
 #include "WeightFunctions/StringWeightFunction.h"
+#include "Actions/PauseAction.h"
+#include "Actions/SubreasonerAction.h"
+#include "Brains/Brain.h"
+#include "Reasoners/DualUtilityReasoner.h"
+#include "Reasoners/RuleBasedReasoner.h"
+#include "Reasoners/SequenceReasoner.h"
 
 namespace Gaia::Core::Factories
 {
     using Actions::ActionBase;
+    using Actions::PauseAction;
+    using Actions::SubreasonerAction;
     using Considerations::ConsiderationBase;
     using Options::ConsiderationAndActionOption;
     using Options::OptionBase;
+    using Reasoners::DualUtilityReasoner;
     using Reasoners::ReasonerBase;
+    using Reasoners::RuleBasedReasoner;
+    using Reasoners::SequenceReasoner;
     using Regions::RegionBase;
     using Targets::TargetBase;
     using WeightFunctions::BooleanWeightFunction;
@@ -51,8 +62,12 @@ namespace Gaia::Core::Factories
 
     FactorySet::FactorySet()
     {
-        // Pending loading: PauseAction registration.
-        // Pending loading: SubreasonerAction registration.
+        GetActions().Register(
+            "Pause", []() -> std::unique_ptr<ActionBase> { return std::make_unique<PauseAction>(); },
+            PauseAction::Description());
+        GetActions().Register(
+            "Subreasoner", []() -> std::unique_ptr<ActionBase> { return std::make_unique<SubreasonerAction>(); },
+            SubreasonerAction::Description());
 
         GetConsiderations().Register(
             "BooleanVariable",
@@ -123,9 +138,15 @@ namespace Gaia::Core::Factories
             []() -> std::unique_ptr<OptionBase> { return std::make_unique<ConsiderationAndActionOption>(); },
             ConsiderationAndActionOption::Description());
 
-        // Pending loading: DualUtilityReasoner registration.
-        // Pending loading: RuleBasedReasoner registration.
-        // Pending loading: SequenceReasoner registration.
+        GetReasoners().Register(
+            "DualUtility", []() -> std::unique_ptr<ReasonerBase> { return std::make_unique<DualUtilityReasoner>(); },
+            DualUtilityReasoner::Description());
+        GetReasoners().Register(
+            "RuleBased", []() -> std::unique_ptr<ReasonerBase> { return std::make_unique<RuleBasedReasoner>(); },
+            RuleBasedReasoner::Description());
+        GetReasoners().Register(
+            "Sequence", []() -> std::unique_ptr<ReasonerBase> { return std::make_unique<SequenceReasoner>(); },
+            SequenceReasoner::Description());
 
         GetRegions().Register(
             "Box",
@@ -236,6 +257,11 @@ namespace Gaia::Core::Factories
     ComponentFactory<WeightFunctionBase>& FactorySet::GetWeightFunctions()
     {
         return _weightFunctions;
+    }
+
+    const ComponentDescription& FactorySet::GetRoot() const
+    {
+        return Brains::Brain::Description();
     }
 
     IComponentFactory& FactorySet::Factory(ConceptualAbstraction abstraction)

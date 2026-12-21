@@ -3,6 +3,9 @@
 #include <string_view>
 
 #include "Actions/ActionBase.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "Services/Time/ITimeSource.h"
 #include "Services/Time/Seconds.h"
 #include "Services/Time/SystemTimeSource.h"
@@ -14,12 +17,20 @@ namespace Gaia::Core::Actions
     class PauseAction final : public ActionBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: DurationAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& DurationAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
     private:
         /// <summary>True while the action is selected.</summary>
@@ -60,7 +71,8 @@ namespace Gaia::Core::Actions
         bool IsDone() const override;
 
     protected:
-        // Pending loading: OnInit.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         void OnSelect() override;

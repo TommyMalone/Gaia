@@ -4,6 +4,9 @@
 #include <Actions/SubreasonerAction.h>
 #include <Actions/SubreasonerCompletion.h>
 #include <Considerations/ConsiderationBase.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
@@ -17,15 +20,18 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Actions
 {
     using namespace Gaia::Core::Actions;
     using Gaia::Core::Considerations::ConsiderationBase;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Reasoners::RuleBasedReasoner;
     using Gaia::Core::Reasoners::SequenceReasoner;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
@@ -549,22 +555,188 @@ namespace Gaia::Core::Tests::Actions
             CHECK_MESSAGE(sequenceAction.IsDone() == true, "the reasoner's own end counts under every rule");
         }
 
-        // Pending loading: LoadsItsCompletionRuleInAnyCasing.
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "LoadsItsCompletionRuleInAnyCasing")
+        {
+            const std::string_view snippet =
+                "<Action Type=\"Subreasoner\" Name=\"Investigate\" DoneWhen=\"nothingeligible\"\n"
+                "        NothingEligibleCycleLimit=\"3\">\n"
+                "    <Reasoner Type=\"Sequence\"/>\n"
+                "</Action>";
+            // Port: the parsed snippet holds the root and the factories the creation data points at, here and below.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsEachCompletionRuleByName.
+            SubreasonerAction loaded;
 
-        // Pending loading: RefusesACompletionRuleThatNamesNothing.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetDoneWhen() == SubreasonerCompletion::NothingEligible);
+            CHECK(loaded.GetNothingEligibleCycleLimit() == 3);
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Pending loading: RefusesANothingEligibleCycleLimitBelowOne.
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "LoadsEachCompletionRuleByName")
+        {
+            // Port: the three [TestCase] rows, each run in turn as doneWhen and rule.
+            struct Row
+            {
+                std::string_view doneWhen;
+                SubreasonerCompletion rule;
+            };
+            const Row rows[] = {
+                {"SelectedOptionDone", SubreasonerCompletion::SelectedOptionDone},
+                {"NothingEligible", SubreasonerCompletion::NothingEligible},
+                {"ReasonerDone", SubreasonerCompletion::ReasonerDone},
+            };
 
-        // Pending loading: LoadsANothingEligibleCycleLimitOfOne.
+            for (const Row& row : rows)
+            {
+                std::string_view doneWhen = row.doneWhen;
+                SubreasonerCompletion rule = row.rule;
+                CAPTURE(doneWhen);
 
-        // Pending loading: RefusesANothingEligibleCycleLimitThatIsNotANumber.
+                std::string snippet = "<Action Type=\"Subreasoner\" Name=\"Investigate\" DoneWhen=\"" +
+                                      std::string(doneWhen) +
+                                      "\">\n"
+                                      "    <Reasoner Type=\"Sequence\"/>\n"
+                                      "</Action>";
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesANothingEligibleCycleLimitUnderAnotherRule.
+                SubreasonerAction loaded;
 
-        // Pending loading: LoadsItsContainedReasoner.
+                CHECK(loaded.Init(creationData) == true);
+                CHECK(loaded.GetDoneWhen() == rule);
+                CHECK(_logSink->GetEntries().empty());
+            }
+        }
 
-        // Pending loading: RefusesANodeWithNoReasoner.
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "RefusesACompletionRuleThatNamesNothing")
+        {
+            const std::string_view snippet = "<Action Type=\"Subreasoner\" Name=\"Investigate\" DoneWhen=\"WhenReady\">\n"
+                                             "    <Reasoner Type=\"Sequence\"/>\n"
+                                             "</Action>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SubreasonerAction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Action element's DoneWhen is not SelectedOptionDone, NothingEligible or ReasonerDone, it reads \"WhenReady\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "RefusesANothingEligibleCycleLimitBelowOne")
+        {
+            const std::string_view snippet =
+                "<Action Type=\"Subreasoner\" Name=\"Investigate\" DoneWhen=\"NothingEligible\"\n"
+                "        NothingEligibleCycleLimit=\"0\">\n"
+                "    <Reasoner Type=\"Sequence\"/>\n"
+                "</Action>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SubreasonerAction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Action element's NothingEligibleCycleLimit is not 1 or more, it reads \"0\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "LoadsANothingEligibleCycleLimitOfOne")
+        {
+            // 1 is the lowest limit the action takes, above the 0 that RefusesANothingEligibleCycleLimitBelowOne refuses.
+            const std::string_view snippet =
+                "<Action Type=\"Subreasoner\" Name=\"Investigate\" DoneWhen=\"NothingEligible\"\n"
+                "        NothingEligibleCycleLimit=\"1\">\n"
+                "    <Reasoner Type=\"Sequence\"/>\n"
+                "</Action>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SubreasonerAction loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetNothingEligibleCycleLimit() == 1);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "RefusesANothingEligibleCycleLimitThatIsNotANumber")
+        {
+            const std::string_view snippet =
+                "<Action Type=\"Subreasoner\" Name=\"Investigate\" DoneWhen=\"NothingEligible\"\n"
+                "        NothingEligibleCycleLimit=\"many\">\n"
+                "    <Reasoner Type=\"Sequence\"/>\n"
+                "</Action>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SubreasonerAction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Action element's NothingEligibleCycleLimit is not a whole number, it reads \"many\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "RefusesANothingEligibleCycleLimitUnderAnotherRule")
+        {
+            // No DoneWhen is set, so the rule defaults to SelectedOptionDone, and only NothingEligible takes a cycle
+            // limit.
+            const std::string_view snippet =
+                "<Action Type=\"Subreasoner\" Name=\"Investigate\" NothingEligibleCycleLimit=\"3\">\n"
+                "    <Reasoner Type=\"Sequence\"/>\n"
+                "</Action>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SubreasonerAction loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Action element sets NothingEligibleCycleLimit under the SelectedOptionDone rule",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "LoadsItsContainedReasoner")
+        {
+            const std::string_view snippet = "<Action Type=\"Subreasoner\" Name=\"Investigate\">\n"
+                                             "    <Reasoner Type=\"Sequence\"/>\n"
+                                             "</Action>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            SubreasonerAction loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            // Port: Is.InstanceOf is the type name the reasoner gives, and a null reasoner fails the check rather than
+            // being read.
+            CHECK((loaded.GetReasoner() != nullptr && loaded.GetReasoner()->GetTypeName() == "SequenceReasoner"));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(SubreasonerActionSpec, "RefusesANodeWithNoReasoner")
+        {
+            const std::string_view snippet = "<Action Type=\"Subreasoner\" Name=\"Investigate\"/>";
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the short slot after Init returns true, so the test loads through the factory rather than
+            // calling Init.
+            // Port only: the action the C# declares inside the call as out ActionBase? loaded.
+            std::unique_ptr<ActionBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetActions().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() == StringList{
+                                                "Error guard.xml Line 1, the Action element has no Reasoner element",
+                                            });
+        }
     }
 }

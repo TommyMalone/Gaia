@@ -56,7 +56,11 @@ namespace Gaia::Core::Factories
         /// <summary>Builds the weight functions considerations convert through.</summary>
         ComponentFactory<WeightFunctions::WeightFunctionBase>& GetWeightFunctions();
 
-        // Pending loading: Root, which returns Brain::Description().
+        /// <summary>
+        ///     Describes the Brain element, the document's root, which no factory builds and which holds one Reasoner at
+        ///     most.
+        /// </summary>
+        const ComponentDescription& GetRoot() const;
 
         /// <summary>
         ///     The factory of the given conceptual abstraction, the same object as the property named for it, for a caller
