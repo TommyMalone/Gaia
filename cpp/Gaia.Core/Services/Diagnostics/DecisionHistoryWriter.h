@@ -34,10 +34,10 @@ namespace Gaia::Core::Services::Diagnostics
     ///         calls the writer from its own sink.
     ///     </para>
     ///     <para>
-    ///         Floats are written to nine significant digits, which is what reads back as the same float on every platform
-    ///         this library builds on. Everywhere else the library prints a float in its default format, which is shorter to
-    ///         read. A dump is compared against another run, so a rounded number here would hide the difference it was taken
-    ///         to find. An option with no rank, <see cref="WeightValues.NoRank" />, has its rank written as none.
+    ///         Floats are written in the shortest text that reads back as the same float on every platform this library
+    ///         builds on, as the library prints a float everywhere else. A dump is compared against another run, so a rounded
+    ///         number here would hide the difference it was taken to find. An option with no rank,
+    ///         <see cref="WeightValues.NoRank" />, has its rank written as none.
     ///     </para>
     ///     <para>
     ///         Port: a stream opened in text mode on Windows writes each line feed as a carriage return and a line feed, so
@@ -75,7 +75,7 @@ namespace Gaia::Core::Services::Diagnostics
         /// </remarks>
         static void WriteReasoner(std::ostream& writer, std::string_view path, const DecisionHistory& history);
 
-        /// <summary>A float as it reads back, nine significant digits in the invariant culture.</summary>
+        /// <summary>A float as it reads back, in the shortest text that reads back as the same float.</summary>
         static std::string Number(float value);
     };
 }

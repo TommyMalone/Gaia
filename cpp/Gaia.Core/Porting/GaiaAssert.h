@@ -8,7 +8,8 @@
 
 /// <summary>
 ///     True where GAIA_ASSERT checks its condition. On by default, and off where NDEBUG is defined, unless the build
-///     sets it itself. The spec program always turns it on.
+///     sets it itself. The CMake option GAIA_ASSERTS sets it for the library and both spec programs, on unless turned
+///     off.
 /// </summary>
 #ifndef GAIA_ASSERTS_ENABLED
 #ifdef NDEBUG

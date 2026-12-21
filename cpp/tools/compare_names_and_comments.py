@@ -287,11 +287,15 @@ def read_listed_comments(path):
 
 
 def expand_files(cell):
-    """Turns "Tests Brains/BrainSpec, Entities/EntitySpec" into the keys compare() uses."""
+    """Turns "Tests Brains/BrainSpec, Entities/EntitySpec" into the keys compare() uses. "Tests " names files of the
+    spec program, "HostSpecs " files of the host spec program, and a bare name a library file."""
     prefix = "Gaia.Core/"
     if cell.startswith("Tests "):
         prefix = "Gaia.Core.Tests/"
         cell = cell[len("Tests "):]
+    elif cell.startswith("HostSpecs "):
+        prefix = "Gaia.Core.HostSpecs/"
+        cell = cell[len("HostSpecs "):]
     names = [part.strip() for part in cell.split(",")]
     folder = ""
     keys = []
