@@ -171,3 +171,22 @@ host spec program, and their items in the values check).
 - **Multi-line C# raw string literals** are written as adjacent C++ literals with `\n`, line by line with the same
   indentation. The counter collapses the C# literal's white space and does not join adjacent C++ literals, so it lists
   each as a difference though the texts are equal.
+
+### The host spec program
+
+- **`GaiaCoreHostSpecs`** is a second executable in `cpp/CMakeLists.txt`, built from every `.cpp` under
+  `cpp/Gaia.Core.HostSpecs/` with the same warning, floating-point and sanitizer flags (`gaia_set_flags`), doctest, and
+  `GAIA_INTEGRATION_DIRECTORY` for the specs that will load `guard.xml` and `sniper.xml`. It links `GaiaCore` and sees only
+  the library's headers and its own folder, and it is registered with CTest beside `GaiaCoreTests`.
+- **Its own `Main.cpp` and `Helpers/AssertRecorder`** install a counting handler through the public
+  `Porting::SetAssertHandler`, as a game would route asserts, and define `CHECK_ASSERTS` the way the test program does.
+  The test program's helper is not shared, so the host program stays apart from it as the C# project is.
+- **`ListLogSink`** keeps `Entries` as `GetEntries()` and `Errors` as `GetErrors()`, which builds its list on each call as
+  the C# getter does, and matches the severity's name through `Services::Log::ToString(LogSeverity::Error)`, the C#
+  `nameof(LogSeverity.Error)`.
+- **`SpecificationNodeHostSpec`** calls only public members. The names audit flags `SpecificationNode("gaia:Option")`,
+  since the internal constructor shares the name; the call has one argument, so it is the public constructor.
+  `WrittenOption.ReplaceLineEndings("\n")` is a port-only fixture member for CR LF, CR and LF, since the C# literal holds
+  the line ends of its source file and the C++ literal holds line feeds. `ReadsAGamesOwnEnumerationThroughEitherTier`
+  builds an `AttributeDescription` and is pending loading; its `Stance` enumeration is declared with its table and hook,
+  as a game would declare its own.

@@ -13,6 +13,7 @@ option(GAIA_NO_EXCEPTIONS_CHECK "Also build the library alone with exceptions an
 
 file(GLOB_RECURSE GAIA_CORE_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core/*.cpp")
 file(GLOB_RECURSE GAIA_CORE_TEST_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.Tests/*.cpp")
+file(GLOB_RECURSE GAIA_CORE_HOST_SPEC_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.HostSpecs/*.cpp")
 
 # Warnings are errors, floating-point contraction is off and fast-math is never on, so the C++ rounds every float
 # operation where the C# does.
@@ -75,5 +76,15 @@ target_compile_definitions(GaiaCoreTests PRIVATE
 target_link_libraries(GaiaCoreTests PRIVATE GaiaCore)
 gaia_set_flags(GaiaCoreTests)
 
+# The host specs use the library as a game would, through its public members alone, with their own entry point.
+add_executable(GaiaCoreHostSpecs ${GAIA_CORE_HOST_SPEC_SOURCES})
+target_include_directories(GaiaCoreHostSpecs PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.HostSpecs")
+target_include_directories(GaiaCoreHostSpecs SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/doctest")
+target_compile_definitions(GaiaCoreHostSpecs PRIVATE
+        GAIA_INTEGRATION_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/../Gaia.Core.Tests/Integration")
+target_link_libraries(GaiaCoreHostSpecs PRIVATE GaiaCore)
+gaia_set_flags(GaiaCoreHostSpecs)
+
 enable_testing()
 add_test(NAME GaiaCoreTests COMMAND GaiaCoreTests)
+add_test(NAME GaiaCoreHostSpecs COMMAND GaiaCoreHostSpecs)
