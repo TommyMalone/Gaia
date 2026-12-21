@@ -183,7 +183,7 @@ namespace Gaia::Core::Tests::Regions
             LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
             AiCreationData& creationData = parsed.CreationData;
 
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
@@ -248,7 +248,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(SectorRegionSpec, "HoldsAPositionExactlyTheTolerancePastItsArcOrAFace")
         {
-            // Port: the three [TestCase] rows, each run in turn as x, y and z.
+            // Port: the three [TestCase] rows, each run in turn as x, y and z. Each row starts with BuildRegion, as
+            // NUnit runs SetUp before each row.
             struct Row
             {
                 float x;
@@ -266,6 +267,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(y);
                 CAPTURE(z);
 
+                BuildRegion();
+
                 // At the world's origin and unturned, a position comes into the sector's own coordinates unchanged. Each case
                 // lies exactly the tolerance past the far arc, the top, or the apex where the two straight sides meet, so only
                 // an inclusive comparison holds it.
@@ -277,7 +280,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(SectorRegionSpec, "HoldsItsBoundaryWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -294,6 +298,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 // The top and the bottom take the tolerance along local Y. The far arc and the straight sides mix local X and
                 // Z, so they take the tolerance along the axis with the smaller scale, Z where the two differ here, and the far
@@ -387,7 +393,7 @@ namespace Gaia::Core::Tests::Regions
             self.SetRotation(Rotation::FromEulerAngles(0.0f, 90.0f, 0.0f));
             creationData.SetSelf(&self);
 
-            // Port: the region the C# declares inside the call as out RegionBase? created.
+            // Port only: the local the C# declares inside the call as out RegionBase? created.
             std::unique_ptr<RegionBase> created;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, created);
             // Port: created as SectorRegion is a static cast once the type name is checked, since the port has no RTTI.

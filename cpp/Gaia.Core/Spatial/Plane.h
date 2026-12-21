@@ -12,6 +12,7 @@ namespace Gaia::Core::Spatial
     ///     Fletcher Dunn and Ian Parberry, 3D Math Primer for Graphics and Game Development, described at
     ///     https://gamemath.com/book/geomprims.html#planes
     /// </seealso>
+    // Port: IEquatable<Plane>, which C++ has no interface for. Equals(Plane) and the operators are ported.
     class Plane
     {
     public:

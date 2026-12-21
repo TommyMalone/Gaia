@@ -22,6 +22,7 @@ namespace Gaia::Core::Spatial
     ///     Unreal Engine's FTransform, described at
     ///     https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Core/Math/FTransform
     /// </seealso>
+    // Port: IEquatable<Transform>, which C++ has no interface for. Equals(Transform) and the operators are ported.
     class Transform
     {
     public:

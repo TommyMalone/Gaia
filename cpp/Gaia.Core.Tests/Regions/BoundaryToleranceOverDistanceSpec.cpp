@@ -276,6 +276,40 @@ namespace Gaia::Core::Tests::Regions
             return rectangle;
         }
 
+        // Port only: double.Max, written out in .NET's order of tests, as Porting::Max is for MathF.Max, so a NaN reaches
+        // the result as it does in the C#, where std::max drops a NaN that comes second.
+        static double DoubleMax(double first, double second)
+        {
+            if (first != second)
+            {
+                if (!std::isnan(first))
+                {
+                    return second < first ? first : second;
+                }
+
+                return first;
+            }
+
+            return std::signbit(second) ? first : second;
+        }
+
+        // Port only: double.Min, written out in .NET's order of tests, as Porting::Min is for MathF.Min, so a NaN reaches
+        // the result as it does in the C#, where std::min drops a NaN that comes second.
+        static double DoubleMin(double first, double second)
+        {
+            if (first != second)
+            {
+                if (!std::isnan(first))
+                {
+                    return first < second ? first : second;
+                }
+
+                return first;
+            }
+
+            return std::signbit(first) ? first : second;
+        }
+
         /// <summary>How far a point in the box's own coordinates lies past its boundary along any one axis, in meters.</summary>
         static double PastTheBox(Vector3 local)
         {
@@ -284,7 +318,7 @@ namespace Gaia::Core::Tests::Regions
             double alongY = std::fabs(static_cast<double>(local.GetY())) - BoxExtents.GetY();
             double alongZ = std::fabs(static_cast<double>(local.GetZ())) - BoxExtents.GetZ();
 
-            return std::max(std::max(alongX, alongY), alongZ);
+            return DoubleMax(DoubleMax(alongX, alongY), alongZ);
         }
 
         /// <summary>How far a point in the ball's own coordinates lies past its surface, in meters.</summary>
@@ -301,8 +335,8 @@ namespace Gaia::Core::Tests::Regions
         static double PastTheRectangle(Vector3 local)
         {
             // Port: each float is widened to double before its absolute value is taken, as double.Abs takes it.
-            return std::max(std::fabs(static_cast<double>(local.GetX())) - BoxExtents.GetX(),
-                            std::fabs(static_cast<double>(local.GetZ())) - BoxExtents.GetZ());
+            return DoubleMax(std::fabs(static_cast<double>(local.GetX())) - BoxExtents.GetX(),
+                             std::fabs(static_cast<double>(local.GetZ())) - BoxExtents.GetZ());
         }
 
         /// <summary>
@@ -339,7 +373,7 @@ namespace Gaia::Core::Tests::Regions
 
                 // The corners run counterclockwise, so the inside lies to the left of every edge.
                 isInside &= edgeX * pointZ - edgeZ * pointX >= 0.0;
-                nearest = std::min(nearest, std::sqrt(offX * offX + offZ * offZ));
+                nearest = DoubleMin(nearest, std::sqrt(offX * offX + offZ * offZ));
             }
 
             return isInside ? -nearest : nearest;
@@ -398,7 +432,7 @@ namespace Gaia::Core::Tests::Regions
                               (shape + ", " + point.ToString() + " is on the boundary, carried out to " +
                                inTheWorld.ToString()));
 
-                worst = std::max(worst, pastItsBoundary(placement.ToLocal(inTheWorld)));
+                worst = DoubleMax(worst, pastItsBoundary(placement.ToLocal(inTheWorld)));
             }
 
             // Port: the worst point's distance is written with FormatInvariant, the shortest text that reads back to it,

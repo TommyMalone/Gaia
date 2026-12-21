@@ -66,6 +66,10 @@ namespace Gaia::Core::Tests::Regions
 
         std::unique_ptr<Xoshiro128RandomSource> _randomSource;
 
+        // Port only: the source ReportsNoPositionWhenEveryGuessMisses hands the polygon, owned here and declared before
+        // the polygon, which only refers to it.
+        std::unique_ptr<FixedRandomSource> _highRoll;
+
         std::unique_ptr<PolygonRegion> _polygon;
     };
 
@@ -273,7 +277,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(PolygonRegionSpec, "HoldsItsEdgesWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -290,6 +295,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 // A distance from an edge mixes the plane's two axes, local X and Z, so the tolerance is taken along the one
                 // with the smaller scale, Z in each case here, and is 1 mm in the world across the edges along X.
@@ -440,8 +447,10 @@ namespace Gaia::Core::Tests::Regions
         {
             // A source that always gives 0.9 guesses (9, 9) in the bounds from (0, 0) to (10, 10), the missing quarter, so
             // every attempt misses and the search has to give up.
-            FixedRandomSource highRoll(0.9f);
-            _polygon->SetRandomSource(highRoll);
+            // Port only: the source the C# makes with new in the assignment, which the fixture owns, since the polygon
+            // only refers to it.
+            _highRoll = std::make_unique<FixedRandomSource>(0.9f);
+            _polygon->SetRandomSource(*_highRoll);
 
             // Port only: the local the C# discards as out _.
             Vector3 position;
@@ -563,7 +572,7 @@ namespace Gaia::Core::Tests::Regions
 
             // The factory refuses the short slot after Init returns true, so the test loads through the factory rather
             // than calling Init.
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 

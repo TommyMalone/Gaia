@@ -103,7 +103,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(BoxRegionSpec, "HoldsItsFacesWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the four [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the four [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -121,6 +122,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 // A negative scale mirrors the box, and the tolerance along that axis is divided by the scale's size.
                 std::vector<Vector3> outwardFromEachFace = {
@@ -142,7 +145,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(BoxRegionSpec, "HoldsAPositionExactlyTheTolerancePastAFace")
         {
-            // Port: the three [TestCase] rows, each run in turn as x, y and z.
+            // Port: the three [TestCase] rows, each run in turn as x, y and z. Each row starts with BuildRegion, as
+            // NUnit runs SetUp before each row.
             struct Row
             {
                 float x;
@@ -159,6 +163,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(x);
                 CAPTURE(y);
                 CAPTURE(z);
+
+                BuildRegion();
 
                 // At the world's origin and unturned, a position comes into the box's own coordinates unchanged, so this one's
                 // coordinate on its axis is exactly the sum the box compares with, its extent and the tolerance added in float,
@@ -271,7 +277,7 @@ namespace Gaia::Core::Tests::Regions
             LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
             AiCreationData& creationData = parsed.CreationData;
 
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
@@ -289,7 +295,7 @@ namespace Gaia::Core::Tests::Regions
 
             // The factory refuses the attribute before Init runs, so the test loads through the factory rather than
             // calling Init.
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 

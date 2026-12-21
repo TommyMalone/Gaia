@@ -128,7 +128,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(CircleRegionSpec, "HoldsItsEdgeWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -145,6 +146,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegion();
 
                 // A distance from the axis mixes the plane's two axes, local X and Z, so the tolerance is taken along the one
                 // with the smaller scale, Z in each case here, and is 1 mm in the world along it.
@@ -338,7 +341,7 @@ namespace Gaia::Core::Tests::Regions
             LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
             AiCreationData& creationData = parsed.CreationData;
 
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
@@ -379,7 +382,7 @@ namespace Gaia::Core::Tests::Regions
 
             // The factory refuses the second child before Init runs, so the test loads through the factory rather than
             // calling Init.
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 

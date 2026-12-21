@@ -177,7 +177,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(ConvexHullRegionSpec, "HoldsItsPlanesWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegions, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -194,6 +195,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleX);
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
+
+                BuildRegions();
 
                 // A distance from a plane mixes all three axes, so the tolerance is taken along the axis with the smallest
                 // scale, up in each case here, and is 1 mm in the world out from the ceiling and the floor.
@@ -476,7 +479,7 @@ namespace Gaia::Core::Tests::Regions
             self.SetRotation(Rotation::FromEulerAngles(0.0f, 90.0f, 0.0f));
             creationData.SetSelf(&self);
 
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
@@ -508,7 +511,8 @@ namespace Gaia::Core::Tests::Regions
             ConvexHullRegion loaded;
 
             CHECK(loaded.Init(creationData) == true);
-            CHECK(IsWithin(loaded.GetLocalPlanes()[0].GetDistance(), 10.0f, 0.001f));
+            CHECK((!loaded.GetLocalPlanes().empty() &&
+                   IsWithin(loaded.GetLocalPlanes()[0].GetDistance(), 10.0f, 0.001f)));
             CHECK_MESSAGE(loaded.IsInRegion(Vector3(6.0f, 0.0f, 6.0f)) == true, "behind the plane at 10");
             CHECK_MESSAGE(loaded.IsInRegion(Vector3(8.0f, 0.0f, 8.0f)) == false, "past the plane at 10");
             CHECK(_logSink->GetEntries().empty());

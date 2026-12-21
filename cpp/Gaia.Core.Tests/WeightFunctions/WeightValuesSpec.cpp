@@ -5,6 +5,7 @@
 #include <WeightFunctions/WeightValues.h>
 
 #include <algorithm>
+#include <iterator>
 #include <optional>
 #include <vector>
 
@@ -38,12 +39,16 @@ namespace Gaia::Core::Tests::WeightFunctions
 
         static AttributeDescription RankAttributeOver(WeightValues defaults)
         {
-            // Port: Single is std::find_if over the four attributes DescribeAttributes hands back, which name Rank
-            // once.
+            // Port: Single is std::find_if over the attributes DescribeAttributes hands back. REQUIRE stops the test where
+            // Single throws, when no attribute is spelled Rank or a second one is too.
             std::vector<AttributeDescription> attributes = WeightValues::DescribeAttributes(defaults);
+            auto isRank = [](const AttributeDescription& attribute) { return attribute.GetSpelling() == "Rank"; };
+            auto rank = std::find_if(attributes.begin(), attributes.end(), isRank);
 
-            return *std::find_if(attributes.begin(), attributes.end(), [](const AttributeDescription& attribute)
-                                 { return attribute.GetSpelling() == "Rank"; });
+            REQUIRE(rank != attributes.end());
+            REQUIRE(std::find_if(std::next(rank), attributes.end(), isRank) == attributes.end());
+
+            return *rank;
         }
     };
 

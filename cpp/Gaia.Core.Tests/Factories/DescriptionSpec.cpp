@@ -25,6 +25,7 @@
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
+#include <Porting/EnumerationNames.h>
 #include <Reasoners/DualUtilityReasoner.h>
 #include <Regions/BoxRegion.h>
 #include <Regions/CapsuleRegion.h>
@@ -51,6 +52,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -62,7 +64,7 @@
 namespace Gaia::Core::Tests::Factories
 {
     using Gaia::Core::Actions::SubreasonerAction;
-    using Gaia::Core::Actions::SubreasonerCompletionNames;
+    using Gaia::Core::Actions::SubreasonerCompletion;
     using Gaia::Core::Blackboards::BrainBlackboard;
     using Gaia::Core::Blackboards::WorldBlackboard;
     using Gaia::Core::Considerations::DistanceConsideration;
@@ -75,7 +77,6 @@ namespace Gaia::Core::Tests::Factories
     using Gaia::Core::Factories::AttributeKind;
     using Gaia::Core::Factories::ComponentDescription;
     using Gaia::Core::Factories::ConceptualAbstraction;
-    using Gaia::Core::Factories::ConceptualAbstractionNames;
     using Gaia::Core::Factories::FactorySet;
     using Gaia::Core::Factories::IComponentFactory;
     using Gaia::Core::Factories::SlotDescription;
@@ -142,8 +143,9 @@ namespace Gaia::Core::Tests::Factories
 
     protected:
         // Port only: what the C# boxes as object, the value a loaded component holds for an attribute and the value its
-        // default reads as, of whichever type the attribute's kind reads. NUnit's Is.EqualTo compares two boxed values, and
-        // the variant compares the same way: the same type and an equal value.
+        // default reads as, of whichever type the attribute's kind reads. NUnit's Is.EqualTo on two boxed numbers compares
+        // them by value across numeric types and counts NaN equal to NaN. The variant asks for the same type and compares
+        // with ==, which is as strict or stricter, and both sides of every row read the same type.
         using DefaultValue = std::variant<int, float, Vector3, Rotation, bool, std::string>;
 
         // Port only: an entry of BareRegions, the C# tuple (string type, Func<RegionBase> create, string snippet).
@@ -153,24 +155,25 @@ namespace Gaia::Core::Tests::Factories
         ///     Every conceptual abstraction, read from the enumeration itself, so that a walk reaches every factory on the
         ///     set and an abstraction added later is walked without this spec naming it.
         /// </summary>
-        // Port: the static readonly field is a function holding the list as a local static, read from the enum's table.
+        // Port: the static readonly field is a function holding the list as a local static, and Enum.GetValues is
+        // Porting::GetEnumValues over the enum's table, in the order .NET gives.
         static const std::vector<ConceptualAbstraction>& Abstractions()
         {
-            static const std::vector<ConceptualAbstraction> abstractions = []()
-            {
-                std::vector<ConceptualAbstraction> values;
-
-                for (const auto& entry : ConceptualAbstractionNames)
-                {
-                    values.push_back(entry.Value);
-                }
-
-                return values;
-            }();
+            static const std::vector<ConceptualAbstraction> abstractions =
+                Gaia::Core::Porting::GetEnumValues(DescribeEnumeration(ConceptualAbstraction()));
             return abstractions;
         }
 
+        // Port only: the list the Record actions of NamesEveryAttributeTheShippedConfigurationsCarry would write to,
+        // declared before the set whose creator refers to it.
+        StringList _recordLog;
+
         std::unique_ptr<FactorySet> _factories;
+
+        // Port only: the sink and the parsed snippet of each AssertAssignsItsDefault call, kept until the fixture ends,
+        // since the component the test keeps may go on pointing at the sink and at the data's default sources.
+        std::vector<std::unique_ptr<RecordingLogSink>> _keptLogSinks;
+        std::vector<LoadingSpecHelpers::LoadedSnippet> _keptSnippets;
 
         /// <summary>
         ///     Each built-in region, how to make one and the smallest element that loads it, writing none of the attributes
@@ -304,7 +307,8 @@ namespace Gaia::Core::Tests::Factories
             const std::type_identity_t<std::function<DefaultValue(TComponent&)>>& read,
             const std::function<void(AiCreationData&)>& prepare = nullptr)
         {
-            const AttributeDescription* described = AttributeAnywhere(*DescriptionOf(abstraction, type), spelling);
+            const AttributeDescription* described =
+                AttributeAnywhere(Required(DescriptionOf(abstraction, type)), spelling);
 
             CHECK_MESSAGE(described != nullptr, ("the " + type.GetText() + " description names " + std::string(spelling)));
 
@@ -313,9 +317,11 @@ namespace Gaia::Core::Tests::Factories
                 return;
             }
 
-            RecordingLogSink logSink;
-            // Port: the parsed snippet holds the root and the factories the creation data points at.
-            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, logSink);
+            // Port: the sink and the parsed snippet are the fixture's, which keeps them until it ends. The parsed snippet
+            // holds the root and the factories the creation data points at.
+            RecordingLogSink& logSink = *_keptLogSinks.emplace_back(std::make_unique<RecordingLogSink>());
+            LoadingSpecHelpers::LoadedSnippet& parsed =
+                _keptSnippets.emplace_back(LoadingSpecHelpers::ParseForLoad(snippet, logSink));
             AiCreationData& creationData = parsed.CreationData;
 
             if (prepare != nullptr)
@@ -333,10 +339,14 @@ namespace Gaia::Core::Tests::Factories
         /// <summary>The smallest element that loads the built-in region of the given type, from BareRegions.</summary>
         static std::string BareRegionSnippet(std::string_view type)
         {
-            // Port: Single is the one entry of the type, found with std::find_if.
+            // Port: Single is the one entry of the type, found with std::find_if. REQUIRE stops the test where Single
+            // throws, when no entry has the type or a second one has it too.
             const auto& bareRegions = BareRegions();
-            auto region = std::find_if(bareRegions.begin(), bareRegions.end(),
-                                       [type](const BareRegionEntry& entry) { return std::get<0>(entry) == type; });
+            auto isOfType = [type](const BareRegionEntry& entry) { return std::get<0>(entry) == type; };
+            auto region = std::find_if(bareRegions.begin(), bareRegions.end(), isOfType);
+
+            REQUIRE(region != bareRegions.end());
+            REQUIRE(std::find_if(std::next(region), bareRegions.end(), isOfType) == bareRegions.end());
 
             return std::get<2>(*region);
         }
@@ -485,8 +495,9 @@ namespace Gaia::Core::Tests::Factories
         /// </remarks>
         static bool RerollsOnSelect(FloatSequenceWeightFunction& loaded)
         {
-            // Port: the source the C# makes inline is a named local, since the function holds it by reference.
-            FixedRandomSource highRoll(1.0f);
+            // Port: the source the C# makes inline is a named local static, since the function goes on pointing at it
+            // after this returns.
+            static FixedRandomSource highRoll(1.0f);
             loaded.SetRandomSource(highRoll);
             loaded.Select();
 
@@ -547,6 +558,17 @@ namespace Gaia::Core::Tests::Factories
 
             return nullptr;
         }
+
+        // Port only: Required, the C# ! on a lookup that answers null when it finds nothing. The C# throws a
+        // NullReferenceException at the first read through the null, which ends the test, so the C++ ends it with
+        // REQUIRE rather than read through null.
+        template <typename T>
+        static const T& Required(const T* found)
+        {
+            REQUIRE(found != nullptr);
+
+            return *found;
+        }
     };
 
     TEST_SUITE("DescriptionSpec")
@@ -578,14 +600,16 @@ namespace Gaia::Core::Tests::Factories
         {
             for (AiString type : _factories->GetActions().GetTypes())
             {
-                CHECK_MESSAGE(AttributeOf(*DescriptionOf(ConceptualAbstraction::Actions, type), "Name") != nullptr,
-                              ("the " + type.GetText() + " action does not describe the Name its base reads"));
+                CHECK_MESSAGE(
+                    AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Actions, type)), "Name") != nullptr,
+                    ("the " + type.GetText() + " action does not describe the Name its base reads"));
             }
 
             for (AiString type : _factories->GetReasoners().GetTypes())
             {
-                CHECK_MESSAGE(SlotOf(*DescriptionOf(ConceptualAbstraction::Reasoners, type), "Option") != nullptr,
-                              ("the " + type.GetText() + " reasoner does not describe the Option children its base reads"));
+                CHECK_MESSAGE(
+                    SlotOf(Required(DescriptionOf(ConceptualAbstraction::Reasoners, type)), "Option") != nullptr,
+                    ("the " + type.GetText() + " reasoner does not describe the Option children its base reads"));
             }
         }
 
@@ -596,10 +620,11 @@ namespace Gaia::Core::Tests::Factories
             {
                 CAPTURE(fileName);
 
-                // Port: the list the C# makes inline for the action is a named local, and the setup the C# repeats for
-                // each row is a fresh set, here as BuildSet.
+                // Port: the list the C# makes inline for each action is one list the fixture keeps, named here, since the
+                // creator refers to it and is never called, and the setup the C# repeats for each row is a fresh set, here
+                // as BuildSet.
                 BuildSet();
-                StringList log;
+                StringList& log = _recordLog;
                 _factories->GetActions().Register(
                     "Record", [&log]() -> std::unique_ptr<Actions::ActionBase> { return std::make_unique<RecordAction>(log); },
                     RecordAction::Description());
@@ -608,9 +633,9 @@ namespace Gaia::Core::Tests::Factories
                 XmlSpecificationReader reader(logSink);
                 std::string configurationText = IntegrationFiles::ReadAllText(IntegrationFiles::PathOf(fileName));
 
-                // Port: the root the C# declares inside the call as out SpecificationNode? root is a named local.
+                // Port only: the local the C# declares inside the call as out SpecificationNode? root.
                 std::shared_ptr<SpecificationNode> root;
-                CHECK(reader.TryRead(configurationText, fileName, root) == true);
+                REQUIRE(reader.TryRead(configurationText, fileName, root) == true);
 
                 AssertEveryAttributeIsDescribed(*root, _factories->GetRoot());
             }
@@ -618,7 +643,7 @@ namespace Gaia::Core::Tests::Factories
 
         TEST_CASE_FIXTURE(DescriptionSpec, "ListsAComponentsAttributesInTheOrderItDeclaredThem")
         {
-            const ComponentDescription& sphere = *DescriptionOf(ConceptualAbstraction::Regions, "Sphere");
+            const ComponentDescription& sphere = Required(DescriptionOf(ConceptualAbstraction::Regions, "Sphere"));
 
             // Port: Select is a list of each attribute's spelling, built in a loop.
             StringList spellings;
@@ -633,7 +658,7 @@ namespace Gaia::Core::Tests::Factories
 
         TEST_CASE_FIXTURE(DescriptionSpec, "CarriesWhatARegionsBasesReadWithoutTheShapeNamingIt")
         {
-            const ComponentDescription& polygon = *DescriptionOf(ConceptualAbstraction::Regions, "Polygon");
+            const ComponentDescription& polygon = Required(DescriptionOf(ConceptualAbstraction::Regions, "Polygon"));
 
             // Port: Select is a list of each slot's spelling, built in a loop.
             StringList slotSpellings;
@@ -656,7 +681,8 @@ namespace Gaia::Core::Tests::Factories
         TEST_CASE_FIXTURE(DescriptionSpec, "DescribesASlotByTheAbstractionThatFillsIt")
         {
             const SlotDescription& consideration =
-                *SlotOf(*DescriptionOf(ConceptualAbstraction::Options, "ConsiderationAndAction"), "Consideration");
+                Required(SlotOf(Required(DescriptionOf(ConceptualAbstraction::Options, "ConsiderationAndAction")),
+                                "Consideration"));
 
             CHECK(consideration.GetAbstraction() == ConceptualAbstraction::Considerations);
             CHECK(consideration.GetInline() == nullptr);
@@ -666,31 +692,28 @@ namespace Gaia::Core::Tests::Factories
 
         TEST_CASE_FIXTURE(DescriptionSpec, "DescribesAStructuralSlotInline")
         {
-            const ComponentDescription& boolean = *DescriptionOf(ConceptualAbstraction::WeightFunctions, "Boolean");
-            const SlotDescription& trueSlot = *SlotOf(boolean, "True");
-            const SlotDescription& falseSlot = *SlotOf(boolean, "False");
+            const ComponentDescription& boolean =
+                Required(DescriptionOf(ConceptualAbstraction::WeightFunctions, "Boolean"));
+            const SlotDescription& trueSlot = Required(SlotOf(boolean, "True"));
+            const SlotDescription& falseSlot = Required(SlotOf(boolean, "False"));
 
             CHECK(trueSlot.GetAbstraction().has_value() == false);
             CHECK(trueSlot.GetInline() == &WeightValues::Description());
             CHECK(falseSlot.GetInline() == &WeightValues::Description());
             CHECK(trueSlot.GetMaxCount() == 1);
             CHECK(falseSlot.GetMaxCount() == 1);
-            CHECK_MESSAGE(AttributeOf(*trueSlot.GetInline(), "Veto") != nullptr,
+            CHECK_MESSAGE((trueSlot.GetInline() != nullptr && AttributeOf(*trueSlot.GetInline(), "Veto") != nullptr),
                           "the inline element takes the Veto guard.xml writes");
         }
 
         TEST_CASE_FIXTURE(DescriptionSpec, "ListsAnEnumerationsChoicesFromItsType")
         {
             const AttributeDescription& doneWhen =
-                *AttributeOf(*DescriptionOf(ConceptualAbstraction::Actions, "Subreasoner"), "DoneWhen");
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Actions, "Subreasoner")),
+                                     "DoneWhen"));
 
-            // Port: Enum.GetNames is the names in the enum's table.
-            StringList names;
-
-            for (const auto& entry : SubreasonerCompletionNames)
-            {
-                names.emplace_back(entry.Name);
-            }
+            // Port: Enum.GetNames is Porting::GetEnumNames over the enum's table, in the order .NET gives.
+            StringList names = Gaia::Core::Porting::GetEnumNames(DescribeEnumeration(SubreasonerCompletion()));
 
             CHECK(doneWhen.GetKind() == AttributeKind::Enumeration);
             CHECK(doneWhen.GetChoices() == names);
@@ -699,7 +722,8 @@ namespace Gaia::Core::Tests::Factories
         TEST_CASE_FIXTURE(DescriptionSpec, "ListsTheGroupsBooleanOperatorsWithTheirDefault")
         {
             const AttributeDescription& booleanOperator =
-                *AttributeOf(*DescriptionOf(ConceptualAbstraction::Considerations, "Group"), "BooleanOperator");
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Considerations, "Group")),
+                                     "BooleanOperator"));
 
             CHECK(booleanOperator.GetKind() == AttributeKind::Enumeration);
             CHECK(booleanOperator.GetChoices() == StringList{"And", "Or", "Not"});
@@ -709,7 +733,8 @@ namespace Gaia::Core::Tests::Factories
         TEST_CASE_FIXTURE(DescriptionSpec, "ListsTheGroupsRankOperatorsWithTheirDefault")
         {
             const AttributeDescription& rankOperator =
-                *AttributeOf(*DescriptionOf(ConceptualAbstraction::Considerations, "Group"), "RankOperator");
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Considerations, "Group")),
+                                     "RankOperator"));
 
             CHECK(rankOperator.GetKind() == AttributeKind::Enumeration);
             CHECK(rankOperator.GetChoices() == StringList{"Max", "Min", "Sum"});
@@ -719,11 +744,13 @@ namespace Gaia::Core::Tests::Factories
         TEST_CASE_FIXTURE(DescriptionSpec, "CarriesTheKindAVariableIsReadAs")
         {
             const AttributeDescription& floatVariable =
-                *AttributeOf(*DescriptionOf(ConceptualAbstraction::Considerations, "FloatVariable"), "Variable");
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Considerations, "FloatVariable")),
+                                     "Variable"));
             const AttributeDescription& entityList =
-                *AttributeOf(*DescriptionOf(ConceptualAbstraction::Considerations, "EntityExists"), "Variable");
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Considerations, "EntityExists")),
+                                     "Variable"));
             const AttributeDescription& byNameList =
-                *AttributeOf(*DescriptionOf(ConceptualAbstraction::Targets, "ByName"), "List");
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Targets, "ByName")), "List"));
 
             CHECK(floatVariable.GetKind() == AttributeKind::VariableName);
             CHECK(floatVariable.GetVariableKind() == DataStoreValueType::Float);
@@ -735,7 +762,8 @@ namespace Gaia::Core::Tests::Factories
 
         TEST_CASE_FIXTURE(DescriptionSpec, "ListsBrainAndWorldAsTheStoreChoices")
         {
-            const AttributeDescription& store = *AttributeOf(*DescriptionOf(ConceptualAbstraction::Targets, "ByName"), "Store");
+            const AttributeDescription& store =
+                Required(AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Targets, "ByName")), "Store"));
 
             CHECK(store.GetKind() == AttributeKind::Enumeration);
             CHECK(store.GetChoices() == StringList{"Brain", "World"});
@@ -752,7 +780,7 @@ namespace Gaia::Core::Tests::Factories
             for (const std::string& typeName : variableConsiderations)
             {
                 const AttributeDescription* store =
-                    AttributeOf(*DescriptionOf(ConceptualAbstraction::Considerations, typeName), "Store");
+                    AttributeOf(Required(DescriptionOf(ConceptualAbstraction::Considerations, typeName)), "Store");
 
                 CHECK_MESSAGE(store != nullptr, typeName);
                 CHECK_MESSAGE((store != nullptr && store->GetKind() == AttributeKind::Enumeration), typeName);
@@ -770,7 +798,7 @@ namespace Gaia::Core::Tests::Factories
 
                 for (AiString type : factory.GetTypes())
                 {
-                    CollectAttributes(*DescriptionOf(abstraction, type), attributes);
+                    CollectAttributes(Required(DescriptionOf(abstraction, type)), attributes);
                 }
             }
 
@@ -796,6 +824,10 @@ namespace Gaia::Core::Tests::Factories
 
         TEST_CASE_FIXTURE(DescriptionSpec, "AssignsTheDefaultItDescribesWhenTheAttributeIsAbsent")
         {
+            // Port: the source the C# makes inline in the FloatSequence row's preparation is a named local, declared
+            // before the components, since the creation data and the function loaded from it point at it.
+            FixedRandomSource lowRoll(0.0f);
+
             ConstantWeightFunction constant;
             TuningConsideration tuning;
             ExecutionHistoryConsideration executionHistory;
@@ -817,10 +849,6 @@ namespace Gaia::Core::Tests::Factories
 
             // The slope of the CurveSnippet's one segment, which Linear="true" would give the first keyframe's tangent.
             const float linearSlope = 0.4f;
-
-            // Port: the source the C# makes inline in the FloatSequence row's preparation is a named local, since the
-            // creation data holds it by reference.
-            FixedRandomSource lowRoll(0.0f);
 
             // Port: each lambda's parameter is the component's type, and hands back what it reads as a DefaultValue, and
             // a component the C# makes inline with new is a std::unique_ptr held for the call.
@@ -855,10 +883,20 @@ namespace Gaia::Core::Tests::Factories
                                     { return loaded.GetNothingEligibleCycleLimit(); });
             AssertAssignsItsDefault(ConceptualAbstraction::WeightFunctions, "Curve", "InTangent", curve, CurveSnippet,
                                     [](CurveWeightFunction& loaded) -> DefaultValue
-                                    { return loaded.GetAddendCurve()->GetKeyframes()[0].GetInTangent(); });
+                                    {
+                                        REQUIRE((loaded.GetAddendCurve() != nullptr &&
+                                                 !loaded.GetAddendCurve()->GetKeyframes().empty()));
+
+                                        return loaded.GetAddendCurve()->GetKeyframes()[0].GetInTangent();
+                                    });
             AssertAssignsItsDefault(ConceptualAbstraction::WeightFunctions, "Curve", "OutTangent", curve, CurveSnippet,
                                     [](CurveWeightFunction& loaded) -> DefaultValue
-                                    { return loaded.GetAddendCurve()->GetKeyframes()[0].GetOutTangent(); });
+                                    {
+                                        REQUIRE((loaded.GetAddendCurve() != nullptr &&
+                                                 !loaded.GetAddendCurve()->GetKeyframes().empty()));
+
+                                        return loaded.GetAddendCurve()->GetKeyframes()[0].GetOutTangent();
+                                    });
             AssertAssignsItsDefault(ConceptualAbstraction::Regions, "Sphere", "Origin", sphere,
                                     "<Region Type=\"Sphere\" Radius=\"1\"/>",
                                     [](SphereRegion& loaded) -> DefaultValue { return loaded.GetOrigin(); });
@@ -932,7 +970,13 @@ namespace Gaia::Core::Tests::Factories
                                     [](DistanceConsideration& loaded) -> DefaultValue { return loaded.GetIgnoreHeight(); });
             AssertAssignsItsDefault(ConceptualAbstraction::WeightFunctions, "Curve", "Linear", curve, CurveSnippet,
                                     [linearSlope](CurveWeightFunction& loaded) -> DefaultValue
-                                    { return loaded.GetAddendCurve()->GetKeyframes()[0].GetOutTangent() == linearSlope; });
+                                    {
+                                        REQUIRE((loaded.GetAddendCurve() != nullptr &&
+                                                 !loaded.GetAddendCurve()->GetKeyframes().empty()));
+
+                                        return loaded.GetAddendCurve()->GetKeyframes()[0].GetOutTangent() ==
+                                               linearSlope;
+                                    });
             AssertAssignsItsDefault(ConceptualAbstraction::WeightFunctions, "FloatSequence", "RerollOnSelect",
                                     floatSequence, RolledEntrySnippet,
                                     [](FloatSequenceWeightFunction& loaded) -> DefaultValue

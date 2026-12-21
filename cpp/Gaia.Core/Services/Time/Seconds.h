@@ -18,6 +18,7 @@ namespace Gaia::Core::Services::Time
     ///         holds tick precision for any session a game can run.
     ///     </para>
     /// </remarks>
+    // Port: IEquatable<Seconds>, which C++ has no interface for. Equals(Seconds) and the operators are ported.
     class Seconds
     {
     public:

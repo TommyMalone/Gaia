@@ -66,6 +66,10 @@ namespace Gaia::Core::Tests::Regions
         std::unique_ptr<Xoshiro128RandomSource> _randomSource;
         std::unique_ptr<RecordingLogSink> _logSink;
 
+        // Port only: the source ReportsNoPositionWhenEveryGuessMisses hands the sphere, owned here and declared before
+        // the sphere, which only refers to it.
+        std::unique_ptr<FixedRandomSource> _zeroRoll;
+
         std::unique_ptr<SphereRegion> _sphere;
 
         /// <summary>A target at a fixed position that counts how often it is asked for a position or a transform.</summary>
@@ -194,7 +198,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(SphereRegionSpec, "HoldsItsSurfaceWithinAMillimeterInTheWorldAtAnyScale")
         {
-            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ.
+            // Port: the three [TestCase] rows, each run in turn as scaleX, scaleY and scaleZ. Each row starts with
+            // BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -212,6 +217,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(scaleY);
                 CAPTURE(scaleZ);
 
+                BuildRegion();
+
                 // A distance from the middle mixes all three axes, so the tolerance is taken along the axis with the smallest
                 // scale, up in each case here, and is 1 mm in the world along it. Along an axis scaled further it is more.
                 Vector3 up(0.0f, 1.0f, 0.0f);
@@ -227,7 +234,8 @@ namespace Gaia::Core::Tests::Regions
 
         TEST_CASE_FIXTURE(SphereRegionSpec, "HoldsItsSurfaceWithinAMillimeterAlongWhicheverAxisIsScaledLeast")
         {
-            // Port: the two [TestCase] rows, each run in turn as scaleX, scaleY, scaleZ, axisX, axisY and axisZ.
+            // Port: the two [TestCase] rows, each run in turn as scaleX, scaleY, scaleZ, axisX, axisY and axisZ. Each
+            // row starts with BuildRegion, as NUnit runs SetUp before each row.
             struct Row
             {
                 float scaleX;
@@ -253,6 +261,8 @@ namespace Gaia::Core::Tests::Regions
                 CAPTURE(axisX);
                 CAPTURE(axisY);
                 CAPTURE(axisZ);
+
+                BuildRegion();
 
                 // The smallest scale lies on X in the first case and on Z in the second, where
                 // HoldsItsSurfaceWithinAMillimeterInTheWorldAtAnyScale has it on up, so the tolerance taken along the axis with
@@ -346,8 +356,10 @@ namespace Gaia::Core::Tests::Regions
         {
             // A source that always gives 0 guesses the lowest corner of the ball's box, about 8.7 from Origin and outside
             // the ball, so every attempt misses and the search has to give up.
-            FixedRandomSource zeroRoll(0.0f);
-            _sphere->SetRandomSource(zeroRoll);
+            // Port only: the source the C# makes with new in the assignment, which the fixture owns, since the sphere
+            // only refers to it.
+            _zeroRoll = std::make_unique<FixedRandomSource>(0.0f);
+            _sphere->SetRandomSource(*_zeroRoll);
 
             // Port only: the local the C# discards as out _.
             Vector3 position;
@@ -428,7 +440,7 @@ namespace Gaia::Core::Tests::Regions
 
             // The factory refuses the second child before Init runs, so the test loads through the factory rather than
             // calling Init.
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 
@@ -464,7 +476,7 @@ namespace Gaia::Core::Tests::Regions
             LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
             AiCreationData& creationData = parsed.CreationData;
 
-            // Port: the region the C# declares inside the call as out RegionBase? loaded.
+            // Port only: the local the C# declares inside the call as out RegionBase? loaded.
             std::unique_ptr<RegionBase> loaded;
             bool wasCreated = creationData.GetFactories().GetRegions().TryCreate(creationData, loaded);
 

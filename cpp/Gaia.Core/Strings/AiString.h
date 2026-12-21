@@ -17,6 +17,7 @@ namespace Gaia::Core::Strings
     ///     <para>A default AiString, which a field or an out parameter holds before anything assigns it, is Empty.</para>
     /// </remarks>
     /// <seealso>"Modular AI", Section 8.4.1</seealso>
+    // Port: IEquatable<AiString>, which C++ has no interface for. Equals(AiString) and the operators are ported.
     class AiString
     {
     private:

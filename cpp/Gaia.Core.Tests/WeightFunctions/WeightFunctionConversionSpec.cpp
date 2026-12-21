@@ -31,16 +31,27 @@ namespace Gaia::Core::Tests::WeightFunctions
     class WeightFunctionConversionSpec
     {
     protected:
-        /// <summary>Reports whether the calculation returns rather than failing an assert.</summary>
+        /// <summary>Reports whether the calculation returns rather than failing the "cannot convert" assert.</summary>
         // Port: the calculation is a template parameter, called at once, where the C# takes an Action.
         template <typename TCalculate>
         static bool Converts(TCalculate calculate)
         {
             // Port: the C# runs the calculation inside a try and returns false from the catch of a
-            // NotSupportedException. The C++ counts the asserts the calculation fails instead.
+            // NotSupportedException. The C++ counts the asserts the calculation fails instead, and checks that the one it
+            // counts is the "cannot convert" assert, since any other exception gets past the C# catch and fails the test.
             int assertsBefore = AssertRecorder::GetCount();
             calculate();
-            return AssertRecorder::GetCount() == assertsBefore;
+
+            if (AssertRecorder::GetCount() == assertsBefore)
+            {
+                return true;
+            }
+
+            CHECK_MESSAGE((AssertRecorder::GetCount() == assertsBefore + 1 &&
+                           AssertRecorder::GetLastMessage().find(" cannot convert a ") != std::string::npos),
+                          AssertRecorder::GetLastMessage());
+
+            return false;
         }
     };
 
@@ -66,15 +77,18 @@ namespace Gaia::Core::Tests::WeightFunctions
 
                 CHECK_MESSAGE(creationData.GetFactories().GetWeightFunctions().TryCreate(creationData, function) == true,
                               type.GetText());
-                CHECK_MESSAGE(function->ConvertsBool() == Converts([&function]() { function->CalculateBool(true); }),
+                CHECK_MESSAGE((function != nullptr &&
+                               function->ConvertsBool() == Converts([&function]() { function->CalculateBool(true); })),
                               (type.GetText() + " ConvertsBool"));
-                CHECK_MESSAGE(function->ConvertsInt() == Converts([&function]() { function->CalculateInt(1); }),
+                CHECK_MESSAGE((function != nullptr &&
+                               function->ConvertsInt() == Converts([&function]() { function->CalculateInt(1); })),
                               (type.GetText() + " ConvertsInt"));
-                CHECK_MESSAGE(function->ConvertsFloat() == Converts([&function]() { function->CalculateFloat(1.0f); }),
+                CHECK_MESSAGE((function != nullptr &&
+                               function->ConvertsFloat() == Converts([&function]() { function->CalculateFloat(1.0f); })),
                               (type.GetText() + " ConvertsFloat"));
-                CHECK_MESSAGE(
-                    function->ConvertsString() == Converts([&function]() { function->CalculateString("Text"); }),
-                    (type.GetText() + " ConvertsString"));
+                CHECK_MESSAGE((function != nullptr &&
+                               function->ConvertsString() == Converts([&function]() { function->CalculateString("Text"); })),
+                              (type.GetText() + " ConvertsString"));
             }
         }
     }
