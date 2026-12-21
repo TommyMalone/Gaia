@@ -82,7 +82,7 @@ namespace Gaia::Core::Factories
         Strings::AiString _name;
         std::string _spelling;
         std::optional<ConceptualAbstraction> _abstraction;
-        const ComponentDescription* _inline;
+        const ComponentDescription* _inline_;
         int _minCount;
         int _maxCount;
     };

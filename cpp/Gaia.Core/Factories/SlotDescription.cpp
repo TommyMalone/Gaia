@@ -43,7 +43,7 @@ namespace Gaia::Core::Factories
         _name = name;
         _spelling = spelling;
         _abstraction = abstraction;
-        _inline = inline_;
+        _inline_ = inline_;
         _minCount = minCount;
         _maxCount = maxCount;
     }
@@ -65,7 +65,7 @@ namespace Gaia::Core::Factories
 
     const ComponentDescription* SlotDescription::GetInline() const
     {
-        return _inline;
+        return _inline_;
     }
 
     int SlotDescription::GetMinCount() const
