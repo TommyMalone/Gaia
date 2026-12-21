@@ -1,0 +1,2 @@
+# math_constants: MathF.PI, written by cpp/Reference/DotNetValues.
+pi	=	40490fdb
