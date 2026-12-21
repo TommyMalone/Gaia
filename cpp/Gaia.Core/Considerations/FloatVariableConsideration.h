@@ -1,0 +1,37 @@
+#pragma once
+
+#include <string_view>
+
+#include "Considerations/VariableConsiderationBase.h"
+#include "DataStores/DataStoreBase.h"
+#include "WeightFunctions/WeightFunctionBase.h"
+#include "WeightFunctions/WeightValues.h"
+
+namespace Gaia::Core::Considerations
+{
+    /// <summary>Reads a float out of a data store.</summary>
+    class FloatVariableConsideration final : public VariableConsiderationBase
+    {
+    public:
+        // Not in the pilot: Description, a description for loading from a file.
+
+        // Internal to the library.
+        /// <summary>Creates a consideration that a configuration fills.</summary>
+        FloatVariableConsideration();
+
+    protected:
+        /// <inheritdoc />
+        std::string_view GetQueryPhrase() const override;
+
+        /// <inheritdoc />
+        bool CanConvert(WeightFunctions::WeightFunctionBase& weightFunction) override;
+
+        // Port only: brings the base's one-argument CalculateWeights into scope beside the override below, which would
+        // otherwise hide it.
+        using VariableConsiderationBase::CalculateWeights;
+
+        /// <inheritdoc />
+        WeightFunctions::WeightValues CalculateWeights(WeightFunctions::WeightFunctionBase& weightFunction,
+                                                       DataStores::DataStoreBase& dataStore) override;
+    };
+}

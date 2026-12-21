@@ -23,3 +23,13 @@ namespace Gaia::Core::Porting
     /// </summary>
     int CombineHashCodes(int first, int second);
 }
+
+namespace Gaia::Core::Porting
+{
+    /// <summary>
+    ///     MathF.Max: the larger of the two, NaN when the first is NaN or when only the second is, and +0 over -0. Written
+    ///     out because std::max returns the first argument whenever neither is less, which differs for NaN and for signed
+    ///     zeros, and a rank compared through it must come out bit for bit as the C# does.
+    /// </summary>
+    float Max(float first, float second);
+}

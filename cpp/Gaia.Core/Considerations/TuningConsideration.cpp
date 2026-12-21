@@ -1,0 +1,26 @@
+#include "Considerations/TuningConsideration.h"
+
+namespace Gaia::Core::Considerations
+{
+    using WeightFunctions::WeightValues;
+
+    const WeightValues TuningConsideration::Default(1.0f, 1.0f, WeightValues::NoRank);
+
+    TuningConsideration::TuningConsideration() : TuningConsideration(Default)
+    {
+    }
+
+    TuningConsideration::TuningConsideration(WeightValues weights)
+    {
+        SetWeights(weights);
+    }
+
+    void TuningConsideration::Calculate()
+    {
+    }
+
+    bool TuningConsideration::HoldsTuning() const
+    {
+        return true;
+    }
+}

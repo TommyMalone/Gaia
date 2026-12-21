@@ -229,3 +229,16 @@ Choices these rules left open. Each took the option closest to the C#.
 - **The default random source** the C# makes with `new` in the property initializer is a `Xoshiro128RandomSource` member the function owns. `SetRandomSource` points the function at a source the game owns instead.
 - **A spec that writes `RandomSource = new FixedRandomSource(...)`** declares the source as a named local first (`highRoll`, `lowRoll`), since the function holds only a reference.
 - **`WeightFunctionConversionSpec`** is skipped whole: every test in it builds through `FactorySet`.
+
+### Considerations
+
+- **Ownership.** A `ConsiderationSet` owns its considerations through `std::unique_ptr`, and `Add` takes one. A weighted consideration owns its weight function, set with `SetWeightFunction(std::unique_ptr<...>)`; `GetWeightFunction` hands back a plain pointer that may be null. The data store and the log sink of a variable consideration are the game's, held as a pointer and a reference.
+- **`ConsiderationSet.Add`** tests `consideration is TuningConsideration or GroupConsiderationBase { HasTuning: true }` in C#. With no RTTI and no groups in the pilot, a port-only virtual `HoldsTuning()` on `ConsiderationBase` answers false, and `TuningConsideration` overrides it to answer true. A group, when ported, overrides it to answer its own `HasTuning`.
+- **`MathF.Max`** in `ConsiderationSet.Calculate` is `Porting::Max`, written out from .NET's own order of tests, because `std::max` treats NaN and signed zeros differently and the rank must come out bit for bit.
+- **`VariableConsiderationBase.GetMissingVariableWeights(string? readKind)`** is `GetMissingVariableWeightsOrWarn(std::optional<std::string_view>)`. The property `MissingVariableWeights` becomes `GetMissingVariableWeights()` by the property rule, and the two cannot share the name: a call with no argument, which the C# makes to warn, would pick the getter and skip the warning.
+- **`QueryPhrase`** is `GetQueryPhrase()` returning `std::string_view`, since every phrase is a literal.
+- **A derived variable consideration** writes `using VariableConsiderationBase::CalculateWeights;` beside its two-argument override, since C++ hides the base's one-argument overload otherwise and the compilers warn about it.
+- **`BooleanVariableConsideration`** is ported, though the slice names only the float one, because `VariableConsiderationSpec.WarnsOnceWhenItsVariableWasNeverWritten`, the one spec of the never-written warning, builds it. It is 35 lines. The int and string ones are not ported, and the two specs that cover only them are skipped.
+- **`RankOperator` and `BooleanOperator`** are not ported: only the group considerations use them, and groups are not in the pilot.
+- **`ExecutionHistoryConsideration`** is committed with the options rather than here, since it reads its option's `IsDone` and `Rank` and its spec builds a `StubOption` and a `RecordAction`.
+- **Spec helpers** that take a weight function by C# reference and then read it keep a plain pointer after moving the `std::unique_ptr` in. A fixture whose tests each build their own consideration holds the weight function until the test moves it.

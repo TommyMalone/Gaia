@@ -1,0 +1,35 @@
+#pragma once
+
+#include <Considerations/ConsiderationBase.h>
+#include <WeightFunctions/WeightValues.h>
+
+namespace Gaia::Core::Tests::Helpers
+{
+    /// <summary>A consideration whose result is set by hand rather than queried from a world.</summary>
+    class StubConsideration final : public Considerations::ConsiderationBase
+    {
+    public:
+        // Internal to the library.
+        /// <summary>Creates a consideration that reports the given weights until Set changes them.</summary>
+        explicit StubConsideration(WeightFunctions::WeightValues weights);
+
+        // Internal to the library.
+        /// <summary>Reports the given Weights from here on.</summary>
+        void Set(WeightFunctions::WeightValues weights);
+
+        // Internal to the library.
+        /// <summary>Contributes nothing and vetoes nothing, leaving the option's other considerations to decide.</summary>
+        void Pass();
+
+        // Internal to the library.
+        /// <summary>Vetoes the option outright with a multiplier of 0.</summary>
+        void Veto();
+
+    protected:
+        // Not in the pilot: OnInit, which refuses a load from a file.
+
+    public:
+        /// <summary>Does nothing, since Weights is set by hand rather than calculated.</summary>
+        void Calculate() override;
+    };
+}
