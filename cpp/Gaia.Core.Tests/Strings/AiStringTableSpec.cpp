@@ -31,7 +31,7 @@ namespace Gaia::Core::Tests::Strings
             ILogSink& standingSink = AiStringTable::GetLogSink();
             AiStringTable::SetLogSink(logSink);
 
-            // try
+            // Port: the C# try block. Nothing in it throws, so the block below runs after it as the finally would.
             {
                 AiString first = "ba";
                 AiString collider = "a\xC2\x82";
@@ -41,7 +41,7 @@ namespace Gaia::Core::Tests::Strings
                                   [](const std::string& entry)
                                   { return entry.find("hash to the same value") != std::string::npos; }));
             }
-            // finally
+            // Port: the C# finally block.
             {
                 AiStringTable::SetLogSink(standingSink);
             }

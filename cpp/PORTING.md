@@ -166,6 +166,51 @@ End with one reply in your thread. Lead with whether all six checks passed. Then
 
 Keep the report under 300 words and link the pull request.
 
+## Spec table
+
+Every C# spec file with a ported class, its tests, and the C++ count. `cpp/audit/count_specs.md` has the assertion counts and the literal-value comparison, and `cpp/tools/count_specs.py` rewrites it.
+
+| Spec file | C# tests | C++ tests | Skipped, with the reason |
+| --- | ---: | ---: | --- |
+| Blackboards/BlackboardSpec | 4 | 4 | None |
+| Brains/BrainSpec | 25 | 11 | `CountsNoCyclesWhileDisabled`: covers only BrainMonitor, not in the pilot<br>`EnablesOnlyOnce`: needs a SequenceReasoner, not in the pilot, to make a restart observable<br>`LoadsItsRootReasonerAndStampsItsChannel`, `GivesItsOwnBlackboardToWhatItLoads`, `RefusesElementsItDoesNotTake`, `RefusesAnAttributeOnTheBrainElement`, `RefusesATypeOnTheBrainElement`, `LoadsABrainElementWithNoReasoner`, `RefusesASecondReasoner`, `StampsItsBlackboardWithItsSinkAndChannel`: covers only Init, loading from a file<br>`LetsAFaultOutByDefault`, `ContainsAFaultWhenAskedTo`, `ReportsAFaultThatThrowsAgainWhileStopping`, `StaysStoppedWhenEnabledAfterAFault`: covers only FaultPolicy, not in the pilot since the port throws none |
+| Considerations/EntityExistsConsiderationSpec | 8 | 7 | `LoadsItsListNameAndWeightFunction`: covers only Init, loading from a file |
+| Considerations/ExecutionHistoryConsiderationSpec | 27 | 22 | `RefusesARetentionFactorOutsideZeroToOne`, `LoadsARetentionFactorOfZeroAndOfOne`, `LoadsItsRoleWeightFunctionsAndRetention`, `RefusesARoleFunctionThatCannotConvertAnElapsedTime`, `RefusesARoleFunctionThatFailsToLoad`: covers only Init, loading from a file |
+| Considerations/TuningConsiderationSpec | 4 | 1 | `LoadsItsValuesFromItsAttributes`, `KeepsAnAddendOfOneWhenOnlyAMultiplierIsWritten`: covers only Init, loading from a file<br>`RefusesElementsItDoesNotTake`: covers only the factory, loading from a file |
+| Considerations/VariableConsiderationSpec | 18 | 7 | `ReadsAnIntAndHandsItAlong`: covers only IntVariableConsideration, not in the pilot<br>`ReadsAStringAndHandsItAlong`: covers only StringVariableConsideration, not in the pilot<br>`LoadsItsConfigurationFromANode`, `ReadsTheWorldStoreWhenAsked`, `RefusesAStoreItDoesNotKnow`, `ReadsTheBrainStoreWhenNamedExplicitly`, `StaysQuietWhenMissingWasConfiguredExplicitly`, `RefusesAWeightFunctionThatCannotConvertItsValue`, `NamesTheWeightFunctionElementAsTheDocumentSpellsIt`, `RefusesTheWorldStoreWhenNoneWasSupplied`: covers only Init, loading from a file<br>`RefusesANodeWithNoWeightFunction`: covers only the factory, loading from a file |
+| Considerations/WeightedConsiderationBaseSpec | 6 | 6 | None |
+| DataStores/DataStoreBaseSpec | 32 | 32 | None |
+| Entities/EntitySpec | 13 | 13 | None |
+| Integration/AllocationSpec | 7 | 3 | `RunsTransitioningCyclesWithoutAllocatingUnderAFilteringSink`: needs PauseAction, not in the pilot<br>`AsksARegionThatFollowsATargetWithoutAllocating`, `AsksASectorThatFollowsATargetWithoutAllocating`: covers only regions and targets, not in the pilot<br>`CombinesAGroupWithoutAllocating`, `RunsACycleOfGroupsUnderOrAndNotWithoutAllocating`: covers only group considerations, not in the pilot |
+| Integration/GuardSpec | 9 | 9 | None |
+| Options/ConsiderationAndActionOptionSpec | 13 | 1 | `CountsATuningInAGroupBuiltInCode`: covers only GroupConsideration, not in the pilot<br>`CountsATuningInsideAGroupAGameDerives`: covers only GroupConsiderationBase, not in the pilot<br>`LoadsItsConsiderationsAndActions`, `ScoresThroughTheDefaultTuningWhenNoneIsConfigured`, `CountsATuningInsideAGroupAsItsOwn`, `CountsATuningTwoGroupsDeep`, `AddsTheDefaultBesideAnEmptyGroup`, `AddsTheDefaultBesideAGroupThatHoldsNoTuning`, `RefusesANodeWithNoName`, `WarnsWhenItsFixedValuesCanNeverSelectIt`, `LoadsAGroupedVetoWithNoWarning`: covers only Init, loading from a file<br>`RefusesElementsItDoesNotTake`: covers only the factory, loading from a file |
+| Options/OptionBaseSpec | 7 | 6 | `TellsTheConsiderationsInsideAGroupWhichOptionTheyBelongTo`: covers only GroupConsideration, not in the pilot |
+| Reasoners/DualUtilityReasonerSpec | 20 | 14 | `RecordsEachCyclesDecisionWhenAMonitorIsAttached`, `WarnsOnceWhenItHoldsMoreOptionsThanItsMonitorRecords`: covers only ReasonerMonitor, not in the pilot<br>`RefusesAScreeningFactorOutsideZeroToOne`, `RefusesAScreeningFactorThatIsNotANumber`, `LoadsItsScreeningFactorAndRandomSource`, `LoadsAScreeningFactorOfZeroAndOfOne`: covers only OnInit, loading from a file |
+| Services/Log/LogSinkSpec | 5 | 5 | None |
+| Services/Random/FixedRandomSourceSpec | 5 | 5 | None |
+| Services/Random/Xoshiro128RandomSourceSpec | 9 | 9 | None |
+| Services/Time/SecondsSpec | 12 | 11 | `EqualsTheSameLengthWhenBoxed`: covers only Equals(object), and C++ has no common object type to box a value into |
+| Services/Time/SystemTimeSourceSpec | 1 | 1 | None |
+| Spatial/RotationSpec | 17 | 16 | `EqualsTheSameRotationArrivingBoxed`: covers only Equals(object), and C++ has no common object type to box a value into |
+| Spatial/Vector3Spec | 2 | 2 | None |
+| Strings/AiStringSpec | 3 | 2 | `EqualsTheSameTextArrivingBoxed`: covers only Equals(object), and C++ has no common object type to box a value into |
+| Strings/AiStringTableSpec | 2 | 2 | None |
+| WeightFunctions/BooleanWeightFunctionSpec | 5 | 2 | `LoadsEachAnswersValuesFromItsElement`, `LeavesAnUnmentionedAnswerNeutral`: covers only Init, loading from a file<br>`RefusesElementsItDoesNotTake`: covers only the factory, loading from a file |
+| WeightFunctions/ConstantWeightFunctionSpec | 11 | 2 | `LoadsItsValuesFromItsAttributes`, `LoadsNeutralValuesFromABareElement`, `ReadsAVetoWrittenAsAnAttribute`, `KeepsItsDefaultsForAVetoWrittenFalse`, `RefusesAVetoWrittenBesideAMultiplier`, `RefusesAVetoOfFalseWrittenBesideAMultiplier`, `RefusesANegativeMultiplier`, `RefusesAMalformedAttribute`: covers only Init, loading from a file<br>`RefusesElementsItDoesNotTake`: covers only the factory, loading from a file |
+| WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 15 | `LoadsItsEntriesAndDefaultInOrder`, `RollsALoadedEntryAsItLoads`, `RefusesRerollOnSelectOnAFixedThreshold`, `RefusesARerollOnSelectThatIsNotABoolean`, `LoadsAnEntryThatHoldsItsFirstRoll`, `RerollsALoadedRangeOnSelectUnlessToldNotTo`, `RefusesAnEntryMixingItsThresholdForms`, `RefusesAnEntryWithNoThresholdOrHalfARange`, `RefusesAnEntryOutOfOrder`, `RefusesAnEntryThatStartsInsideTheRolledRangeBeforeIt`, `LoadsAnEntryStartingWhereTheRangeBeforeItEnds`, `RefusesARangeWhoseMaximumIsBelowItsMinimum`: covers only Init, loading from a file |
+| WeightFunctions/WeightValuesSpec | 9 | 7 | `EqualsTheSameReportArrivingBoxed`: covers only Equals(object), and C++ has no common object type to box a value into<br>`DescribesARankOfNoRankAsHavingNoDefault`: covers only DescribeAttributes, a description for loading from a file |
+| Integration/GuardTraceSpec (no C# twin) | 0 | 1 | Port only: the matching check |
+| **Total** | **301** | **216** | **87** skipped |
+
+### Differences the audit reports, explained
+
+- **Vector3Spec.EqualsOnlyAVectorWithTheSameThreeComponents** has 6 assertions where the C# has 8. The two left out call `Equals(object)`, which C++ cannot make (see "Layout and form" under "Calls made"), and they take the literals "equality survives boxing" and " through Equals(object)" with them. A `// Port:` line stands at each place.
+- **AllocationSpec** has one C++-only test, `RunsASteadyGuardCycleWithoutAllocating`, the no-allocation test the brief asks for, and the literals of its guard (option names, variable names, ranks and the seed 7) sit in its port-only fixture helpers.
+- **A `0` only in C++**, in `AllocationSpec.WalksAWarmStoresEntriesWithoutAllocating` and in the `ExecutionHistoryConsiderationSpec` fixture: the C++ initializes a local declared before an out argument (`int entriesRead = 0;`) and a field the C# leaves to its default (`float _optionRank = 0.0f;`).
+- **"Sentry" in BrainSpec and "Rank" in WeightValuesSpec, only in C#**: each sits in a C# helper used only by skipped tests (`BuildThrowingBrain` and `RankAttributeOver`), which are not ported.
+- **`'\n'` in LogSinkSpec, only in C++**: the port's capturing stream buffer ends a line at the newline character, where the C# listener is handed whole lines.
+
+
 ## Calls made
 
 Choices these rules left open. Each took the option closest to the C#.
@@ -281,3 +326,11 @@ Choices these rules left open. Each took the option closest to the C#.
 - **Coverage across the 5,760 cycles:** Patrol selected 2,878 times, Fight 1,330, Investigate 828, Alarm 724. Investigate and Alarm held rank 5 together on 468 cycles. On 367 of them they were the top rank, and weighted chance picked Alarm 190 times and Investigate 177; on the other 101 Fight outranked both. 162 threats appeared, 158 vanished, and the walk arrived 118 times.
 - **Result:** every line of every seed matches on g++, clang++ and the sanitizer build. No value differed, in the last bit or anywhere.
 - **Regenerating:** `dotnet run --project cpp/Reference/GuardTraces -- cpp/Gaia.Core.Tests/Golden`.
+
+### The audit scripts
+
+- **`cpp/tools/source_text.py`** is shared by both scripts. It masks comments and strings once, so a brace or a number inside either never misleads the structure, and reads comments back in order.
+- **`count_specs.py`** compares numbers by value, so `2f` and `2.0f` are one literal, keeps a unary minus, splits an interpolated C# string into its fixed pieces (which the C++ writes as concatenated literals), and reads `\u` and `\x` escapes to the same text. `#include` paths and `TEST_SUITE` names are not values and are left out. A test is ported when a C++ test has its name, and skipped when a `// Skipped:` comment names it.
+- **`compare_names_and_comments.py`** compares members by name with a leading Get or Set removed on both sides, which covers the property rule in either direction, and comments as blocks of consecutive lines. Beyond what the brief allows, it accepts: a destructor, a using-declaration and anything under a `// Port only` comment; a backing field under a `// Backing field` comment; a setter's doc comment that repeats its property's summary; and a `Port:` sentence inside a doc comment of a file listed in `PORTING_COMMENTS.md`. Its docstring lists each rule. To check that it is not blind, a renamed member, a reworded summary and a dropped body comment were each planted once and each was reported.
+- **One rename it is told about**: `GetMissingVariableWeightsOrWarn`, under "Considerations" above.
+- **Two comments marked for it**: the C# `try` and `finally` in `AiStringTableSpec` were `// try` and `// finally` in the C++, and became `// Port:` lines; the port-only guard helpers in `AllocationSpec` start with "Port only, from here to the end of the fixture".

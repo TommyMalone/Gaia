@@ -94,7 +94,7 @@ namespace Gaia::Core::WeightFunctions
         ///         A randomized entry takes its first roll here. Every entry reaches a function through this method, loaded or
         ///         built in code, so the roll happens once wherever the entry came from.
         ///     </para>
-        ///     <para>The function owns the entry from here on, and frees an entry it refuses.</para>
+        ///     <para>Port: the function owns the entry from here on, and frees an entry it refuses.</para>
         /// </remarks>
         /// <exception cref="GAIA_ASSERT">
         ///     The entry's <see cref="FloatSequenceEntry.GetThresholdMin" /> is below the

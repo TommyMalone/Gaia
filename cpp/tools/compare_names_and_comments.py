@@ -1,0 +1,694 @@
+"""Checks that every ported C# file's members and comments came across to its C++ twin, in order.
+
+For each C++ file under cpp/Gaia.Core and cpp/Gaia.Core.Tests whose C# twin sits at the same path (Foo.h and Foo.cpp
+against Foo.cs), it reads:
+
+- the members of every type, in order. A C# member is matched by a C++ member of the same name after the rename
+  rules: a property becomes GetX and SetX, a yes-or-no property keeps its name and gains SetX, so both sides are
+  compared with a leading Get or Set removed. Spec files are left to count_specs.py, which compares their tests.
+- the comments, in order, as blocks: a run of /// lines is one doc block, and a run of // lines one line block.
+  Doc blocks are matched in order against the C++ doc blocks, and line blocks against the C++ line blocks, header
+  first, then source.
+
+What it allows, and nothing else:
+
+- a C# member named in a "// Not in the pilot:" or "// Skipped:" comment of the twin, and every comment inside it
+  (a note that names a signature, such as RecordAction(List<string> log), leaves out only that overload);
+- a C# member a "// Port:" note says the C++ writes another way: "the static class of" free functions, "the static
+  constructor" folded into a definition, "the implicit operator from" text given by the constructors;
+- C++ members and comments after a "// Port only" comment, up to the next blank line, or to the end of the
+  enclosing scope when the comment says "from here to the end of"; backing fields after a "// Backing field"
+  comment; destructors and using-declarations;
+- C++ line comments that begin with one of the port's markers: "Internal to the library.", "Not in the pilot:",
+  "Port only:", "Port:", "Backing fields", "Skipped:";
+- a C++ doc block that repeats words of a C# doc block, as a setter repeats its property's summary;
+- "Port:" notes inside a C++ doc block, for a file with a row in cpp/PORTING_COMMENTS.md;
+- a comment listed for that file in cpp/PORTING_COMMENTS.md: a block holding a phrase of four or more words quoted
+  in that file's rows;
+- an <exception> tag whose cref names GAIA_ASSERT, the blanket change PORTING_COMMENTS.md describes;
+- the renames listed in RENAMES below, each logged in cpp/PORTING.md "Calls made".
+
+Everything else is reported. Run from anywhere: python3 cpp/tools/compare_names_and_comments.py [output.md].
+Standard library only.
+"""
+
+import difflib
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import source_text  # noqa: E402
+
+CPP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(CPP_ROOT)
+
+# C++ name -> C# name, per file, for renames the port's rules forced. Each is logged in cpp/PORTING.md.
+RENAMES = {
+    "Gaia.Core/Considerations/VariableConsiderationBase": {
+        # The property MissingVariableWeights already takes GetMissingVariableWeights.
+        "GetMissingVariableWeightsOrWarn": "GetMissingVariableWeights",
+    },
+}
+
+MARKERS = ("Internal to the library.", "Not in the pilot:", "Port only", "Port:", "Backing field", "Skipped:")
+TYPE_KEYWORD = re.compile(r"\b(class|struct|interface|enum|record)\b")
+IDENTIFIER = re.compile(r"[A-Za-z_~]\w*")
+
+
+def main():
+    output = sys.argv[1] if len(sys.argv) > 1 else os.path.join(CPP_ROOT, "audit", "names_and_comments.md")
+    listed = read_listed_comments(os.path.join(CPP_ROOT, "PORTING_COMMENTS.md"))
+    pairs = find_pairs()
+
+    summary = ["# Members and comments, C# against C++", "",
+               "Written by `cpp/tools/compare_names_and_comments.py`. Members are compared for library files and spec",
+               "helpers; spec files' tests are compared by `count_specs.py`. \"Allowed\" counts the differences the",
+               "script's rules accept; \"Reported\" counts the rest, each listed below.", "",
+               "| File | C# members | Matched | Allowed | C# comment blocks | Matched | Allowed | Reported |",
+               "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    details = []
+    totals = [0] * 7
+
+    for key, cs_path, cpp_paths in pairs:
+        result = compare(key, cs_path, cpp_paths, listed, RENAMES.get(key, {}))
+        row = [result["cs_members"], result["matched_members"], result["allowed_members"], result["cs_blocks"],
+               result["matched_blocks"], result["allowed_blocks"], len(result["reported"])]
+        totals = [a + b for a, b in zip(totals, row)]
+        summary.append(f"| {key} | " + " | ".join(str(v) for v in row) + " |")
+        if result["reported"]:
+            details.append(f"### {key}")
+            details.append("")
+            details.extend("- " + line for line in result["reported"])
+            details.append("")
+
+    summary.append("| **Total** | " + " | ".join(f"**{v}**" for v in totals) + " |")
+    summary.append("")
+    summary.append("## Reported")
+    summary.append("")
+    summary.extend(details if details else ["Nothing.", ""])
+
+    os.makedirs(os.path.dirname(output), exist_ok=True)
+    with open(output, "w", encoding="utf-8", newline="\n") as handle:
+        handle.write("\n".join(summary).rstrip() + "\n")
+    print(f"{len(pairs)} file pairs compared, {totals[6]} differences reported; written to {os.path.relpath(output)}")
+    return 1 if totals[6] else 0
+
+
+def find_pairs():
+    pairs = []
+    for project in ("Gaia.Core", "Gaia.Core.Tests"):
+        root = os.path.join(CPP_ROOT, project)
+        for folder, _, files in os.walk(root):
+            stems = sorted({os.path.splitext(f)[0] for f in files if f.endswith((".h", ".cpp"))})
+            for stem in stems:
+                relative = os.path.relpath(os.path.join(folder, stem), root)
+                cs_path = os.path.join(REPO_ROOT, project, relative + ".cs")
+                if not os.path.exists(cs_path):
+                    continue
+                cpp_paths = [os.path.join(folder, stem + ext) for ext in (".h", ".inl", ".cpp")
+                             if os.path.exists(os.path.join(folder, stem + ext))]
+                pairs.append((project + "/" + relative.replace(os.sep, "/"), cs_path, cpp_paths))
+    pairs.sort()
+    return pairs
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Comments listed in PORTING_COMMENTS.md
+
+def read_listed_comments(path):
+    """Maps each file named in the table to the phrases quoted in its rows."""
+    listed = {}
+    for line in source_text.read(path).splitlines():
+        if not line.startswith("| ") or line.startswith("| ---") or line.startswith("| File"):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        files = expand_files(cells[0])
+        row = comparable(" ".join(cells[1:]).replace("...", " ").replace("…", " "))
+        for name in files:
+            listed.setdefault(name, []).append(row)
+    return listed
+
+
+def expand_files(cell):
+    """Turns "Tests Brains/BrainSpec, Entities/EntitySpec" into the keys compare() uses."""
+    prefix = "Gaia.Core/"
+    if cell.startswith("Tests "):
+        prefix = "Gaia.Core.Tests/"
+        cell = cell[len("Tests "):]
+    names = [part.strip() for part in cell.split(",")]
+    folder = ""
+    keys = []
+    for name in names:
+        if "/" in name:
+            folder = name.rsplit("/", 1)[0] + "/"
+            keys.append(prefix + name)
+        else:
+            keys.append(prefix + folder + name)
+    return keys
+
+
+def comparable(text):
+    """Comment text reduced for matching: crefs to their names, quotes and markup gone, lower case."""
+    text = re.sub(r"<see(?:also)?\s+(?:cref|langword)=\"([^\"]*)\"\s*/>", lambda m: cref_name(m.group(1)), text)
+    text = re.sub(r"<paramref\s+name=\"([^\"]*)\"\s*/>", r"\1", text)
+    text = re.sub(r"<exception\s+cref=\"[^\"]*\">", "<exception>", text)
+    text = re.sub(r"</?(summary|remarks|returns|value|para|c|code|seealso|exception|param[^>]*|typeparam[^>]*)>", " ",
+                  text)
+    text = text.replace("`", "").replace("\"", "").replace("'", "")
+    text = re.sub(r"\b(?:Get|Set)([A-Z]\w*)", r"\1", text)
+    text = text.replace("::", ".")
+    return source_text.normalize_space(text).lower()
+
+
+def without_port_notes(text):
+    """A C++ doc comment with its Port: notes taken out, and whether it held any."""
+    stripped = re.sub(r"<(remarks|para)>\s*Port:.*?</\1>", " ", text, flags=re.DOTALL)
+    stripped = re.sub(r"(?m)^\s*Port:.*$", " ", stripped)
+    return stripped, stripped != text
+
+
+def cref_name(name):
+    parts = name.replace("::", ".").split(".")
+    return ".".join(strip_accessor(p) for p in parts)
+
+
+def strip_accessor(name):
+    name = re.sub(r"\(.*\)$", "", name)
+    match = re.match(r"^(Get|Set)([A-Z]\w*)$", name)
+    return match.group(2) if match else name
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Members
+
+class Member:
+    def __init__(self, name, start, end, origin):
+        self.name = name
+        self.start = start
+        self.end = end
+        self.origin = origin
+        self.port_only = False
+        self.parameters = ""
+
+
+def csharp_members(text, blank):
+    members = []
+    for type_match in TYPE_KEYWORD.finditer(blank):
+        open_brace, stop = type_body_start(blank, type_match.end())
+        if open_brace is None:
+            continue
+        name_match = IDENTIFIER.search(blank, type_match.end())
+        if is_nested(blank, type_match.start(), members):
+            continue
+        close = source_text.matching_brace(blank, open_brace)
+        members.append(Member(name_match.group(0), type_match.start(), close, "type"))
+        members.extend(scan_body(text, blank, open_brace, close, type_match.group(1) == "enum", "cs"))
+    members.sort(key=lambda m: m.start)
+    return members
+
+
+def is_nested(blank, position, members):
+    return any(m.origin == "type" and m.start < position < m.end for m in members)
+
+
+def type_body_start(blank, position):
+    """The brace that opens a type's body, or None when a ; comes first (a forward declaration)."""
+    depth = 0
+    for k in range(position, len(blank)):
+        ch = blank[k]
+        if ch in "(<[":
+            depth += 1
+        elif ch in ")>]":
+            depth -= 1
+        elif ch == "{" and depth <= 0:
+            return k, None
+        elif ch in ";=" and depth <= 0:
+            return None, k
+    return None, None
+
+
+def scan_body(text, blank, open_brace, close, is_enum, language):
+    """The members declared directly in a type body, nested types scanned as their own entries."""
+    members = []
+    if is_enum:
+        start = open_brace + 1
+        for piece in re.finditer(r"[^,]+", blank[open_brace + 1:close - 1]):
+            name = IDENTIFIER.search(piece.group(0))
+            if name:
+                members.append(Member(name.group(0), start + piece.start(), start + piece.end(), "enum"))
+        return members
+
+    i = open_brace + 1
+    end = close - 1
+    while i < end:
+        lead_start = i
+        while i < end and blank[i].isspace():
+            i += 1
+        if i >= end:
+            break
+        segment_start = i
+        depth = 0
+        k = i
+        while k < end:
+            ch = blank[k]
+            if ch in "([":
+                depth += 1
+            elif ch in ")]":
+                depth -= 1
+            elif depth == 0:
+                if ch == "{" or ch == ";":
+                    break
+                if ch == "=" and blank[k + 1:k + 2] != "=" and blank[k - 1:k] not in ("=", "!", "<", ">", "+", "-", "*",
+                                                                                     "/", "%", "&", "|", "^") \
+                        and not blank[segment_start:k].rstrip().endswith("operator"):
+                    break
+            k += 1
+        header = blank[segment_start:k]
+        header_clean = strip_header(header, language)
+
+        if k >= end:
+            break
+        ch = blank[k]
+        if ch == "{":
+            type_keyword = TYPE_KEYWORD.search(header_clean)
+            body_end = source_text.matching_brace(blank, k)
+            if type_keyword and "(" not in header_clean:
+                name = IDENTIFIER.search(header_clean, type_keyword.end())
+                members.append(Member(name.group(0) if name else "?", lead_start, body_end, "type"))
+                members.extend(scan_body(text, blank, k, body_end, type_keyword.group(1) == "enum", language))
+            elif header_clean:
+                members.append(with_parameters(Member(member_name(header_clean), lead_start, body_end, "member"),
+                                               header_clean))
+            i = skip_after_body(blank, body_end, end)
+            continue
+        if ch == "=":
+            stop = find_statement_end(blank, k, end)
+            if header_clean:
+                members.append(Member(member_name(header_clean), lead_start, stop, "member"))
+            i = stop
+            continue
+        # A semicolon.
+        if header_clean:
+            members.append(with_parameters(Member(member_name(header_clean), lead_start, k + 1, "member"), header_clean))
+        i = k + 1
+    return members
+
+
+def strip_header(header, language):
+    header = source_text.normalize_space(header)
+    # Attributes at the front of a C# declaration.
+    while language == "cs" and header.startswith("["):
+        depth = 0
+        for k, ch in enumerate(header):
+            if ch == "[":
+                depth += 1
+            elif ch == "]":
+                depth -= 1
+                if depth == 0:
+                    header = header[k + 1:].strip()
+                    break
+        else:
+            break
+    if language == "cpp":
+        header = re.sub(r"^(?:(?:public|private|protected)\s*:\s*)+", "", header).strip()
+        if re.match(r"^(using|static_assert|typedef)\b", header):
+            return ""
+        header = re.sub(r"^friend\s+", "", header)
+        if re.match(r"^template\s*<", header):
+            depth = 0
+            for k, ch in enumerate(header):
+                if ch == "<":
+                    depth += 1
+                elif ch == ">":
+                    depth -= 1
+                    if depth == 0:
+                        header = header[k + 1:].strip()
+                        break
+    return header
+
+
+def member_name(header):
+    static_constructor = re.match(r"^static\s+(\w+)\s*\(", header)
+    if static_constructor:
+        return "static " + static_constructor.group(1)
+    operator = re.search(r"\boperator\s*([^\w\s(]+|\w+)\s*\(", header)
+    if operator:
+        return "operator" + operator.group(1).strip()
+    if re.search(r"\bthis\s*\[", header):
+        return "this[]"
+    paren = header.find("(")
+    before = header[:paren] if paren >= 0 else header
+    names = IDENTIFIER.findall(before)
+    return names[-1] if names else "?"
+
+
+def with_parameters(member, header):
+    paren = header.find("(")
+    if paren >= 0:
+        close = header.rfind(")")
+        member.parameters = header[paren + 1:close].strip()
+    return member
+
+
+def parameter_types(parameters):
+    """The types of a parameter list, so "List<string> log" and "List<string>" read the same."""
+    types = []
+    for parameter in filter(None, (p.strip() for p in parameters.split(","))):
+        parameter = parameter.split("=")[0].strip()
+        words = parameter.split()
+        if len(words) > 1 and re.fullmatch(r"\w+", words[-1]):
+            words = words[:-1]
+        types.append(" ".join(words))
+    return tuple(types)
+
+
+def find_statement_end(blank, position, end):
+    depth = 0
+    for k in range(position, end):
+        ch = blank[k]
+        if ch in "({[":
+            depth += 1
+        elif ch in ")}]":
+            depth -= 1
+        elif ch == ";" and depth == 0:
+            return k + 1
+    return end
+
+
+def skip_after_body(blank, position, end):
+    k = position
+    while k < end and blank[k].isspace():
+        k += 1
+    if k < end and blank[k] == ";":
+        return k + 1
+    if k < end and blank[k] == "=" and blank[k + 1:k + 2] != ">":
+        return find_statement_end(blank, k, end)
+    return position
+
+
+def cpp_header_members(text, blank, comments):
+    members = []
+    for type_match in re.finditer(r"\b(class|struct|enum\s+class|enum)\s+(\w+)", blank):
+        open_brace, _ = type_body_start(blank, type_match.end())
+        if open_brace is None:
+            continue
+        if any(m.origin == "type" and m.start < type_match.start() < m.end for m in members):
+            continue
+        close = source_text.matching_brace(blank, open_brace)
+        members.append(Member(type_match.group(2), type_match.start(), close, "type"))
+        members.extend(scan_body(text, blank, open_brace, close, type_match.group(1).startswith("enum"), "cpp"))
+
+    # Free functions at namespace scope, which stand in for a static class of extension methods.
+    covered = [(m.start, m.end) for m in members if m.origin == "type"]
+    for match in re.finditer(r"^[ \t]*(?!return\b)[\w:<>,&*\s]+?\b(\w+)\s*\([^;{}]*\)\s*(?:const\s*)?;", blank,
+                             re.MULTILINE):
+        if any(start <= match.start() < stop for start, stop in covered):
+            continue
+        if re.match(r"\s*(using|typedef|namespace|class|struct)\b", match.group(0)):
+            continue
+        members.append(Member(match.group(1), match.start(), match.end(), "member"))
+
+    members.sort(key=lambda m: m.start)
+    mark_port_only(text, comments, members)
+    # Nested duplicates from the type scan of nested types inside a type already scanned.
+    unique = []
+    seen = set()
+    for member in members:
+        key = (member.start, member.name)
+        if key not in seen:
+            seen.add(key)
+            unique.append(member)
+    return unique
+
+
+def mark_port_only(text, comments, members):
+    for start, end, kind, body in comments:
+        stripped = body.strip()
+        if stripped.startswith(("Port only", "Backing field")):
+            stop = port_only_end(text, start, end)
+            for member in members:
+                if member.origin == "type" and first_code(text, member, member.start) <= start < member.end:
+                    continue
+                if start <= member.end and member.start < stop and first_code(text, member, end) < stop:
+                    member.port_only = True
+
+
+def port_only_end(text, start, end):
+    """Where a "Port only" or "Backing field" comment's reach ends: the next blank line, or the end of the enclosing
+    scope when the comment says "from here to the end of"."""
+    comment = text[start:end]
+    following = text[end:end + 200]
+    if "from here to the end of" in comment or "from here to the end of" in following.split("\n\n")[0]:
+        depth = 0
+        for k in range(end, len(text)):
+            if text[k] == "{":
+                depth += 1
+            elif text[k] == "}":
+                depth -= 1
+                if depth < 0:
+                    return k
+        return len(text)
+    blank_line = re.compile(r"\n[ \t]*\n").search(text, end)
+    return blank_line.start() if blank_line else len(text)
+
+
+def first_code(text, member, after):
+    """Where a member's own declaration starts, past the comments and white space before it."""
+    position = max(member.start, after)
+    pattern = re.compile(r"(?:\s+|//[^\n]*)*")
+    return pattern.match(text, position).end()
+
+
+def normalize_member(name, renames):
+    name = renames.get(name, name)
+    return strip_accessor(name.replace(" ", ""))
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Comments
+
+class Block:
+    def __init__(self, kind, start, end, text, source):
+        self.kind = kind
+        self.start = start
+        self.end = end
+        self.text = text
+        self.source = source
+        self.has_port_note = False
+        self.trailing = False
+        self.key = ""
+        self.refresh()
+
+    def refresh(self):
+        text = self.text
+        if self.kind == "///" and self.source != "cs":
+            text, self.has_port_note = without_port_notes(text)
+        self.key = comparable(text)
+
+
+def comment_blocks(text, comments, source):
+    blocks = []
+    for start, end, kind, body in comments:
+        if kind == "/*":
+            blocks.append(Block("//", start, end, body, source))
+            continue
+        line_start = text.rfind("\n", 0, start) + 1
+        starts_line = text[line_start:start].strip() == ""
+        if blocks and blocks[-1].kind == kind and starts_line and text[blocks[-1].end:start].count("\n") == 1 \
+                and text[blocks[-1].end:start].strip() == "" and not blocks[-1].trailing:
+            blocks[-1].text += "\n" + body
+            blocks[-1].end = end
+            blocks[-1].refresh()
+            continue
+        block = Block(kind, start, end, body, source)
+        block.trailing = not starts_line
+        blocks.append(block)
+    return blocks
+
+
+def is_marker(block):
+    return block.kind == "//" and block.text.strip().startswith(MARKERS)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# One pair
+
+def compare(key, cs_path, cpp_paths, listed, renames):
+    cs_text = source_text.read(cs_path)
+    cs_code, cs_blank, cs_comments = source_text.mask(cs_text, "cs")
+    cs_members = csharp_members(cs_text, cs_blank)
+    cs_blocks = comment_blocks(cs_text, cs_comments, "cs")
+
+    cpp_sources = []
+    for path in cpp_paths:
+        text = source_text.read(path)
+        code, blank, comments = source_text.mask(text, "cpp")
+        cpp_sources.append((path, text, blank, comments))
+
+    left_out = set()
+    signatures = set()
+    for path, text, blank, comments in cpp_sources:
+        for block in comment_blocks(text, comments, path):
+            stripped = block.text.strip()
+            if stripped.startswith(("Not in the pilot:", "Skipped:")):
+                head = re.split(r",\s*(?:which|a helper|the|its|since|as)\b|\.\s", stripped, maxsplit=1)[0]
+                for name, parameters in re.findall(r"(\w+)\(([^)]*)\)", head):
+                    signatures.add((name, parameter_types(parameters)))
+                left_out.update(IDENTIFIER.findall(re.sub(r"\([^)]*\)", "", head)))
+            elif stripped.startswith(("Port:", "Port only")):
+                # A Port: note that names a C# member it stands in for: the static class of free functions, or the
+                # static constructor folded into a definition.
+                if "the static class of" in stripped:
+                    left_out.add(os.path.basename(key))
+                if "the static constructor" in stripped:
+                    left_out.add("static " + os.path.basename(key))
+                if "the implicit operator from" in stripped:
+                    left_out.add("operator" + os.path.basename(key))
+
+    is_spec = key.endswith("Spec")
+    reported = []
+    result = {"cs_members": 0, "matched_members": 0, "allowed_members": 0}
+
+    # Members.
+    cpp_members = []
+    if not is_spec:
+        for path, text, blank, comments in cpp_sources:
+            if path.endswith((".h", ".inl")) or not any(p.endswith(".h") for p, _, _, _ in cpp_sources):
+                cpp_members.extend(cpp_header_members(text, blank, comments))
+    cpp_kept = [m for m in cpp_members if not m.port_only and not m.name.startswith("~")]
+    cpp_known = {normalize_member(m.name, renames) for m in cpp_kept}
+    # A name the C++ still declares is not left out, even where a Not in the pilot note mentions it in passing.
+    left_out = {name for name in left_out if normalize_member(name, {}) not in cpp_known}
+    for member in cs_members:
+        if (member.name, parameter_types(member.parameters)) in signatures:
+            member.name = member.name + "(" + member.parameters + ")"
+            left_out.add(member.name)
+    excluded_ranges = [(m.start, m.end) for m in cs_members if m.name in left_out]
+    if not is_spec:
+        cs_names = collapse([normalize_member(m.name, {}) for m in cs_members if m.name not in left_out])
+        cpp_names = collapse([normalize_member(m.name, renames) for m in cpp_kept])
+        result["cs_members"] = len(cs_names) + len([m for m in cs_members if m.name in left_out])
+        result["allowed_members"] = len([m for m in cs_members if m.name in left_out])
+        matcher = difflib.SequenceMatcher(None, cs_names, cpp_names, autojunk=False)
+        matched = 0
+        for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+            if tag == "equal":
+                matched += a2 - a1
+                continue
+            if a2 > a1:
+                reported.append("member only in C# (or out of order): " + ", ".join(f"`{n}`" for n in cs_names[a1:a2]))
+            if b2 > b1:
+                reported.append("member only in C++ (or out of order): " + ", ".join(f"`{n}`" for n in cpp_names[b1:b2]))
+        result["matched_members"] = matched
+
+    # Comments.
+    def excluded(block):
+        return any(start <= block.start < end for start, end in excluded_ranges)
+
+    excluded_count = len([b for b in cs_blocks if excluded(b)])
+    cs_doc = [b for b in cs_blocks if b.kind == "///" and not excluded(b)]
+    cs_line = [b for b in cs_blocks if b.kind != "///" and not excluded(b)]
+    cpp_doc = []
+    cpp_line = []
+    for path, text, blank, comments in cpp_sources:
+        port_only = [(start, port_only_end(text, start, end)) for start, end, kind, body in comments
+                     if body.strip().startswith("Port only") and "from here to the end of" in body + text[end:end + 200]]
+        for block in comment_blocks(text, comments, path):
+            if any(start <= block.start < stop for start, stop in port_only):
+                continue
+            if block.kind == "///":
+                cpp_doc.append(block)
+            elif not is_marker(block):
+                cpp_line.append(block)
+
+    phrases = listed.get(key, [])
+    cs_doc_keys = [b.key for b in cs_blocks if b.kind == "///"]
+    matched_blocks = 0
+    allowed_blocks = excluded_count
+
+    for cs_list, cpp_list, label in ((cs_doc, cpp_doc, "doc comment"), (cs_line, cpp_line, "comment")):
+        remaining = list(cs_list)
+        unmatched_cpp = []
+        sources = []
+        for block in cpp_list:
+            if block.source not in sources:
+                sources.append(block.source)
+        for source in sources:
+            these = [b for b in cpp_list if b.source == source]
+            matcher = difflib.SequenceMatcher(None, [b.key for b in remaining], [b.key for b in these], autojunk=False)
+            used_cs = set()
+            used_cpp = set()
+            for a, b, size in matcher.get_matching_blocks():
+                for offset in range(size):
+                    used_cs.add(a + offset)
+                    used_cpp.add(b + offset)
+            matched_blocks += len(used_cs)
+            remaining = [blk for index, blk in enumerate(remaining) if index not in used_cs]
+            unmatched_cpp.extend(blk for index, blk in enumerate(these) if index not in used_cpp)
+
+        for block in remaining:
+            if excluded(block):
+                allowed_blocks += 1
+            elif listed_phrase(block, phrases):
+                allowed_blocks += 1
+            elif any(block.key and block.key in other.key for other in unmatched_cpp):
+                allowed_blocks += 1
+            else:
+                reported.append(f"{label} only in C# (or out of order), line {source_text.line_of(cs_text, block.start)}:"
+                                f" {quote(block.text)}")
+        for block in (b for b in cpp_list if b.has_port_note and not phrases):
+            reported.append(f"doc comment with a Port: note, {os.path.basename(block.source)}, and no row for the file in "
+                            f"PORTING_COMMENTS.md: {quote(block.text)}")
+        for block in unmatched_cpp:
+            # A setter repeating its property's summary, whole or up to its first comma.
+            repeated = block.key.rstrip(" .")
+            if label == "doc comment" and repeated and any(repeated in other for other in cs_doc_keys):
+                continue
+            if listed_phrase(block, phrases):
+                continue
+            if any(other.key and other.key in block.key for other in cs_list):
+                continue
+            cpp_text = source_text.read(block.source)
+            reported.append(f"{label} only in C++ (or out of order), {os.path.basename(block.source)} line "
+                            f"{source_text.line_of(cpp_text, block.start)}: {quote(block.text)}")
+
+    result["cs_blocks"] = len(cs_blocks)
+    result["matched_blocks"] = matched_blocks
+    result["allowed_blocks"] = allowed_blocks
+    result["reported"] = reported
+    return result
+
+
+def listed_phrase(block, rows):
+    words = block.key.split()
+    if not words:
+        return False
+    runs = {" ".join(words[k:k + 5]) for k in range(max(1, len(words) - 4))}
+    for row in rows:
+        if block.key in row:
+            return True
+        if len(words) >= 5 and any(run in row for run in runs):
+            return True
+    return False
+
+
+def collapse(names):
+    """Drops a name that repeats the one before it, as a getter and its setter both read as the property."""
+    collapsed = []
+    for name in names:
+        if not collapsed or collapsed[-1] != name:
+            collapsed.append(name)
+    return collapsed
+
+
+def quote(text):
+    flat = source_text.normalize_space(text)
+    return "\"" + (flat if len(flat) <= 160 else flat[:157] + "...") + "\""
+
+
+if __name__ == "__main__":
+    sys.exit(main())

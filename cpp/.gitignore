@@ -1,3 +1,4 @@
 build/
 Reference/GuardTraces/bin/
 Reference/GuardTraces/obj/
+__pycache__/

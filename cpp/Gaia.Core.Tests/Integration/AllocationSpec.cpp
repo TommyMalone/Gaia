@@ -213,8 +213,9 @@ namespace Gaia::Core::Tests::Integration
             return static_cast<long long>(AllocationCounter::GetAllocatedBytes() - bytesBefore);
         }
 
-        // Port only, for RunsASteadyGuardCycleWithoutAllocating. The guard GuardSpec builds, with counting actions in
-        // place of recording ones, since a RecordAction builds a string on every lifecycle call.
+        // Port only, from here to the end of the fixture, for RunsASteadyGuardCycleWithoutAllocating. The guard GuardSpec
+        // builds, with counting actions in place of recording ones, since a RecordAction builds a string on every
+        // lifecycle call.
 
         /// <summary>A guard, built as GuardSpec builds it, whose actions count rather than record.</summary>
         struct CountingGuard
