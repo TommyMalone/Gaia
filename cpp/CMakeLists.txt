@@ -30,8 +30,24 @@ function(gaia_set_flags target)
     endif ()
 endfunction()
 
+# pugixml, the XML parser XmlSpecificationReader and XmlSpecificationWriter stand on, vendored under third_party with its
+# license. It is its own target with its own warning settings, built without exceptions, and only those two source
+# files include it, so it can be swapped by changing them.
+add_library(pugixml STATIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml/pugixml.cpp")
+target_include_directories(pugixml SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml")
+target_compile_definitions(pugixml PUBLIC PUGIXML_NO_EXCEPTIONS)
+if (MSVC)
+    target_compile_options(pugixml PRIVATE /W3 /fp:precise /utf-8)
+else ()
+    target_compile_options(pugixml PRIVATE -w -ffp-contract=off -fno-fast-math)
+endif ()
+if (GAIA_SANITIZE AND NOT MSVC)
+    target_compile_options(pugixml PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+endif ()
+
 add_library(GaiaCore STATIC ${GAIA_CORE_SOURCES})
 target_include_directories(GaiaCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core")
+target_link_libraries(GaiaCore PRIVATE pugixml)
 if (GAIA_ASSERTS)
     target_compile_definitions(GaiaCore PUBLIC GAIA_ASSERTS_ENABLED=1)
 else ()
@@ -44,6 +60,7 @@ if (GAIA_NO_EXCEPTIONS_CHECK AND NOT MSVC)
     # that way and is linked into nothing.
     add_library(GaiaCoreNoExceptions STATIC ${GAIA_CORE_SOURCES})
     target_include_directories(GaiaCoreNoExceptions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core")
+    target_link_libraries(GaiaCoreNoExceptions PRIVATE pugixml)
     gaia_set_flags(GaiaCoreNoExceptions)
     target_compile_options(GaiaCoreNoExceptions PRIVATE -fno-exceptions -fno-rtti)
 endif ()
@@ -52,6 +69,9 @@ add_executable(GaiaCoreTests ${GAIA_CORE_TEST_SOURCES})
 target_include_directories(GaiaCoreTests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.Tests")
 target_include_directories(GaiaCoreTests SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/doctest")
 target_compile_definitions(GaiaCoreTests PRIVATE GAIA_GOLDEN_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core.Tests/Golden")
+# The C# project's own guard.xml and sniper.xml, which the specs read in place rather than copy.
+target_compile_definitions(GaiaCoreTests PRIVATE
+        GAIA_INTEGRATION_DIRECTORY="${CMAKE_CURRENT_SOURCE_DIR}/../Gaia.Core.Tests/Integration")
 target_link_libraries(GaiaCoreTests PRIVATE GaiaCore)
 gaia_set_flags(GaiaCoreTests)
 

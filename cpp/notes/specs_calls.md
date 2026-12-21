@@ -79,3 +79,95 @@ host spec program, and their items in the values check).
 - **`{(int)character:X4}`** is `Porting::FormatInvariantHex(value, 4)`, upper-case hexadecimal padded with zeros, which
   the values check compares with `ToString("X4")` for every code unit. It is not a float or double, so the number-text
   rule does not reach it.
+
+### XML (record first: third-party code in the library)
+
+- **pugixml 1.16 is vendored** under `cpp/third_party/pugixml/` (`pugixml.hpp`, `pugixml.cpp`, `pugiconfig.hpp`
+  unchanged, and its MIT `LICENSE.md`), fetched from the project's v1.16 tag. `cpp/CMakeLists.txt` builds it as its own
+  static target `pugixml`, with warnings off (`-w`, `/W3` on MSVC), `-ffp-contract=off -fno-fast-math`, the sanitizer
+  flags when `GAIA_SANITIZE` is on, and `PUGIXML_NO_EXCEPTIONS` as a public define, and links it PRIVATE into `GaiaCore`
+  and `GaiaCoreNoExceptions`. Only `XmlSpecificationReader.cpp` includes it; no header does. The writer needs no parser,
+  as the C# writer builds its text with a `StringBuilder`.
+- **`XDocument.Parse`** is a port-only `XDocument` struct, declared in the reader's header and defined in its source,
+  that holds pugixml's tree, the text, and where each line starts, and `XNode` wraps one `pugi::xml_node` with the members
+  the C# reads from an `XElement`, `XComment`, `XText` or `XDocumentType`. A type test `child is XElement childElement`
+  is `const XNode* childElement = child.AsElement()`, as the library's other `As` members are. pugixml parses with
+  `parse_fragment` (so text with no root element still parses, and the reader reports "No document element found" at
+  line 0 as .NET reports its own sentence) plus comments, processing instructions, the declaration, the document type,
+  CDATA, escapes, end-of-line normalization and attribute white space conversion.
+- **What .NET refuses and pugixml takes** is refused by port-only checks in the reader's source, each at the offset .NET
+  names, so the report has the same line. The earliest error by .NET's reading order wins (`EarliestError`). The checks:
+  characters XML cannot hold and malformed UTF-8; a byte order mark in the text (the C# string is already decoded, so a
+  BOM is a character .NET refuses at offset 0); the XML declaration's grammar, placement and values (version starting
+  "1.0", any encoding text, standalone exactly yes or no, refused at the name or the bad character); a document type's
+  whole grammar, read by a port-only `DocumentTypeChecker` (element, attribute-list, entity and notation declarations,
+  comments and processing instructions in the internal subset, PubidChar in a public identifier, no `#` in a system
+  literal after SYSTEM, DTD names that may start with a colon, parameter entity references, recursive and undeclared
+  entity references, and `<` or `]]>` in an entity value where its reference stands); a second document type or one after
+  the root; names by .NET's rules (no colon in a processing instruction's target, one prefix in an element or attribute
+  name); undeclared prefixes; a repeated attribute after prefix resolution; the reserved `xml` and `xmlns` prefixes and
+  namespaces; `xml:space` other than default or preserve; `--` in a comment and a comment ending in `-`; `]]>` in text;
+  text, CDATA or references outside the root; and missing white space between attributes.
+- **Where pugixml stops and .NET reports another place** (an element, comment, CDATA section, processing instruction or
+  attribute value the text never closes, a start tag left open, an end tag left unfinished), the reader maps pugixml's
+  status and offset to the offset .NET names: `OffsetOfParseFailure`, `OffsetOfOpenStartTag` and `OffsetOfUnclosedEnd`.
+  A document type pugixml refuses is read again by `DocumentTypeChecker` from its start, and the checker's offset is used.
+- **Line numbers** count CR LF, a lone CR and LF as one line end each, as .NET does. Two .NET quirks are kept: .NET does
+  not count a line break directly after `<!DOCTYPE`, so every later line is one lower, and .NET names a document type by
+  the line of the last processing instruction in its internal subset when it holds one. The values check
+  (`xml_read`, about 175 hand-written documents and 6000 random ones) compares accepted or refused, the line, Gaia's words
+  and the tree with .NET; it passes in full, and so did two runs of 100000 random documents, under the committed seeds
+  and under two others, while the checks were written.
+- **The report** keeps Gaia's words, "Line N, the document could not be parsed.", and puts pugixml's description (or the
+  port's own, such as "Invalid character" or "No document element found") where .NET's sentence stands.
+- **The catch in `TryRead`** (`ArgumentException` from a node's members) is a port-only `_buildProblem`: before each call
+  the C# makes inside the try, the reader asks `SpecificationNode::NameProblem`, `TextProblem` or `CommentProblem` (made
+  reachable by a `friend` declaration in `SpecificationNode`), and on a problem records the message the member would
+  throw, unwinds the build, and reports "The document could not be built. <message>", as the catch does. The message
+  lacks the " (Parameter 'x')" .NET appends to an `ArgumentException`, as the pilot's messages do.
+- **`XmlSpecificationReader()`** is a port-only default constructor standing for the C# `logSink = null` default, which
+  reports to a shared static `TraceLogSink`, `DefaultLogSink`. The game owns a sink it passes, as the pilot's rule says.
+- **`SpecificationNode::IsTypeName`** builds the `Type` name before the name it is asked about, so the string table meets
+  `Type` first, as the C# does through its static field; the values check's corpus uses names no spec uses, since the
+  table keeps the casing a name was first met in and every spec in the program shares it.
+- **`XmlSpecificationWriter::Write(root, lineByNode)`** fills a `std::unordered_map<const SpecificationNode*, int>&`, the
+  C# `out IReadOnlyDictionary<SpecificationNode, int>`, keyed by address as the C# dictionary is keyed by reference.
+- **The writer's output** is compared with .NET's in the values check (`xml_write`) as text; the writer prints no number
+  of its own, only attribute text, so the number-text rule does not reach it.
+
+### Specs
+
+- **The reader's and writer's sweeps** run the 18 shapes, or the 8 build attempts, for all 65536 UTF-16 code units one
+  after another, where the C# uses `Parallel.For`. A code unit is put into a shape as its UTF-8, a lone surrogate in its
+  own three-byte form (the port's spelling of a C# string holding one, see "Text that is not well-formed UTF-8"), and
+  `{x}` as `FormatInvariantHex(unit, 1)`. A member asserts where the C# throws, so the reader's sweep counts a failed
+  assert as the exception it reports, and the writer's member sweep counts an attempt that fails an assert as one the C#
+  catch returns from. The three sweeps take about 50 seconds in a debug build. doctest has no categories, so
+  `SweepCategory` is kept as a constant, and a run leaves the sweeps out with
+  `--test-case-exclude=*WhateverCharacter*,*EveryDocument*,*EveryTree*`.
+- **`XmlSpecificationReaderSpec`'s fixture** is declared in `Specifications/XmlSpecificationReaderSpec.h`, a port-only
+  header, because `XmlSpecificationWriterSpec` reads its `SweepCategory` and `SweepShapes`, as the C# reads the fixture's
+  internal members. The header also holds the port-only `Replace` (`string.Replace`) and `CharacterToString`
+  (`char.ToString()`), which both sweeps and `SpecificationNodeSpec` use.
+- **The two tests that compare .NET's sentence** (`ReportsAMalformedDocumentAndYieldsNoTree` and
+  `ReportsADocumentWithNoRootElementUsingTheParsersMessageAndNoLine`) check that the one entry starts with Gaia's words,
+  as the brief says. Each first parses the text with `XDocument.Parse` to hold the exception and checks its line (1, and
+  0); with no XDocument in the port, that assertion and its local `thrown` are left out, with a `// Port:` note.
+- **`guard.xml` and `sniper.xml`** are read in place by a port-only `Helpers/IntegrationFiles` (`PathOf`, the C#
+  `Path.Combine`, and `ReadAllText`, which drops a UTF-8 byte order mark as `File.ReadAllText` does), through the
+  directory the build defines as `GAIA_INTEGRATION_DIRECTORY`. `ReplaceLineEndings` is a port-only fixture member of
+  `XmlSpecificationWriterSpec` that turns CR LF, CR, LF, form feed, U+0085, U+2028 and U+2029 into the text given, as
+  .NET's does.
+- **Generic `[TestCase(TypeArgs = ...)]` tests** (`EnumerationTableSpec`'s two, `SpecificationNodeSpec`'s
+  `RefusesAnEnumerationAFileCannotNameMemberByMember`) keep their assertions in the test body: each row holds pointers to
+  port-only template functions that make the generic calls for the row's type (`Build<TEnum>`, `ReadEnumerationAs<TEnum>`
+  and kin, `TypeNameOf<TEnum>`, which reads `typeof(TEnum).Name` from the enum's `DescribeEnumeration`), and one loop over
+  the rows makes the checks. This replaces the template test bodies of the first commit, which the counter could not see.
+- **A C# `out _` discard** is a local declared just before the call and value-initialized (`float height{};`), so the
+  counter sees no literal the C# lacks.
+- **A C# string holding a character above U+FFFF** (`"a\uD801\uDC00b"`) is written `"a\U00010400b"`, the same UTF-8.
+  The counter reads the C# escapes as two lone surrogates and does not read `\U`, so it lists these literals as a
+  difference.
+- **Multi-line C# raw string literals** are written as adjacent C++ literals with `\n`, line by line with the same
+  indentation. The counter collapses the C# literal's white space and does not join adjacent C++ literals, so it lists
+  each as a difference though the texts are equal.

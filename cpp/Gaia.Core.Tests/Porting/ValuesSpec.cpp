@@ -13,8 +13,13 @@
 #include <Porting/NumberParsing.h>
 #include <Porting/Numbers.h>
 #include <Porting/Utf16.h>
+#include <Services/Log/ILogSink.h>
+#include <Services/Log/LogSeverity.h>
 #include <Services/Random/FixedRandomSource.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
+#include <Specifications/SpecificationNode.h>
+#include <Specifications/XmlSpecificationReader.h>
+#include <Specifications/XmlSpecificationWriter.h>
 #include <Strings/AiString.h>
 #include <Strings/AiStringTable.h>
 
@@ -23,7 +28,9 @@
 #include <cstdint>
 #include <numbers>
 #include <string>
+#include <memory>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace Gaia::Core::Tests::Porting
@@ -106,6 +113,133 @@ namespace Gaia::Core::Tests::Porting
             {-5, 5}, {-2147483647 - 1, 2147483647}, {0, 1}, {7, 7}, {-100, -50}, {-2147483647 - 1, 0},
             {-1, 2147483647}, {-2147483647 - 1, 0x40000000},
         };
+
+        // The documents of the XML items, as in DotNetValues' XmlValues. The names are ones no spec uses, since the specs
+        // share one AiStringTable with this check.
+
+        const std::vector<std::string> XmlTemplates = {
+            "<Option Type=\"A\" Name=\"Snipe\">\n    <!-- kill zone -->\n    <Region Type=\"Circle\" Origin=\"(0, 0, 150)\" "
+            "Radius=\"40\"/>\n    <Action Type=\"Pause\" Duration=\"2\"/>\n</Option>\n",
+            "<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<!-- top -->\r\n<Brain>\r\n  <a x='1' y=\"&amp;&lt;&#x41;\">text</a>"
+            "\r\n  <b><![CDATA[c]]></b>\r\n</Brain>\r\n<!-- after -->\r\n",
+            "<a xmlns:p=\"urn:p\"><p:b p:c=\"1\"/><?pi data?></a>",
+            "<!DOCTYPE a [\n<!ENTITY e \"x\">\n]>\n<a v=\"&e;\">&e;</a>",
+            "<r>\r<s t=\"1\"\r\nu=\"2\"/>\r</r>",
+            "<a>\n  <b c=\"1\" d=\"2\">\n    <e/>\n  </b>\n  <!-- x -->\n</a>",
+            "<?xml version=\"1.0\" standalone=\"yes\"?>\n<!DOCTYPE a PUBLIC \"p\" \"s\" [\n<!ELEMENT a (b|c)*>\n"
+            "<!ATTLIST a k CDATA #IMPLIED m (x|y) \"x\">\n<!NOTATION n SYSTEM \"n\">\n<!-- d -->\n<?pi d?>\n%p;\n]>\n<a/>",
+            "<a xmlns:p=\"urn:p\" xml:lang=\"en\">\r\n\t<b p:c=\"&#x9;&lt;\" d='&quot;'/>\r\n\t<c xmlns=\"\"><!-- c --></c>"
+            "\r\n</a>",
+            "<a><b><c><d><e><f/></e></d></c></b><!--t--><![CDATA[x]]>y&#10;</a>",
+        };
+
+        const std::vector<std::string> XmlTokens = {
+            "<va", "<vb", "<vp:va", ">", "/>", "</va>", "</vb>", "</vp:va>", " ", "\n", "\r\n", "\r", "\t", "vx=\"1\"",
+            " vX=\"2\"", " type=\"t\"", " Type=\"u\"", " xmlns=\"u\"", " xmlns:vp=\"u\"", " xmlns:vp=\"\"",
+            " vp:vx=\"1\"", " xml:space=\"x\"", "<!--c-->", "<!--", "-->", "--", "-", "&amp;", "&e;", "&#x41;", "&#0;",
+            "&#xD800;", "&", ";", "<![CDATA[z]]>", "]]>", "<?pi x?>", "<?xml version=\"1.0\"?>", "<?xml?>",
+            "<!DOCTYPE a>", "<!DOCTYPE a [<!ENTITY e \"v\">]>", "\xEF\xBB\xBF", "\x01", "\xC3\xA9", "\xC3\x97",
+            "\xF0\x9F\x99\x82", "'", "\"", "=", "<", ":", "text", "xmlns", "\xEF\xBF\xBE", "<!ELEMENT a ANY>",
+            "<!ATTLIST a b CDATA #IMPLIED>", "%p;", "<!ENTITY % p \"x\">", " SYSTEM \"s\"", "#PCDATA", "(", ")", "|",
+            " xml:lang=\"e\"", " xmlns:xml=\"x\"", "&lt;", "&#10;", "\xC2\xB7", "\xCC\x80", ".", "_", "0", "?>", "]", "[",
+            "!", "/",
+        };
+
+        /// <summary>A random document, drawn as XmlValues.RandomDocument draws it.</summary>
+        std::string RandomXmlDocument(SplitMix64& random, std::size_t index)
+        {
+            if (index % 2 == 0)
+            {
+                return random.Tokens(XmlTokens, 1, 12);
+            }
+
+            std::string document = random.Pick(XmlTemplates);
+            std::uint32_t insertions = 1 + random.Below(3);
+
+            for (std::uint32_t insertion = 0; insertion < insertions; insertion++)
+            {
+                const std::string& token = random.Pick(XmlTokens);
+                std::size_t offset = random.Below(static_cast<std::uint32_t>(document.size() + 1));
+
+                while (offset > 0 && offset < document.size() &&
+                       (static_cast<unsigned char>(document[offset]) & 0xC0) == 0x80)
+                {
+                    offset--;
+                }
+
+                document.insert(offset, token);
+            }
+
+            return document;
+        }
+
+        /// <summary>Every entry logged, as severity, channel and message, as XmlValues records them.</summary>
+        class XmlRecordingSink final : public Services::Log::ILogSink
+        {
+        public:
+            bool IsEnabled(Services::Log::LogSeverity) override
+            {
+                return true;
+            }
+
+            void Write(Services::Log::LogSeverity severity, Strings::AiString channel, std::string_view message) override
+            {
+                Entries.push_back(std::string(Services::Log::ToString(severity)) + " " + channel.GetText() + " " + std::string(message));
+            }
+
+            std::vector<std::string> Entries;
+        };
+
+        /// <summary>
+        ///     An entry cut after Gaia's words when it carries the parser's sentence, where the C++ gives pugixml's
+        ///     description and the C# gives .NET's.
+        /// </summary>
+        std::string GaiasWords(const std::string& entry)
+        {
+            const std::string parsed = "could not be parsed.";
+            std::size_t at = entry.find(parsed);
+            return at == std::string::npos ? entry : entry.substr(0, at + parsed.size());
+        }
+
+        void DumpXmlTree(const Specifications::SpecificationNode& node, int depth, Outputs& outputs)
+        {
+            outputs.push_back(Field::Text("node:" + FormatInvariant(depth) + ":" + node.GetNameSpelling() + ":" +
+                                          node.GetTypeSpelling() + ":" + FormatInvariant(node.GetLineNumber()) + ":" +
+                                          (node.GetParent() == nullptr ? "0" : "1")));
+
+            for (int index = 0; index < static_cast<int>(node.GetAttributeSpellings().size()); index++)
+            {
+                outputs.push_back(Field::Text("attr:" + node.GetAttributeSpellings()[static_cast<std::size_t>(index)] +
+                                              ":" + node.AttributeTextAt(index)));
+            }
+
+            for (const std::string& comment : node.GetLeadingComments())
+            {
+                outputs.push_back(Field::Text("lead:" + comment));
+            }
+
+            for (const std::string& comment : node.GetTrailingComments())
+            {
+                outputs.push_back(Field::Text("trail:" + comment));
+            }
+
+            for (const std::shared_ptr<Specifications::SpecificationNode>& child : node.GetChildren())
+            {
+                DumpXmlTree(*child, depth + 1, outputs);
+            }
+        }
+
+        void XmlWrittenLines(const Specifications::SpecificationNode& node,
+                             const std::unordered_map<const Specifications::SpecificationNode*, int>& lineByNode,
+                             Outputs& outputs)
+        {
+            outputs.push_back(Field::Int(lineByNode.at(&node)));
+
+            for (const std::shared_ptr<Specifications::SpecificationNode>& child : node.GetChildren())
+            {
+                XmlWrittenLines(*child, lineByNode, outputs);
+            }
+        }
 
         bool StartsWith(const std::string& text, std::string_view prefix)
         {
@@ -867,6 +1001,67 @@ namespace Gaia::Core::Tests::Porting
                 Strings::AiString name(Field::ToText(line.Inputs[1]));
                 return Outputs{
                     Field::Int(Services::Random::Xoshiro128RandomSource::DeriveSeed(Field::ToInt(line.Inputs[0]), name))};
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("ReadsADocumentAsTheReaderOverXDocumentParseDoes")
+        {
+            // A read gives whether it succeeded, every entry it logged, cut after Gaia's words where the parser's
+            // sentence follows, and the tree, which shows that the C++ refuses what .NET refuses at the same line.
+            ValuesItem item;
+            item.Name = "xml_read";
+            item.Seed = 201;
+            item.MinimumRandomLines = 6000;
+            item.Regenerate = [](SplitMix64& random, std::size_t index)
+            { return Inputs{Field::Text(RandomXmlDocument(random, index))}; };
+            item.Compute = [](const GoldenLine& line)
+            {
+                XmlRecordingSink sink;
+                Specifications::XmlSpecificationReader reader(sink);
+                std::shared_ptr<Specifications::SpecificationNode> root;
+                bool wasRead = reader.TryRead(Field::ToText(line.Inputs[0]), "doc.xml", root);
+                Outputs outputs{Field::Bool(wasRead), Field::Int(static_cast<int>(sink.Entries.size()))};
+
+                for (const std::string& entry : sink.Entries)
+                {
+                    outputs.push_back(Field::Text(GaiasWords(entry)));
+                }
+
+                if (root != nullptr)
+                {
+                    DumpXmlTree(*root, 0, outputs);
+                }
+
+                return outputs;
+            };
+            CheckValues(item);
+        }
+
+        TEST_CASE("WritesATreeAsTheWriterDoes")
+        {
+            ValuesItem item;
+            item.Name = "xml_write";
+            item.Seed = 202;
+            item.MinimumRandomLines = 6000;
+            item.Regenerate = [](SplitMix64& random, std::size_t index)
+            { return Inputs{Field::Text(RandomXmlDocument(random, index))}; };
+            item.Compute = [](const GoldenLine& line)
+            {
+                XmlRecordingSink sink;
+                Specifications::XmlSpecificationReader reader(sink);
+                std::shared_ptr<Specifications::SpecificationNode> root;
+
+                if (!reader.TryRead(Field::ToText(line.Inputs[0]), "doc.xml", root))
+                {
+                    return Outputs{"refused"};
+                }
+
+                std::unordered_map<const Specifications::SpecificationNode*, int> lineByNode;
+                std::string written = Specifications::XmlSpecificationWriter().Write(*root, lineByNode);
+                Outputs outputs{Field::Text(written)};
+                XmlWrittenLines(*root, lineByNode, outputs);
+                return outputs;
             };
             CheckValues(item);
         }

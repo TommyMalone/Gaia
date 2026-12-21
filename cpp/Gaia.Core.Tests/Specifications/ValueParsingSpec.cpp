@@ -51,19 +51,19 @@ namespace Gaia::Core::Tests::Specifications
             {
                 CAPTURE(malformed);
 
+                bool ignoredBool{};
+                int ignoredInt{};
+                float ignoredFloat{};
+                Vector2 ignoredVector2;
+                Vector3 ignoredVector3;
+                float ignoredPitch{};
+                float ignoredYaw{};
+                float ignoredRoll{};
+                std::string ignoredChoice;
+
                 // No function takes a sink and the spec makes none, so a function has nothing to report to. The text
                 // ture is true misspelled, and the empty text is an attribute typed with nothing between its quotes.
                 // Neither reads as a value of any kind.
-                bool ignoredBool = false;
-                int ignoredInt = 0;
-                float ignoredFloat = 0.0f;
-                Vector2 ignoredVector2;
-                Vector3 ignoredVector3;
-                float ignoredPitch = 0.0f;
-                float ignoredYaw = 0.0f;
-                float ignoredRoll = 0.0f;
-                std::string ignoredChoice;
-
                 CHECK(ValueParsing::TryParseBool(malformed, ignoredBool) == false);
                 CHECK(ValueParsing::TryParseInt(malformed, ignoredInt) == false);
                 CHECK(ValueParsing::TryParseFloat(malformed, ignoredFloat) == false);
@@ -87,25 +87,25 @@ namespace Gaia::Core::Tests::Specifications
             std::vector<std::string> levelChoices = {"Low", "Bottom", "High"};
 
             // Port: the out locals the C# declares inside the asserts, declared before them.
-            float radius = 0.0f;
-            float ratio = 0.0f;
-            float ignoredFloat = 0.0f;
-            int attempts = 0;
-            int ignoredInt = 0;
-            bool ignoreHeight = false;
-            bool marked = false;
-            bool guarded = false;
-            bool ignoredBool = false;
+            float radius{};
+            float ratio{};
+            float ignoredFloat{};
+            int attempts{};
+            int ignoredInt{};
+            bool ignoreHeight{};
+            bool marked{};
+            bool guarded{};
+            bool ignoredBool{};
             Vector3 center;
             Vector3 ignoredVector3;
             Vector2 cornerRead;
             Vector2 ignoredVector2;
-            float pitch = 0.0f;
-            float yaw = 0.0f;
-            float roll = 0.0f;
-            float ignoredPitch = 0.0f;
-            float ignoredYaw = 0.0f;
-            float ignoredRoll = 0.0f;
+            float pitch{};
+            float yaw{};
+            float roll{};
+            float ignoredPitch{};
+            float ignoredYaw{};
+            float ignoredRoll{};
 
             CHECK_MESSAGE(ValueParsing::TryParseFloat("40", radius) == true, "Radius");
             CHECK(radius == 40.0f);
@@ -180,9 +180,9 @@ namespace Gaia::Core::Tests::Specifications
         TEST_CASE("HandsBackTheAnglesOfARotationInTheOrderTyped")
         {
             // Each angle differs from the other two, so an angle handed back in another's place reads wrong.
-            float pitch = 0.0f;
-            float yaw = 0.0f;
-            float roll = 0.0f;
+            float pitch{};
+            float yaw{};
+            float roll{};
 
             CHECK(ValueParsing::TryParseRotation("(10, 20, 30)", pitch, yaw, roll) == true);
             std::vector<float> angles = {pitch, yaw, roll};
@@ -196,9 +196,9 @@ namespace Gaia::Core::Tests::Specifications
             // each text.
             Vector2 ignoredVector2;
             Vector3 ignoredVector3;
-            float ignoredPitch = 0.0f;
-            float ignoredYaw = 0.0f;
-            float ignoredRoll = 0.0f;
+            float ignoredPitch{};
+            float ignoredYaw{};
+            float ignoredRoll{};
 
             CHECK(ValueParsing::TryParseVector2("(0, high)", ignoredVector2) == false);
             CHECK(ValueParsing::TryParseVector3("(0, O, 150)", ignoredVector3) == false);
@@ -207,9 +207,9 @@ namespace Gaia::Core::Tests::Specifications
 
         TEST_CASE("RefusesAWholeNumberWrittenWithADecimalPoint")
         {
-            // TryParseFloat reads 3.0, and a whole number read by its rule would take it as 3.
-            int ignoredInt = 0;
+            int ignoredInt{};
 
+            // TryParseFloat reads 3.0, and a whole number read by its rule would take it as 3.
             CHECK(ValueParsing::TryParseInt("3.0", ignoredInt) == false);
         }
 
@@ -217,8 +217,8 @@ namespace Gaia::Core::Tests::Specifications
         {
             // A space stands on each side of the digits, which the number rule and the whole-number rule both allow, so
             // a rule that read the digits alone would refuse each text.
-            float radius = 0.0f;
-            int attempts = 0;
+            float radius{};
+            int attempts{};
 
             CHECK(ValueParsing::TryParseFloat(" 40 ", radius) == true);
             CHECK(radius == 40.0f);

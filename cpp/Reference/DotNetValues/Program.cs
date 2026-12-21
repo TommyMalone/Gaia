@@ -49,6 +49,8 @@ internal static class Program
         ("fixed_random_source", "FixedRandomSource, whose NextInt overloads cast and clamp", RandomValues.FixedRandom),
         ("xoshiro", "Xoshiro128RandomSource from a seed, every method", RandomValues.Xoshiro),
         ("derive_seed", "Xoshiro128RandomSource.DeriveSeed", RandomValues.DeriveSeed),
+        ("xml_read", "XmlSpecificationReader.TryRead over XDocument.Parse: the result, each entry cut after Gaia's words, and the tree", XmlValues.Read),
+        ("xml_write", "XmlSpecificationWriter.Write of each tree XmlSpecificationReader reads, and the line it reports for each node", XmlValues.Write),
     };
 
     private static int Main(string[] args)

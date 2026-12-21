@@ -48,6 +48,10 @@ namespace Gaia::Core::Specifications
     /// <seealso>Kevin Dill, "Six Factory System Tricks for Extensibility and Library Reuse", Game AI Pro 3, CRC Press, 2017</seealso>
     class SpecificationNode final
     {
+        // Port only: the reader is a friend, so it can ask TextProblem and CommentProblem whether a member would refuse what
+        // it is about to pass, where the C# calls the member and catches the ArgumentException.
+        friend class XmlSpecificationReader;
+
     private:
         /// <summary>The name a document writes the type discriminator under, which no attribute may share.</summary>
         // Port: the static readonly field is a function holding the name as a local static.

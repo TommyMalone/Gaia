@@ -160,25 +160,22 @@ namespace Gaia::Core::Tests::Specifications
             return {"Twins", false, TwinsNames};
         }
 
-        // Port: the bodies of the two generic tests, which their TEST_CASEs below call once for each [TestCase] row.
+        // Port only: what the two generic tests read from a table built for one type, so that each test's [TestCase] rows,
+        // each of its own type, share one loop.
+        struct BuiltTable
+        {
+            std::vector<std::string> Names;
+            std::vector<int> Values;
+            std::string Expected;
+            std::optional<std::string> Problem;
+        };
 
         template <typename TEnum>
-        void ListsTheNamesValuesAndReportOfAType(const std::vector<std::string>& names, const std::vector<int>& values,
-                                                 const std::string& expected)
+        BuiltTable Build()
         {
             EnumerationTable<TEnum> table = EnumerationTable<TEnum>::Build();
 
-            CHECK(table.GetNames() == names);
-            CHECK(ValuesOf(table) == values);
-            CHECK(table.GetExpected() == expected);
-        }
-
-        template <typename TEnum>
-        void FindsWhatAFileCannotReadInAType(const std::optional<std::string>& problem)
-        {
-            EnumerationTable<TEnum> table = EnumerationTable<TEnum>::Build();
-
-            CHECK(table.GetProblem() == problem);
+            return {table.GetNames(), ValuesOf(table), table.GetExpected(), table.GetProblem()};
         }
     }
 
@@ -188,21 +185,61 @@ namespace Gaia::Core::Tests::Specifications
 
         TEST_CASE("ListsTheNamesValuesAndReportOfAType")
         {
-            ListsTheNamesValuesAndReportOfAType<Pace>({"Walk", "Run", "Sprint"}, {0, 1, 2}, "Walk, Run or Sprint");
-            ListsTheNamesValuesAndReportOfAType<Lone>({"Only"}, {0}, "Only");
-            ListsTheNamesValuesAndReportOfAType<Side>({"Left", "Right"}, {0, 1}, "Left or Right");
-            ListsTheNamesValuesAndReportOfAType<Order>({"First", "Second"}, {1, 2}, "First or Second");
+            struct Row
+            {
+                BuiltTable (*build)();
+                std::vector<std::string> names;
+                std::vector<int> values;
+                std::string expected;
+            };
+
+            const Row rows[] = {
+                {&Build<Pace>, {"Walk", "Run", "Sprint"}, {0, 1, 2}, "Walk, Run or Sprint"},
+                {&Build<Lone>, {"Only"}, {0}, "Only"},
+                {&Build<Side>, {"Left", "Right"}, {0, 1}, "Left or Right"},
+                {&Build<Order>, {"First", "Second"}, {1, 2}, "First or Second"},
+            };
+
+            for (const Row& row : rows)
+            {
+                const std::vector<std::string>& names = row.names;
+                const std::vector<int>& values = row.values;
+                const std::string& expected = row.expected;
+                CAPTURE(expected);
+
+                BuiltTable table = row.build();
+
+                CHECK(table.Names == names);
+                CHECK(table.Values == values);
+                CHECK(table.Expected == expected);
+            }
         }
 
         TEST_CASE("FindsWhatAFileCannotReadInAType")
         {
-            FindsWhatAFileCannotReadInAType<Pace>(std::nullopt);
-            FindsWhatAFileCannotReadInAType<Mask>(
-                "The enumeration Mask carries the Flags attribute, whose values are meant to be combined, and an enumeration attribute holds one member's name, so a file could not combine them.");
-            FindsWhatAFileCannotReadInAType<Empty>(
-                "The enumeration Empty has no members, so an enumeration attribute has no name to hold.");
-            FindsWhatAFileCannotReadInAType<Twins>(
-                "The enumeration Twins has the members Fast and FAST, whose names differ only in casing, so a file could not tell them apart.");
+            struct Row
+            {
+                BuiltTable (*build)();
+                std::optional<std::string> problem;
+            };
+
+            const Row rows[] = {
+                {&Build<Pace>, std::nullopt},
+                {&Build<Mask>,
+                 "The enumeration Mask carries the Flags attribute, whose values are meant to be combined, and an enumeration attribute holds one member's name, so a file could not combine them."},
+                {&Build<Empty>, "The enumeration Empty has no members, so an enumeration attribute has no name to hold."},
+                {&Build<Twins>,
+                 "The enumeration Twins has the members Fast and FAST, whose names differ only in casing, so a file could not tell them apart."},
+            };
+
+            for (const Row& row : rows)
+            {
+                const std::optional<std::string>& problem = row.problem;
+
+                BuiltTable table = row.build();
+
+                CHECK(table.Problem == problem);
+            }
         }
     }
 }

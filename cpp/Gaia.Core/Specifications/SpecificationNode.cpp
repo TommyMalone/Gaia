@@ -642,8 +642,11 @@ namespace Gaia::Core::Specifications
 
     bool SpecificationNode::IsTypeName(std::string_view name)
     {
+        // Port only: the Type's name is registered before the name asked about, as the C# static field is before any
+        // member of the class runs, so that AiStringTable keeps the casing Type.
+        const AiString typeAttribute = TypeAttribute();
         AiString identity = name;
-        return identity == TypeAttribute();
+        return identity == typeAttribute;
     }
 
     std::optional<std::string> SpecificationNode::NameProblem(std::string_view name)
