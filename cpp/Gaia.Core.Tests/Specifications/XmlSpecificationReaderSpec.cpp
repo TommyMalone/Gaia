@@ -48,11 +48,11 @@ namespace Gaia::Core::Tests::Specifications
             AiString actionType = "Pause";
 
             CHECK(wasRead == true);
-            CHECK(root->GetName() == optionName);
-            CHECK(root->GetType() == optionType);
-            CHECK(root->GetChildren().size() == 2u);
-            CHECK(root->GetChildren()[0]->GetType() == regionType);
-            CHECK(root->GetChildren()[1]->GetType() == actionType);
+            CHECK((root != nullptr && root->GetName() == optionName));
+            CHECK((root != nullptr && root->GetType() == optionType));
+            CHECK((root != nullptr && root->GetChildren().size() == 2u));
+            CHECK((root != nullptr && root->GetChildren().size() > 0 && root->GetChildren()[0]->GetType() == regionType));
+            CHECK((root != nullptr && root->GetChildren().size() > 1 && root->GetChildren()[1]->GetType() == actionType));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "SeparatesTheTypeFromTheOtherAttributes")
@@ -60,6 +60,8 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(Snippet, SourceName, root);
 
+            REQUIRE(root != nullptr);
+            REQUIRE(root->GetChildren().size() > 0);
             SpecificationNode& region = *root->GetChildren()[0];
 
             std::string type;
@@ -74,9 +76,10 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(Snippet, SourceName, root);
 
-            CHECK_MESSAGE(root->GetChildren().size() == 2u, "the comment is not a child");
-            CHECK(root->GetChildren()[0]->GetLeadingComments() == StringList{" The marketplace kill zone. "});
-            CHECK(root->GetChildren()[1]->GetLeadingComments().empty());
+            CHECK_MESSAGE((root != nullptr && root->GetChildren().size() == 2u), "the comment is not a child");
+            CHECK((root != nullptr && root->GetChildren().size() > 0 &&
+                   root->GetChildren()[0]->GetLeadingComments() == StringList{" The marketplace kill zone. "}));
+            CHECK((root != nullptr && root->GetChildren().size() > 1 && root->GetChildren()[1]->GetLeadingComments().empty()));
             CHECK_MESSAGE(_logSink->GetEntries().empty(), "the comment is not stray text");
         }
 
@@ -91,8 +94,9 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(snippet, SourceName, root);
 
-            CHECK(root->GetChildren()[0]->GetLeadingComments() ==
-                  StringList{" Waits out the cooldown. ", " Two seconds suits the guard. "});
+            CHECK((root != nullptr && root->GetChildren().size() > 0 &&
+                   root->GetChildren()[0]->GetLeadingComments() ==
+                       StringList{" Waits out the cooldown. ", " Two seconds suits the guard. "}));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "AttachesATrailingCommentToItsContainingElement")
@@ -105,8 +109,8 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(snippet, SourceName, root);
 
-            CHECK(root->GetTrailingComments() == StringList{" More actions land here. "});
-            CHECK(root->GetChildren()[0]->GetLeadingComments().empty());
+            CHECK((root != nullptr && root->GetTrailingComments() == StringList{" More actions land here. "}));
+            CHECK((root != nullptr && root->GetChildren().size() > 0 && root->GetChildren()[0]->GetLeadingComments().empty()));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "AttachesACommentAboveTheRootToTheRoot")
@@ -117,7 +121,7 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(snippet, SourceName, root);
 
-            CHECK(root->GetLeadingComments() == StringList{" The guard's whole brain. "});
+            CHECK((root != nullptr && root->GetLeadingComments() == StringList{" The guard's whole brain. "}));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "WarnsAboutACommentAfterTheRootElement")
@@ -129,7 +133,7 @@ namespace Gaia::Core::Tests::Specifications
             bool wasRead = _reader->TryRead(snippet, SourceName, root);
 
             CHECK_MESSAGE(wasRead == true, "a lost comment does not fail the read");
-            CHECK(root->GetLeadingComments().empty());
+            CHECK((root != nullptr && root->GetLeadingComments().empty()));
             CHECK(_logSink->GetEntries() ==
                   StringList{
                       "Warning test.xml Line 2, the comment after the root element is not kept",
@@ -141,8 +145,8 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(Snippet, SourceName, root);
 
-            CHECK(root->GetLineNumber() == 1);
-            CHECK(root->GetChildren()[0]->GetLineNumber() == 3);
+            CHECK((root != nullptr && root->GetLineNumber() == 1));
+            CHECK((root != nullptr && root->GetChildren().size() > 0 && root->GetChildren()[0]->GetLineNumber() == 3));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "ReportsAMalformedDocumentAndYieldsNoTree")
@@ -227,8 +231,9 @@ namespace Gaia::Core::Tests::Specifications
 
             AiString circleType = "Circle";
 
-            CHECK(root->GetType() == circleType);
-            CHECK_MESSAGE((root->GetAttributeSpellings() == StringList{"Radius"}), "the discriminator is not an attribute");
+            CHECK((root != nullptr && root->GetType() == circleType));
+            CHECK_MESSAGE((root != nullptr && root->GetAttributeSpellings() == StringList{"Radius"}),
+                          "the discriminator is not an attribute");
             CHECK(_logSink->GetEntries().empty());
         }
 
@@ -237,9 +242,9 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead("<rEGION Type=\"cIRCLE\" rADIUS=\"4\"/>", SourceName, root);
 
-            CHECK(root->GetNameSpelling() == "rEGION");
-            CHECK(root->GetTypeSpelling() == "cIRCLE");
-            CHECK(root->GetAttributeSpellings() == StringList{"rADIUS"});
+            CHECK((root != nullptr && root->GetNameSpelling() == "rEGION"));
+            CHECK((root != nullptr && root->GetTypeSpelling() == "cIRCLE"));
+            CHECK((root != nullptr && root->GetAttributeSpellings() == StringList{"rADIUS"}));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "GivesEachParsedChildItsParent")
@@ -247,9 +252,9 @@ namespace Gaia::Core::Tests::Specifications
             std::shared_ptr<SpecificationNode> root;
             _reader->TryRead(Snippet, SourceName, root);
 
-            CHECK(root->GetParent() == nullptr);
-            CHECK(root->GetChildren()[0]->GetParent() == root.get());
-            CHECK(root->GetChildren()[1]->GetParent() == root.get());
+            CHECK((root != nullptr && root->GetParent() == nullptr));
+            CHECK((root != nullptr && root->GetChildren().size() > 0 && root->GetChildren()[0]->GetParent() == root.get()));
+            CHECK((root != nullptr && root->GetChildren().size() > 1 && root->GetChildren()[1]->GetParent() == root.get()));
         }
 
         TEST_CASE_FIXTURE(XmlSpecificationReaderSpec, "RefusesAnElementThatCarriesOneNameInTwoSpellings")
@@ -389,8 +394,8 @@ namespace Gaia::Core::Tests::Specifications
             bool wasRead = _reader->TryRead("<XMLNS Xmlns=\"urn:x\"/>", SourceName, root);
 
             CHECK(wasRead == true);
-            CHECK(root->GetNameSpelling() == "XMLNS");
-            CHECK(root->GetAttributeSpellings() == StringList{"Xmlns"});
+            CHECK((root != nullptr && root->GetNameSpelling() == "XMLNS"));
+            CHECK((root != nullptr && root->GetAttributeSpellings() == StringList{"Xmlns"}));
             CHECK(_logSink->GetEntries().empty());
         }
 

@@ -142,8 +142,12 @@ The rows the full port added, from each slice's notes, grouped by file: the libr
 | Spatial/Transform | `Identity` | (summary only) | Adds remarks "Port: reached through a function holding it as a local static, since its directions come from Rotation's members, which cannot run before any code does." | Records why a C# field is a function. |
 | Specifications/EnumerationTable | `JoinNames` comment | "Stryker disable once Arithmetic : a mutant of text joined with + does not compile" | "In the C#, a Stryker directive stands here, turning off a mutant of text joined with +, which does not compile. Stryker does not run on the C++." | The directive is for the C# mutation tester, as in the pilot's `DataStoreBase.ReportAnyTypeMismatch`. |
 | Specifications/SpecificationNode | class remarks | (no text) | A `<para>` beginning "Port:", on the `std::shared_ptr` ownership of a tree. | Says how the port holds a tree. |
+| Specifications/SpecificationNode | class remarks, first paragraph | "Each member that changes the node throws rather than hold what `<see cref="XmlSpecificationWriter" />` could not write and the reader give back" | "Each member that changes the node asserts and leaves the node unchanged rather than hold what ..." | No member throws in C++. |
+| Specifications/SpecificationNode | `GetParent` remarks | "Set by AddChild, InsertChild and RemoveChild and by no other member, so a node has one parent at most." | Adds "Port: the destructor of a parent also sets it, to null, in each child still held elsewhere, so a node whose parent was freed reports null and can be added under another parent, where the C# parent lives on and the node is refused." | The port-only destructor sets it too. |
+| Specifications/SpecificationNode | `RemoveChild` | (no remarks) | "Port: the node lets go of its std::shared_ptr to the child, so a child that nothing else holds is freed before this returns. A caller that means to put it back holds a std::shared_ptr to it first, from `GetChildren`, rather than a reference reached through `GetParent`." | Says what the shared ownership means for a removed child. |
+| Specifications/SpecificationNode | `TextProblem` | (no remarks) | "Port: bytes that are not well formed UTF-8, the C++ form of a lone surrogate, are named as bytes rather than as a character, when no character XML cannot carry stands before them." | The returns text names a character, which the port-only check cannot. |
 | Specifications/XmlSpecificationReader | class summary | "the one place in the assembly that reads a concrete format" | "the one place in the library that reads a concrete format" | The C++ has no assembly. |
-| Specifications/XmlSpecificationReader | class remarks | (no text) | A last `<para>` beginning "Port:", on UTF-8 text, pugixml and the line .NET names. | Says how the port reads the text. |
+| Specifications/XmlSpecificationReader | class remarks | (no text) | A last `<para>` beginning "Port:", on UTF-8 text with no byte order mark and bytes that are not UTF-8, pugixml, the line .NET names, and one reader serving one thread at a time. | Says how the port reads the text. |
 | Specifications/XmlSpecificationReader | constructor | (no remarks) | "Port: the game owns the sink, and keeps it alive for as long as the reader or a node it built may report." | The ownership sentence the brief asks for. |
 | Specifications/XmlSpecificationWriter | `Write(root, lineByNode)` | (no remarks) | "Port: the map is keyed by each node's address, which stays the node's for as long as the tree holds it." | The C# dictionary is keyed by reference. |
 | Targets/ByNameTarget | `SetDataStore` | (none) | Repeats the summary and adds "Port: the game owns the store, and keeps it alive for as long as the target searches it." | Ownership rule. |
@@ -207,6 +211,8 @@ The rows the full port added, from each slice's notes, grouped by file: the libr
 | HostSpecs GameDefinedConsiderationHostSpec | `HostStepAction` constructor | (no remarks) | Adds "Port: the host owns the list, and keeps it alive longer than the action." | Ownership rule, as on `HostRecordAction`'s constructors. |
 | HostSpecs GeometryHostSpec | `HostRegionConsideration.Region` setter | (no remarks) | Adds "Port: the consideration owns the region, and frees the one it held before." | Ownership rule: a setter's ownership sentence follows its summary as a Port remark. |
 | HostSpecs HostRecordAction | both constructors | (no remarks) | Adds "Port: the host owns the list, and keeps it alive longer than the action." | Ownership rule. |
+| HostSpecs SpecificationNodeHostSpec | class summary | "Proves that code outside the assembly can build ..." | "Proves that code outside the library can build ..." | C++ has no assemblies. |
+| HostSpecs SpecificationNodeHostSpec | `Stance` summary | "A game's own enumeration, public in the game's assembly as a host's types are." | "A game's own enumeration, public in the game's own code as a host's types are." | C++ has no assemblies. |
 
 ## Exception tags
 
@@ -237,3 +243,18 @@ Each keeps its words. Its `cref` names `GAIA_ASSERT` in place of the exception, 
 | Services/Diagnostics/MonitorSettings | `RefuseNegative` | `ArgumentOutOfRangeException` |
 | Spatial/Plane | `Plane(Vector3, float)` | `ArgumentException` |
 | Specifications/EnumerationTable | `Readable` | `ArgumentException` |
+| Specifications/SpecificationNode | `SpecificationNode(name, type)` | `ArgumentException` |
+| Specifications/SpecificationNode | `SpecificationNode(name, type, sourceDocumentName, lineNumber, logSink)` | `ArgumentException` |
+| Specifications/SpecificationNode | `AddChild` | `ArgumentException` |
+| Specifications/SpecificationNode | `InsertChild`: "The index is below 0 or above the number of children." | `ArgumentOutOfRangeException` |
+| Specifications/SpecificationNode | `InsertChild`: "The child already has a Parent, ..." | `ArgumentException` |
+| Specifications/SpecificationNode | `SetAttribute` | `ArgumentException` |
+| Specifications/SpecificationNode | `InsertAttribute`: "The index is below 0 or above the number of attributes." | `ArgumentOutOfRangeException` |
+| Specifications/SpecificationNode | `InsertAttribute`: "The name is one the constructor refuses, ..." | `ArgumentException` |
+| Specifications/SpecificationNode | `AddLeadingComment` | `ArgumentException` |
+| Specifications/SpecificationNode | `AddTrailingComment` | `ArgumentException` |
+| Specifications/SpecificationNode | `TryGetEnumeration<TEnum>` | `ArgumentException` |
+| Specifications/SpecificationNode | `ReadEnumeration<TEnum>` | `ArgumentException` |
+| Specifications/SpecificationNode | `RequireAttributeName` | `ArgumentException` |
+| Specifications/SpecificationNode | `RequireValue` | `ArgumentException` |
+| Specifications/SpecificationNode | `RequireComment` | `ArgumentException` |

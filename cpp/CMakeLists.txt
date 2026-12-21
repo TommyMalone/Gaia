@@ -31,20 +31,25 @@ function(gaia_set_flags target)
     endif ()
 endfunction()
 
-# pugixml, the XML parser XmlSpecificationReader and XmlSpecificationWriter stand on, vendored under third_party with its
-# license. It is its own target with its own warning settings, built without exceptions, and only those two source
-# files include it, so it can be swapped by changing them.
-add_library(pugixml STATIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml/pugixml.cpp")
-target_include_directories(pugixml SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml")
-target_compile_definitions(pugixml PUBLIC PUGIXML_NO_EXCEPTIONS)
-if (MSVC)
-    target_compile_options(pugixml PRIVATE /W3 /fp:precise /utf-8)
-else ()
-    target_compile_options(pugixml PRIVATE -w -ffp-contract=off -fno-fast-math)
-endif ()
-if (GAIA_SANITIZE AND NOT MSVC)
-    target_compile_options(pugixml PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-endif ()
+# pugixml, the XML parser XmlSpecificationReader stands on, vendored under third_party with its license. It is its own
+# target with its own warning settings, built without its exceptions and without XPath, which nothing uses, and only
+# that source file includes it, so it can be swapped by changing it.
+function(gaia_add_pugixml target)
+    add_library(${target} STATIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml/pugixml.cpp")
+    target_include_directories(${target} SYSTEM PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/third_party/pugixml")
+    target_compile_definitions(${target} PUBLIC PUGIXML_NO_EXCEPTIONS PUGIXML_NO_XPATH)
+    if (MSVC)
+        target_compile_options(${target} PRIVATE /W3 /fp:precise /utf-8)
+    else ()
+        target_compile_options(${target} PRIVATE -w -ffp-contract=off -fno-fast-math)
+    endif ()
+    if (GAIA_SANITIZE AND NOT MSVC)
+        target_compile_options(${target} PRIVATE -fsanitize=address,undefined -fno-sanitize-recover=all
+                -fno-omit-frame-pointer)
+    endif ()
+endfunction()
+
+gaia_add_pugixml(pugixml)
 
 add_library(GaiaCore STATIC ${GAIA_CORE_SOURCES})
 target_include_directories(GaiaCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core")
@@ -57,11 +62,13 @@ endif ()
 gaia_set_flags(GaiaCore)
 
 if (GAIA_NO_EXCEPTIONS_CHECK AND NOT MSVC)
-    # The library alone, with exceptions and RTTI off, as Unreal builds its modules. It is built to prove it compiles
-    # that way and is linked into nothing.
+    # The library alone, with exceptions and RTTI off, as Unreal builds its modules, over a pugixml built the same way.
+    # It is built to prove it compiles that way and is linked into nothing.
+    gaia_add_pugixml(pugixmlNoExceptions)
+    target_compile_options(pugixmlNoExceptions PRIVATE -fno-exceptions -fno-rtti)
     add_library(GaiaCoreNoExceptions STATIC ${GAIA_CORE_SOURCES})
     target_include_directories(GaiaCoreNoExceptions PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Gaia.Core")
-    target_link_libraries(GaiaCoreNoExceptions PRIVATE pugixml)
+    target_link_libraries(GaiaCoreNoExceptions PRIVATE pugixmlNoExceptions)
     gaia_set_flags(GaiaCoreNoExceptions)
     target_compile_options(GaiaCoreNoExceptions PRIVATE -fno-exceptions -fno-rtti)
 endif ()

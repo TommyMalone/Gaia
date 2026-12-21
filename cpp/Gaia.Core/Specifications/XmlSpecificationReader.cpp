@@ -6,9 +6,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "Porting/Invariant.h"
@@ -55,6 +57,9 @@ namespace Gaia::Core::Specifications
         constexpr std::string_view XmlnsNamespaceName = "http://www.w3.org/2000/xmlns/";
         constexpr std::size_t NoOffset = std::string_view::npos;
 
+        // XDocument.Parse's reader settings refuse a document once the characters read from entities pass this.
+        constexpr std::uint64_t MaxCharactersFromEntities = 10000000;
+
         constexpr unsigned int ParseOptions = pugi::parse_cdata | pugi::parse_escapes | pugi::parse_wconv_attribute |
                                               pugi::parse_eol | pugi::parse_comments | pugi::parse_pi |
                                               pugi::parse_declaration | pugi::parse_doctype | pugi::parse_fragment;
@@ -66,14 +71,27 @@ namespace Gaia::Core::Specifications
             /// <summary>Keeps the error when .NET would meet it before any kept so far.</summary>
             /// <param name="order">Where in the text the parser meets the error.</param>
             /// <param name="offset">Where in the text the parser reports the error, which gives its line.</param>
-            void Add(std::size_t order, std::size_t offset, std::string_view description)
+            /// <param name="extraLines">Lines .NET counts past the offset's own, in an entity's replacement text.</param>
+            void Add(std::size_t order, std::size_t offset, std::string_view description, int extraLines = 0)
             {
                 if (!_hasError || order < _order)
                 {
                     _hasError = true;
                     _order = order;
                     _offset = offset;
+                    _extraLines = extraLines;
+                    _hasLine = true;
                     _description = description;
+                }
+            }
+
+            /// <summary>Keeps an error .NET reports with no line, when .NET would meet it before any kept so far.</summary>
+            void AddWithoutLine(std::size_t order, std::string_view description)
+            {
+                if (!_hasError || order < _order)
+                {
+                    Add(order, order, description);
+                    _hasLine = false;
                 }
             }
 
@@ -87,9 +105,19 @@ namespace Gaia::Core::Specifications
                 return _hasError;
             }
 
+            bool HasLine() const
+            {
+                return _hasLine;
+            }
+
             std::size_t GetOffset() const
             {
                 return _offset;
+            }
+
+            int GetExtraLines() const
+            {
+                return _extraLines;
             }
 
             const std::string& GetDescription() const
@@ -99,8 +127,10 @@ namespace Gaia::Core::Specifications
 
         private:
             bool _hasError = false;
+            bool _hasLine = false;
             std::size_t _order = 0;
             std::size_t _offset = 0;
+            int _extraLines = 0;
             std::string _description;
         };
 
@@ -143,6 +173,33 @@ namespace Gaia::Core::Specifications
             return codePoint;
         }
 
+        /// <summary>Appends the UTF-8 encoding of a code point.</summary>
+        void AppendUtf8(std::string& text, std::uint32_t codePoint)
+        {
+            if (codePoint < 0x80)
+            {
+                text.push_back(static_cast<char>(codePoint));
+            }
+            else if (codePoint < 0x800)
+            {
+                text.push_back(static_cast<char>(0xC0 | (codePoint >> 6)));
+                text.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            }
+            else if (codePoint < 0x10000)
+            {
+                text.push_back(static_cast<char>(0xE0 | (codePoint >> 12)));
+                text.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));
+                text.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            }
+            else
+            {
+                text.push_back(static_cast<char>(0xF0 | (codePoint >> 18)));
+                text.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3F)));
+                text.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3F)));
+                text.push_back(static_cast<char>(0x80 | (codePoint & 0x3F)));
+            }
+        }
+
         /// <summary>
         ///     The offset of the first character no XML document can hold: a byte that is not part of well formed UTF-8, a
         ///     control character other than tab, line feed and carriage return, a surrogate, U+FFFE or U+FFFF. The text's
@@ -170,7 +227,7 @@ namespace Gaia::Core::Specifications
 
         /// <summary>
         ///     The names .NET's parser reads: with no colon, qualified by one prefix, or a plain XML name. A document type
-        ///     reads a qualified name that may also start with a colon.
+        ///     reads a qualified name in which a colon may also start the prefix or the local name.
         /// </summary>
         enum class NameRule
         {
@@ -200,7 +257,7 @@ namespace Gaia::Core::Specifications
                 std::size_t length = 0;
                 std::uint32_t codePoint = DecodeAt(name, offset, length);
 
-                if (codePoint == ':' && (rule == NameRule::Plain || (rule == NameRule::DtdQualified && offset == 0)))
+                if (codePoint == ':' && (rule == NameRule::Plain || (rule == NameRule::DtdQualified && atStart)))
                 {
                     atStart = false;
                     offset += length;
@@ -299,6 +356,7 @@ namespace Gaia::Core::Specifications
             std::size_t ValueStart = 0;
             std::size_t ValueEnd = 0;
             bool IsExternal = false;
+            bool IsUnparsed = false;
         };
 
         /// <summary>
@@ -391,6 +449,10 @@ namespace Gaia::Core::Specifications
             return nullptr;
         }
 
+        // Defined below, beside the other places .NET names for what pugixml refused.
+        std::size_t OffsetOfUnclosedEnd(std::string_view text, std::size_t start, char marker, std::size_t leastLeft);
+        std::size_t OffsetOfOpenStartTag(std::string_view text, std::size_t tagStart, std::size_t failure);
+
         /// <summary>
         ///     The offset of the opening marker of the document type whose name pugixml found at the given offset, past the
         ///     white space after the marker.
@@ -427,12 +489,15 @@ namespace Gaia::Core::Specifications
             {
                 _position += std::strlen("<!DOCTYPE");
 
-                if (RequireWhiteSpace() && ReadName(NameRule::DtdQualified) && ReadAfterName())
+                if (!RequireWhiteSpace())
                 {
-                    return NoOffset;
+                    return _error;
                 }
 
-                return _error;
+                _isBeforeName = true;
+                bool isNameRead = ReadName(NameRule::DtdQualified);
+                _isBeforeName = false;
+                return isNameRead && ReadAfterName() ? NoOffset : _error;
             }
 
             const std::vector<EntityDeclaration>& GetEntities() const
@@ -449,7 +514,10 @@ namespace Gaia::Core::Specifications
         private:
             bool Fail(std::size_t offset)
             {
-                _error = (std::min)(offset, _text.size());
+                // A carriage return the text ends on is not counted when the text ends inside a document type, unless it
+                // ends before the document type's name.
+                bool endsOnReturn = !_text.empty() && _text.back() == '\r' && !_isBeforeName;
+                _error = offset >= _text.size() && endsOnReturn ? _text.size() - 1 : (std::min)(offset, _text.size());
                 return false;
             }
 
@@ -619,8 +687,8 @@ namespace Gaia::Core::Specifications
 
             /// <summary>
             ///     Reads a system identifier, which may not name a fragment, or a public identifier, made of the characters XML
-            ///     allows in one, and a system identifier, which a notation may leave out. .NET takes the system identifier
-            ///     after a public one with no white space between them, and lets it name a fragment.
+            ///     allows in one, white space, and a system identifier, which a notation may leave out. .NET lets the system
+            ///     identifier after a public one name a fragment.
             /// </summary>
             bool ReadExternalId(bool allowsPublicAlone)
             {
@@ -657,7 +725,7 @@ namespace Gaia::Core::Specifications
                     }
 
                     std::size_t afterPublic = _position;
-                    SkipWhiteSpace();
+                    bool hasWhiteSpace = SkipWhiteSpace();
 
                     // A notation may give a public identifier alone.
                     if (allowsPublicAlone && !IsAt('"') && !IsAt('\''))
@@ -666,7 +734,7 @@ namespace Gaia::Core::Specifications
                         return true;
                     }
 
-                    return ReadLiteral();
+                    return (hasWhiteSpace || Fail(_position)) && ReadLiteral();
                 }
 
                 return Fail(_position);
@@ -691,9 +759,10 @@ namespace Gaia::Core::Specifications
                 {
                     SkipWhiteSpace();
 
+                    // The value of a parameter entity, read as declarations, ends where the value does.
                     if (AtEnd())
                     {
-                        return Fail(_text.size());
+                        return _isParameterEntityValue || Fail(_text.size());
                     }
 
                     if (IsAt(']'))
@@ -759,7 +828,7 @@ namespace Gaia::Core::Specifications
 
                 if (end == std::string_view::npos)
                 {
-                    return Fail(_text.size());
+                    return Fail(OffsetOfUnclosedEnd(_text, start, '-', 3));
                 }
 
                 if (end > start && _text[end - 1] == '-')
@@ -834,6 +903,15 @@ namespace Gaia::Core::Specifications
 
                 if (IsAt('"') || IsAt('\''))
                 {
+                    // .NET reads the value a character at a time, so a reference refused in a value the text never
+                    // closes is refused first.
+                    std::size_t close = _text.find(_text[_position], _position + 1);
+
+                    if (close == std::string_view::npos && !CheckEntityValue(_position + 1, _text.size()))
+                    {
+                        return false;
+                    }
+
                     if (!ReadLiteral(&entity.ValueStart, &entity.ValueEnd) ||
                         !CheckEntityValue(entity.ValueStart, entity.ValueEnd))
                     {
@@ -858,6 +936,8 @@ namespace Gaia::Core::Specifications
                         {
                             return false;
                         }
+
+                        entity.IsUnparsed = true;
                     }
                     else
                     {
@@ -904,7 +984,32 @@ namespace Gaia::Core::Specifications
                     first++;
                 }
 
-                return first == entity->ValueEnd || _text[first] == '<' || Fail(first);
+                if (first != entity->ValueEnd && _text[first] != '<')
+                {
+                    return Fail(first);
+                }
+
+                // .NET reads the value as declarations, so the general entities it declares may be referenced. One left
+                // unfinished where the value ends runs on into the internal subset, which is refused where the reference
+                // ends.
+                DocumentTypeChecker declarations(_text.substr(0, entity->ValueEnd), first);
+                declarations._isParameterEntityValue = true;
+                declarations._entities = _entities;
+                declarations._parameterEntities = _parameterEntities;
+
+                if (!declarations.ReadInternalSubset())
+                {
+                    return Fail(declarations._error >= entity->ValueEnd ? _position : declarations._error);
+                }
+
+                if (!declarations.AtEnd())
+                {
+                    return Fail(declarations._position);
+                }
+
+                _entities = std::move(declarations._entities);
+                _parameterEntities = std::move(declarations._parameterEntities);
+                return true;
             }
 
             /// <summary>
@@ -1235,6 +1340,8 @@ namespace Gaia::Core::Specifications
             std::size_t _position;
             std::size_t _error = NoOffset;
             std::size_t _lastProcessingInstruction = NoOffset;
+            bool _isParameterEntityValue = false;
+            bool _isBeforeName = false;
             std::vector<EntityDeclaration> _entities;
             std::vector<EntityDeclaration> _parameterEntities;
         };
@@ -1412,9 +1519,14 @@ namespace Gaia::Core::Specifications
                 return static_cast<std::size_t>(pointer - _buffer);
             }
 
+            /// <summary>
+            ///     Whether pugixml keeps the value in the parse buffer. std::less orders pointers into different objects,
+            ///     which the built-in comparisons leave unspecified.
+            /// </summary>
             bool IsInText(const char* pointer) const
             {
-                return pointer >= _buffer && pointer <= _buffer + _text.size();
+                std::less<const char*> isBefore;
+                return !isBefore(pointer, _buffer) && !isBefore(_buffer + _text.size(), pointer);
             }
 
             /// <summary>
@@ -1486,15 +1598,29 @@ namespace Gaia::Core::Specifications
                 }
 
                 _entities = checker.GetEntities();
+
+                // The first declaration of a name is the one that holds.
+                for (std::size_t index = _entities.size(); index > 0; index--)
+                {
+                    _entityIndices[_entities[index - 1].Name] = index - 1;
+                }
+
+                _replacements.assign(_entities.size(), std::nullopt);
+                _expandedInAttribute.assign(_entities.size(), std::nullopt);
+                _expandedInContent.assign(_entities.size(), std::nullopt);
             }
 
             /// <summary>
             ///     Refuses the first reference between the offsets that is not well formed, names no entity, or names one
-            ///     whose value .NET's parser refuses where the reference stands. A value is refused at its own offset.
+            ///     whose replacement text .NET's parser refuses where the reference stands. A value is refused at the
+            ///     offset in it .NET names. Refuses the reference at which the characters read from entities pass
+            ///     .NET's MaxCharactersFromEntities, which .NET reports with no line.
             /// </summary>
-            void CheckReferences(std::size_t start, std::size_t end, bool isInAttribute)
+            /// <param name="enclosing">The element the text stands in, whose elements an end tag in an entity may close.</param>
+            void CheckReferences(std::size_t start, std::size_t end, bool isInAttribute, pugi::xml_node enclosing)
             {
-                for (std::size_t index = start; index < end; index++)
+                // Once a reference is refused or the limit passed, nothing after it in the text can be reported first.
+                for (std::size_t index = start; index < end && !_isExpansionStopped; index++)
                 {
                     if (_text[index] != '&')
                     {
@@ -1503,22 +1629,79 @@ namespace Gaia::Core::Specifications
 
                     std::string_view name;
                     std::size_t after = ReadReference(_text, index, end, name);
-                    const EntityDeclaration* entity = name.empty() ? nullptr : FindEntity(_entities, name);
+
+                    // A predefined entity keeps its meaning whatever the document type declares.
+                    const EntityDeclaration* entity =
+                        name.empty() || IsPredefinedEntity(name) ? nullptr : FindDeclaredEntity(name);
 
                     if (after == NoOffset || (!name.empty() && !IsPredefinedEntity(name) && entity == nullptr) ||
                         (entity != nullptr && entity->IsExternal && isInAttribute))
                     {
                         _error.Add(index + 1, "Reference to an undeclared entity or an invalid character");
+                        _isExpansionStopped = true;
+                        return;
+                    }
+
+                    if (entity != nullptr && entity->IsUnparsed)
+                    {
+                        _error.Add(index + 1, "Reference to an unparsed entity");
+                        _isExpansionStopped = true;
                         return;
                     }
 
                     if (entity != nullptr && !entity->IsExternal)
                     {
-                        std::size_t refused = RefusedInEntityValue(*entity, isInAttribute);
+                        std::vector<const EntityDeclaration*> expanding;
+                        std::vector<std::string_view> openElements;
 
-                        if (refused != NoOffset)
+                        for (pugi::xml_node element = enclosing; element.type() == pugi::node_element;
+                             element = element.parent())
                         {
-                            _error.Add(index, refused, "Entity value not allowed where it is referenced");
+                            openElements.insert(openElements.begin(), element.name());
+                        }
+
+                        std::vector<std::string_view> openBefore = openElements;
+                        EntityExpansion expansion = Expand(*entity, isInAttribute, openElements, expanding);
+
+                        // A replacement text .NET let end at another depth than it started at leaves open elements
+                        // the next end tag in the text does not close, and that end tag is refused at its name.
+                        if (expansion.Refused == NoOffset && openElements != openBefore &&
+                            _charactersFromEntities + expansion.Characters <= MaxCharactersFromEntities)
+                        {
+                            std::size_t nextEndTag = _text.find("</", after);
+                            std::size_t nameEnd = nextEndTag == std::string_view::npos
+                                                      ? NoOffset
+                                                      : _text.find_first_of(" \t\r\n>", nextEndTag + 2);
+                            std::string_view endName =
+                                nextEndTag == std::string_view::npos
+                                    ? std::string_view()
+                                    : _text.substr(nextEndTag + 2, (std::min)(nameEnd, _text.size()) - nextEndTag - 2);
+
+                            if (openElements.empty() || endName != openElements.back())
+                            {
+                                _error.Add(nextEndTag == std::string_view::npos ? _text.size() : nextEndTag + 2,
+                                           "Start and end tags do not match after an entity's replacement text");
+                                _isExpansionStopped = true;
+                                return;
+                            }
+                        }
+
+                        if (expansion.Refused != NoOffset && _charactersFromEntities + expansion.Characters <=
+                                                                 MaxCharactersFromEntities)
+                        {
+                            _error.Add(index, expansion.Refused, "Entity value not allowed where it is referenced",
+                                       expansion.RefusedLines);
+                            _isExpansionStopped = true;
+                            return;
+                        }
+
+                        _charactersFromEntities += expansion.Characters;
+
+                        if (_charactersFromEntities > MaxCharactersFromEntities)
+                        {
+                            _error.AddWithoutLine(
+                                index, "The input document has exceeded a limit set by MaxCharactersFromEntities.");
+                            _isExpansionStopped = true;
                             return;
                         }
                     }
@@ -1528,82 +1711,427 @@ namespace Gaia::Core::Specifications
             }
 
             /// <summary>
-            ///     The offset of what in an entity's value its reference cannot carry: a less-than sign in an attribute, and in
-            ///     content markup that is not the start of an element, an end tag, a comment, a section or a processing
-            ///     instruction other than an XML declaration, as well as a reference in the value to an entity that is not
-            ///     declared, or that is being expanded already. NoOffset when there is none.
+            ///     What reading an entity's replacement text where it is referenced comes to: where .NET names what in it, or
+            ///     in an entity it names, the reference cannot carry, as the offset its entity's value starts at and the line
+            ///     breaks of the replacement text before it, since .NET counts the lines of the replacement text; NoOffset
+            ///     when there is none; and the UTF-16 code units .NET counts against MaxCharactersFromEntities before it
+            ///     meets that, the whole expansion when there is none.
             /// </summary>
-            std::size_t RefusedInEntityValue(const EntityDeclaration& entity, bool isInAttribute,
-                                             std::vector<const EntityDeclaration*> expanding = {}) const
+            struct EntityExpansion
             {
-                expanding.push_back(&entity);
+                std::size_t Refused = NoOffset;
+                int RefusedLines = 0;
+                std::uint64_t Characters = 0;
+                std::size_t LeastDepth = 0;
+            };
+
+            /// <summary>
+            ///     A replacement text read with nothing refused and no element closed that was open before it: its UTF-16
+            ///     code units with those of every entity it names, and the elements it leaves open.
+            /// </summary>
+            struct Expanded
+            {
+                std::uint64_t Characters = 0;
+                std::vector<std::string_view> Opened;
+            };
+
+            /// <summary>
+            ///     An entity's replacement text: its literal value with each character reference replaced by the character
+            ///     and each line break read as a line feed, and its length in UTF-16 code units.
+            /// </summary>
+            struct ReplacementText
+            {
+                std::string Text;
+                std::uint64_t Units = 0;
+            };
+
+            const EntityDeclaration* FindDeclaredEntity(std::string_view name) const
+            {
+                auto found = _entityIndices.find(name);
+                return found == _entityIndices.end() ? nullptr : &_entities[found->second];
+            }
+
+            std::size_t IndexOf(const EntityDeclaration& entity) const
+            {
+                return static_cast<std::size_t>(&entity - _entities.data());
+            }
+
+            const ReplacementText& ReplacementOf(const EntityDeclaration& entity)
+            {
+                std::optional<ReplacementText>& held = _replacements[IndexOf(entity)];
+
+                if (held.has_value())
+                {
+                    return *held;
+                }
+
+                ReplacementText replacement;
 
                 for (std::size_t index = entity.ValueStart; index < entity.ValueEnd; index++)
                 {
-                    if (_text[index] == '&')
+                    std::string_view name;
+                    std::size_t after = _text[index] == '&' ? ReadReference(_text, index, entity.ValueEnd, name)
+                                                            : NoOffset;
+
+                    if (after != NoOffset && name.empty())
+                    {
+                        // CheckEntityValue has refused a value whose character reference names no character XML carries.
+                        std::size_t digits = index + 2;
+                        bool isHexadecimal = _text[digits] == 'x';
+                        std::uint32_t codePoint = 0;
+
+                        for (std::size_t digit = isHexadecimal ? digits + 1 : digits; digit < after - 1; digit++)
+                        {
+                            char character = _text[digit];
+                            std::uint32_t value = character <= '9'   ? static_cast<std::uint32_t>(character - '0')
+                                                  : character <= 'F' ? static_cast<std::uint32_t>(character - 'A' + 10)
+                                                                     : static_cast<std::uint32_t>(character - 'a' + 10);
+                            codePoint = codePoint * (isHexadecimal ? 16u : 10u) + value;
+                        }
+
+                        AppendUtf8(replacement.Text, codePoint);
+                        replacement.Units += codePoint > 0xFFFF ? 2 : 1;
+                        index = after - 1;
+                        continue;
+                    }
+
+                    unsigned char byte = static_cast<unsigned char>(_text[index]);
+
+                    if (byte == '\r')
+                    {
+                        replacement.Text.push_back('\n');
+                        replacement.Units++;
+
+                        if (index + 1 < entity.ValueEnd && _text[index + 1] == '\n')
+                        {
+                            index++;
+                        }
+
+                        continue;
+                    }
+
+                    replacement.Text.push_back(static_cast<char>(byte));
+                    replacement.Units += (byte & 0xC0) == 0x80 ? 0 : byte >= 0xF0 ? 2 : 1;
+                }
+
+                held = std::move(replacement);
+                return *held;
+            }
+
+            /// <summary>
+            ///     Reads an entity's replacement text where it is referenced, as .NET's parser does: in an attribute no
+            ///     less-than sign, and in content only well formed markup, with no CDATA closing marker outside a section
+            ///     and no XML declaration, where each end tag closes the element open before it and the text ends at the
+            ///     depth it started at, or is refused where it ends. An end tag for another element is refused at its name.
+            ///     Every entity it names is read in turn. A result with nothing refused holds wherever the entity is
+            ///     referenced, unless the text closed the element it stands in, and is kept, so each entity is read once.
+            /// </summary>
+            /// <param name="openElements">
+            ///     The elements open where the replacement text starts, the root first, which the text closes and opens
+            ///     elements in. When nothing is open the root is closed, and the text may hold only white space.
+            /// </param>
+            EntityExpansion Expand(const EntityDeclaration& entity, bool isInAttribute,
+                                   std::vector<std::string_view>& openElements,
+                                   std::vector<const EntityDeclaration*>& expanding)
+            {
+                std::optional<Expanded>& expanded =
+                    isInAttribute ? _expandedInAttribute[IndexOf(entity)] : _expandedInContent[IndexOf(entity)];
+
+                if (expanded.has_value())
+                {
+                    std::size_t depth = openElements.size();
+                    openElements.insert(openElements.end(), expanded->Opened.begin(), expanded->Opened.end());
+                    return EntityExpansion{NoOffset, 0, expanded->Characters, depth};
+                }
+
+                const ReplacementText& replacement = ReplacementOf(entity);
+                std::string_view text = replacement.Text;
+                EntityExpansion result{NoOffset, 0, replacement.Units, 0};
+                std::size_t startDepth = openElements.size();
+                std::size_t leastDepth = startDepth;
+
+                // .NET asks a replacement text to end at the depth it stood at when the last entity it named ended.
+                std::size_t expectedDepth = startDepth;
+                auto refuse = [&result, &entity, &text](std::size_t index)
+                {
+                    int lines = 0;
+
+                    for (std::size_t before = 0; before < index && before < text.size(); before++)
+                    {
+                        lines += text[before] == '\n' || (text[before] == '\r' &&
+                                                          (before + 1 >= text.size() || text[before + 1] != '\n'))
+                                     ? 1
+                                     : 0;
+                    }
+
+                    result.Refused = entity.ValueStart;
+                    result.RefusedLines = lines;
+                };
+
+                expanding.push_back(&entity);
+
+                for (std::size_t index = 0; index < text.size() && result.Refused == NoOffset; index++)
+                {
+                    // Once the text has closed the root, it may hold only white space, comments and processing
+                    // instructions.
+                    if (!isInAttribute && openElements.empty() && !IsXmlWhiteSpace(text[index]) &&
+                        !text.substr(index).starts_with("<?") && !text.substr(index).starts_with("<!--"))
+                    {
+                        refuse(index);
+                        break;
+                    }
+
+                    if (text[index] == '&')
                     {
                         std::string_view name;
-                        std::size_t after = ReadReference(_text, index, entity.ValueEnd, name);
+                        std::size_t after = ReadReference(text, index, text.size(), name);
 
-                        if (after == NoOffset || name.empty() || IsPredefinedEntity(name))
+                        if (after == NoOffset)
                         {
+                            refuse(index + 1);
+                            break;
+                        }
+
+                        if (name.empty() || IsPredefinedEntity(name))
+                        {
+                            index = after - 1;
                             continue;
                         }
 
-                        const EntityDeclaration* referenced = FindEntity(_entities, name);
+                        const EntityDeclaration* referenced = FindDeclaredEntity(name);
 
                         if (referenced == nullptr ||
                             std::find(expanding.begin(), expanding.end(), referenced) != expanding.end() ||
-                            (referenced->IsExternal && isInAttribute))
+                            (referenced->IsExternal && isInAttribute) || referenced->IsUnparsed)
                         {
-                            return index + 1;
+                            refuse(index + 1);
+                            break;
                         }
 
                         if (!referenced->IsExternal)
                         {
-                            std::size_t refused = RefusedInEntityValue(*referenced, isInAttribute, expanding);
-
-                            if (refused != NoOffset)
-                            {
-                                return refused;
-                            }
+                            EntityExpansion inner = Expand(*referenced, isInAttribute, openElements, expanding);
+                            leastDepth = (std::min)(leastDepth, inner.LeastDepth);
+                            expectedDepth = openElements.size();
+                            result.Characters = (std::min)(result.Characters + inner.Characters,
+                                                           MaxCharactersFromEntities + 1);
+                            result.Refused = inner.Refused;
+                            result.RefusedLines = inner.RefusedLines;
                         }
 
                         index = after - 1;
                         continue;
                     }
 
-                    if (!isInAttribute && _text.substr(index, 3) == "]]>" && index + 3 <= entity.ValueEnd)
+                    if (isInAttribute)
                     {
-                        return index;
+                        if (text[index] == '<')
+                        {
+                            refuse(index);
+                        }
+
+                        continue;
                     }
 
-                    if (_text[index] != '<')
+                    if (text.substr(index, 3) == "]]>")
+                    {
+                        refuse(index);
+                        break;
+                    }
+
+                    if (text[index] != '<')
                     {
                         continue;
                     }
 
-                    if (isInAttribute || index + 1 >= entity.ValueEnd)
+                    std::string_view rest = text.substr(index);
+
+                    if (rest.starts_with("<!--") || rest.starts_with("<![CDATA["))
                     {
-                        return index;
+                        bool isComment = rest.starts_with("<!--");
+                        std::size_t contentStart = index + (isComment ? 4 : 9);
+                        std::size_t close = text.find(isComment ? "-->" : "]]>", contentStart);
+
+                        if (close == std::string_view::npos)
+                        {
+                            refuse(OffsetOfUnclosedEnd(text, contentStart, isComment ? '-' : ']', 3));
+                            break;
+                        }
+
+                        std::size_t hyphens = isComment ? text.substr(contentStart, close - contentStart).find("--")
+                                                        : std::string_view::npos;
+
+                        if (hyphens != std::string_view::npos || (isComment && close > contentStart &&
+                                                                  text[close - 1] == '-'))
+                        {
+                            refuse(hyphens != std::string_view::npos ? contentStart + hyphens : close - 1);
+                            break;
+                        }
+
+                        index = close + 2;
+                        continue;
                     }
 
-                    char next = _text[index + 1];
-                    std::size_t length = 0;
-                    std::uint32_t codePoint = DecodeAt(_text, index + 1, length);
-                    bool startsName = codePoint <= 0xFFFF && Porting::IsStartNCNameChar(static_cast<char16_t>(codePoint));
-                    bool isDeclaration =
-                        next == '?' && index + 5 <= entity.ValueEnd &&
-                        Porting::EqualsOrdinalIgnoreCase(_text.substr(index + 2, 3), "xml") &&
-                        (index + 5 == entity.ValueEnd || IsXmlWhiteSpace(_text[index + 5]) || _text[index + 5] == '?');
-
-                    if (isDeclaration || (next != '/' && next != '!' && next != '?' && !startsName))
+                    if (rest.starts_with("<?"))
                     {
-                        return index;
+                        bool isDeclaration = rest.size() >= 5 &&
+                                             Porting::EqualsOrdinalIgnoreCase(rest.substr(2, 3), "xml") &&
+                                             (rest.size() == 5 || IsXmlWhiteSpace(rest[5]) || rest[5] == '?');
+                        std::size_t close = text.find("?>", index + 2);
+
+                        if (isDeclaration)
+                        {
+                            refuse(index + 2);
+                            break;
+                        }
+
+                        // The target is followed by white space or the closing marker.
+                        std::size_t targetEnd = index + 2;
+
+                        while (targetEnd < text.size())
+                        {
+                            std::size_t length = 0;
+                            std::uint32_t codePoint = DecodeAt(text, targetEnd, length);
+
+                            if (codePoint > 0xFFFF || !Porting::IsNCNameChar(static_cast<char16_t>(codePoint)))
+                            {
+                                break;
+                            }
+
+                            targetEnd += length;
+                        }
+
+                        if (targetEnd < text.size() && !IsXmlWhiteSpace(text[targetEnd]) && text.substr(targetEnd, 2) != "?>")
+                        {
+                            refuse(targetEnd);
+                            break;
+                        }
+
+                        if (close == std::string_view::npos)
+                        {
+                            std::size_t valueStart = text.find_first_not_of(" \t\r\n", targetEnd);
+                            refuse(targetEnd == text.size() || valueStart == std::string_view::npos
+                                       ? text.size()
+                                       : OffsetOfUnclosedEnd(text, valueStart, '?', 0));
+                            break;
+                        }
+
+                        index = close + 1;
+                        continue;
                     }
+
+                    bool isEndTag = rest.starts_with("</");
+                    std::size_t nameStart = index + (isEndTag ? 2 : 1);
+                    bool startsName = false;
+
+                    if (nameStart < text.size())
+                    {
+                        std::size_t length = 0;
+                        std::uint32_t codePoint = DecodeAt(text, nameStart, length);
+                        startsName = codePoint <= 0xFFFF && Porting::IsStartNCNameChar(static_cast<char16_t>(codePoint));
+                    }
+
+                    if (!startsName)
+                    {
+                        refuse(nameStart);
+                        break;
+                    }
+
+                    std::size_t nameEnd = nameStart;
+
+                    while (nameEnd < text.size())
+                    {
+                        std::size_t length = 0;
+                        std::uint32_t codePoint = DecodeAt(text, nameEnd, length);
+
+                        if (codePoint != ':' &&
+                            (codePoint > 0xFFFF || !Porting::IsNCNameChar(static_cast<char16_t>(codePoint))))
+                        {
+                            break;
+                        }
+
+                        nameEnd += length;
+                    }
+
+                    std::string_view name = text.substr(nameStart, nameEnd - nameStart);
+
+                    if (isEndTag)
+                    {
+                        // An end tag may close the element the reference stands in, but not the one above it, which the
+                        // replacement text does not know.
+                        if (openElements.empty() || name != openElements.back())
+                        {
+                            refuse(nameStart);
+                            break;
+                        }
+
+                        openElements.pop_back();
+                        leastDepth = (std::min)(leastDepth, openElements.size());
+
+                        std::size_t tagEnd = text.find('>', nameEnd);
+
+                        if (tagEnd == std::string_view::npos)
+                        {
+                            refuse(text.size());
+                            break;
+                        }
+
+                        index = tagEnd;
+                        continue;
+                    }
+
+                    std::size_t refusedInTag = OffsetOfOpenStartTag(text, index, NoOffset);
+
+                    if (refusedInTag != NoOffset)
+                    {
+                        refuse(refusedInTag);
+                        break;
+                    }
+
+                    std::size_t tagEnd = nameEnd;
+                    char quote = 0;
+
+                    while (tagEnd < text.size() && (quote != 0 || text[tagEnd] != '>'))
+                    {
+                        quote = quote == 0 && (text[tagEnd] == '"' || text[tagEnd] == '\'') ? text[tagEnd]
+                                : quote == text[tagEnd]                                      ? 0
+                                                                                             : quote;
+                        tagEnd++;
+                    }
+
+                    if (tagEnd >= text.size())
+                    {
+                        refuse(text.size());
+                        break;
+                    }
+
+                    if (text[tagEnd - 1] != '/')
+                    {
+                        openElements.push_back(name);
+                    }
+
+                    index = tagEnd;
                 }
 
-                return NoOffset;
+                if (result.Refused == NoOffset && openElements.size() != expectedDepth)
+                {
+                    refuse(text.size());
+                }
+
+                expanding.pop_back();
+
+                result.LeastDepth = leastDepth;
+
+                // A text that closed an element open before it holds only where that element encloses it.
+                if (result.Refused == NoOffset && leastDepth == startDepth)
+                {
+                    expanded = Expanded{result.Characters,
+                                        std::vector<std::string_view>(openElements.begin() +
+                                                                          static_cast<std::ptrdiff_t>(startDepth),
+                                                                      openElements.end())};
+                }
+
+                return result;
             }
 
             void CheckDeclaration(pugi::xml_node declaration)
@@ -1680,7 +2208,7 @@ namespace Gaia::Core::Specifications
                     _error.Add(start + closing, "CDATA closing marker in text");
                 }
 
-                CheckReferences(start, end, false);
+                CheckReferences(start, end, false, text.parent());
             }
 
             void CheckAttribute(pugi::xml_attribute attribute)
@@ -1708,7 +2236,7 @@ namespace Gaia::Core::Specifications
                     _error.Add(start + lessThan, "Less-than sign in an attribute value");
                 }
 
-                CheckReferences(start, end, true);
+                CheckReferences(start, end, true, pugi::xml_node());
 
                 std::string_view name = attribute.name();
                 std::string_view value = attribute.value();
@@ -1815,6 +2343,12 @@ namespace Gaia::Core::Specifications
             const char* _buffer;
             EarliestError& _error;
             std::vector<EntityDeclaration> _entities;
+            std::unordered_map<std::string_view, std::size_t> _entityIndices;
+            std::vector<std::optional<ReplacementText>> _replacements;
+            std::vector<std::optional<Expanded>> _expandedInAttribute;
+            std::vector<std::optional<Expanded>> _expandedInContent;
+            std::uint64_t _charactersFromEntities = 0;
+            bool _isExpansionStopped = false;
         };
 
         /// <summary>
@@ -1891,8 +2425,10 @@ namespace Gaia::Core::Specifications
         /// <summary>
         ///     Where .NET's parser reports a start tag pugixml refused: at the first character a name, an equals sign, a
         ///     quotation mark or white space cannot stand in, at the first less-than sign in a value the text never closes,
-        ///     at the end of the text when it ends in a name or in a value, and at the tag's opening bracket when the text
-        ///     ends inside the tag otherwise. Where pugixml stopped when the tag is complete or refused for something else.
+        ///     at the end of the text when it ends in a name, in a value or after an equals sign, and at the start of the
+        ///     white space the text ends in otherwise, since .NET takes back the line breaks of that white space before it
+        ///     reports, and so at the start of the white space before a slash the text ends on. Where pugixml stopped
+        ///     when the tag is complete or refused for something else.
         /// </summary>
         std::size_t OffsetOfOpenStartTag(std::string_view text, std::size_t tagStart, std::size_t failure)
         {
@@ -1929,11 +2465,18 @@ namespace Gaia::Core::Specifications
 
             while (true)
             {
+                std::size_t whiteSpaceStart = position;
                 bool sawWhiteSpace = skipWhiteSpace();
 
                 if (position >= text.size())
                 {
-                    return tagStart;
+                    return whiteSpaceStart;
+                }
+
+                // A slash the text ends on is refused as the white space before it.
+                if (text[position] == '/' && position + 1 == text.size())
+                {
+                    return whiteSpaceStart;
                 }
 
                 if (text[position] == '>' || text[position] == '/')
@@ -1975,7 +2518,7 @@ namespace Gaia::Core::Specifications
 
                 if (position >= text.size())
                 {
-                    return tagStart;
+                    return text.size();
                 }
 
                 if (text[position] != '"' && text[position] != '\'')
@@ -2020,7 +2563,10 @@ namespace Gaia::Core::Specifications
             case pugi::status_bad_start_element:
             case pugi::status_bad_attribute:
             {
-                if (result.status == pugi::status_bad_start_element && !isAtEnd)
+                // A slash the text ends on is where pugixml stops for a start tag cut off inside its closing marker.
+                bool isCutSlash = offset + 1 == text.size() && text[offset] == '/';
+
+                if (result.status == pugi::status_bad_start_element && !isAtEnd && !isCutSlash)
                 {
                     return offset;
                 }
@@ -2066,21 +2612,90 @@ namespace Gaia::Core::Specifications
 
                 return text.find("]]>", offset) == std::string_view::npos ? OffsetOfUnclosedEnd(text, offset, ']', 3)
                                                                            : offset;
-            case pugi::status_bad_pi:
-            {
-                // An instruction with a target that the text never closes runs to the end of the text.
-                std::size_t start = text.rfind("<?", offset);
-                std::size_t targetEnd = start == std::string_view::npos ? offset : start + 2;
-
-                while (targetEnd < text.size() && !IsXmlWhiteSpace(text[targetEnd]) && text[targetEnd] != '?')
+            case pugi::status_bad_end_element:
+                // An end tag whose name matched and which the text ends in before its closing bracket is refused where
+                // the text ends, after every line break in it but a carriage return the text ends on.
+                if (!isAtEnd)
                 {
-                    targetEnd++;
+                    return offset;
                 }
 
-                bool hasTarget = start != std::string_view::npos && targetEnd > start + 2 && offset > targetEnd;
-                return hasTarget && text.find("?>", offset) == std::string_view::npos
-                           ? OffsetOfUnclosedEnd(text, targetEnd, '?', 0)
-                           : offset;
+                return text.back() == '\r' ? text.size() - 1 : text.size();
+            case pugi::status_bad_pi:
+            {
+                std::size_t start = text.rfind("<?", offset);
+
+                // The instruction the text never closes is the first one after the last piece pugixml read that no
+                // closing marker follows, and may hold an opening marker of its own.
+                std::size_t lastRead = 0;
+
+                for (pugi::xml_node node = document.last_child(); node; node = node.last_child())
+                {
+                    lastRead = (std::max)(lastRead,
+                                          static_cast<std::size_t>((std::max)(node.offset_debug(), std::ptrdiff_t(0))));
+                }
+
+                // pugixml keeps the instruction it refused, named two characters past its opening marker.
+                for (std::size_t candidate = text.find("<?", lastRead < 2 ? 0 : lastRead - 2);
+                     candidate != std::string_view::npos && candidate < start; candidate = text.find("<?", candidate + 2))
+                {
+                    if (text.find("?>", candidate + 2) == std::string_view::npos)
+                    {
+                        start = candidate;
+                        break;
+                    }
+                }
+
+                std::size_t targetEnd = start == std::string_view::npos ? offset : start + 2;
+
+                while (targetEnd < text.size())
+                {
+                    std::size_t length = 0;
+                    std::uint32_t codePoint = DecodeAt(text, targetEnd, length);
+                    bool isNameCharacter = codePoint <= 0xFFFF &&
+                                           (targetEnd == start + 2
+                                                ? Porting::IsStartNCNameChar(static_cast<char16_t>(codePoint))
+                                                : Porting::IsNCNameChar(static_cast<char16_t>(codePoint)));
+
+                    if (!isNameCharacter)
+                    {
+                        break;
+                    }
+
+                    targetEnd += length;
+                }
+
+                bool hasTarget = start != std::string_view::npos && targetEnd > start + 2;
+
+                // The XML declaration that opens the text is read by CheckDeclarationText, at the offset .NET names.
+                std::size_t declarationError = start == 0 && hasTarget && text.substr(0, targetEnd) == "<?xml"
+                                                   ? CheckDeclarationText(text)
+                                                   : NoOffset;
+
+                if (declarationError != NoOffset)
+                {
+                    return declarationError;
+                }
+
+                // A target followed by neither white space nor the closing marker, a question mark among them, is
+                // refused at the character after it.
+                if (hasTarget && targetEnd < text.size() && !IsXmlWhiteSpace(text[targetEnd]) &&
+                    text.substr(targetEnd, 2) != "?>")
+                {
+                    return targetEnd;
+                }
+
+                // An instruction with a target that the text never closes runs to the end of the text. The white space
+                // after the target is read whole first, every line break in it counted.
+                bool hasValue = hasTarget && targetEnd < text.size() && IsXmlWhiteSpace(text[targetEnd]);
+
+                if (!hasValue || text.find("?>", targetEnd) != std::string_view::npos)
+                {
+                    return offset;
+                }
+
+                std::size_t valueStart = text.find_first_not_of(" \t\r\n", targetEnd);
+                return valueStart == std::string_view::npos ? text.size() : OffsetOfUnclosedEnd(text, valueStart, '?', 0);
             }
             default:
                 return offset;
@@ -2317,7 +2932,9 @@ namespace Gaia::Core::Specifications
                 }
             }
 
-            error.Add(failure, result.description());
+            // An element the text never closes is met where the text ends, after anything refused in its start tag.
+            bool isUnclosedAtEnd = result.status == pugi::status_end_element_mismatch && failure + 1 >= text.size();
+            error.Add(isUnclosedAtEnd ? text.size() : failure, failure, result.description());
         }
 
         // .NET's parser steps over the character after DOCTYPE without counting it, so a line feed or a lone carriage
@@ -2356,7 +2973,7 @@ namespace Gaia::Core::Specifications
 
         if (error.HasError())
         {
-            exception.LineNumber = LineAt(error.GetOffset());
+            exception.LineNumber = error.HasLine() ? LineAt(error.GetOffset()) + error.GetExtraLines() : 0;
             exception.Message = error.GetDescription();
             return false;
         }
@@ -2414,7 +3031,7 @@ namespace Gaia::Core::Specifications
         return static_cast<int>(std::upper_bound(LineStarts.begin(), LineStarts.end(), offset) - LineStarts.begin());
     }
 
-    Services::Log::TraceLogSink XmlSpecificationReader::DefaultLogSink;
+    constinit Services::Log::TraceLogSink XmlSpecificationReader::DefaultLogSink;
 
     XmlSpecificationReader::XmlSpecificationReader(ILogSink& logSink)
         : _logSink(&logSink)

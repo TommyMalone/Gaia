@@ -25,7 +25,7 @@ namespace Gaia::Core::HostSpecs
     using Gaia::Core::Specifications::XmlSpecificationWriter;
 
     /// <summary>
-    ///     Proves that code outside the assembly can build a <see cref="SpecificationNode" /> tree, edit it, take each
+    ///     Proves that code outside the library can build a <see cref="SpecificationNode" /> tree, edit it, take each
     ///     edit back, and write it, through the public surface alone.
     /// </summary>
     /// <remarks>
@@ -103,7 +103,7 @@ namespace Gaia::Core::HostSpecs
 
     namespace SpecificationNodeHostSpecHelpers
     {
-        /// <summary>A game's own enumeration, public in the game's assembly as a host's types are.</summary>
+        /// <summary>A game's own enumeration, public in the game's own code as a host's types are.</summary>
         enum class Stance
         {
             Crouch,
@@ -142,10 +142,12 @@ namespace Gaia::Core::HostSpecs
 
             CHECK(wasRead == true);
             CHECK(logSink.GetEntries().empty());
-            CHECK(readBack->GetNameSpelling() == _option->GetNameSpelling());
-            CHECK(readBack->GetTypeSpelling() == _option->GetTypeSpelling());
-            CHECK(readBack->GetAttributeSpellings() == _option->GetAttributeSpellings());
-            CHECK(readBack->GetChildren()[0]->GetChildren()[0]->GetParent() == readBack->GetChildren()[0].get());
+            CHECK((readBack != nullptr && readBack->GetNameSpelling() == _option->GetNameSpelling()));
+            CHECK((readBack != nullptr && readBack->GetTypeSpelling() == _option->GetTypeSpelling()));
+            CHECK((readBack != nullptr && readBack->GetAttributeSpellings() == _option->GetAttributeSpellings()));
+            CHECK((readBack != nullptr && readBack->GetChildren().size() > 0 &&
+                   readBack->GetChildren()[0]->GetChildren().size() > 0 &&
+                   readBack->GetChildren()[0]->GetChildren()[0]->GetParent() == readBack->GetChildren()[0].get()));
         }
 
         TEST_CASE_FIXTURE(SpecificationNodeHostSpec, "TakesBackTheChangeOfAValue")

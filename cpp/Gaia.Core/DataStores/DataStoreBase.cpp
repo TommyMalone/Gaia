@@ -7,7 +7,7 @@
 
 namespace Gaia::Core::DataStores
 {
-    Services::Log::TraceLogSink DataStoreBase::DefaultLogSink;
+    constinit Services::Log::TraceLogSink DataStoreBase::DefaultLogSink;
 
     DataStoreBase::DataStoreBase() = default;
 

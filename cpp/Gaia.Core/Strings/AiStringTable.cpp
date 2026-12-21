@@ -11,7 +11,7 @@ namespace Gaia::Core::Strings
     namespace
     {
         // Port only: the TraceLogSink the C# makes with new for LogSink's initial value.
-        Services::Log::TraceLogSink DefaultLogSink;
+        constinit Services::Log::TraceLogSink DefaultLogSink;
     }
 
     std::mutex AiStringTable::Lock;

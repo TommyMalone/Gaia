@@ -36,7 +36,7 @@ namespace Gaia::Core::Factories
         return GetStaticFields().StoreAttribute;
     }
 
-    Services::Log::TraceLogSink AiCreationData::DefaultLogSink;
+    constinit Services::Log::TraceLogSink AiCreationData::DefaultLogSink;
 
     AiCreationData::AiCreationData(SpecificationNode& node, FactorySet& factories)
         : AiCreationData(node, factories, std::make_shared<DefaultSources>())

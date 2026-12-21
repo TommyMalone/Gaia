@@ -41,10 +41,14 @@ namespace Gaia::Core::Specifications
     ///         namespace and dropping the prefix would take one name for another.
     ///     </para>
     ///     <para>
-    ///         Port: the text is UTF-8, and the parser is pugixml, vendored under cpp/third_party and included by this
-    ///         class's source file alone. Where .NET's parser refuses a document pugixml takes, the source file refuses it too,
-    ///         at the line .NET names. A report keeps Gaia's words and gives pugixml's description, or the port's own, where
-    ///         .NET's sentence stands in the C#.
+    ///         Port: the text is UTF-8 with no byte order mark, where the C# takes text already decoded, so a host reading
+    ///         a file strips the mark, as File.ReadAllText does. Bytes that are not well formed UTF-8, the C++ form of an
+    ///         unpaired surrogate, refuse the document as an invalid character, as .NET refuses the surrogate; a host that
+    ///         wants the C#'s reading of a file with such bytes, one U+FFFD for each, replaces them before the read. The
+    ///         parser is pugixml, vendored under cpp/third_party and included by this class's source file alone. Where .NET's
+    ///         parser refuses a document pugixml takes, the source file refuses it too, at the line .NET names. A report
+    ///         keeps Gaia's words and gives pugixml's description, or the port's own, where .NET's sentence stands in the C#.
+    ///         A reader keeps the state of the read it is making, so one reader serves one thread at a time.
     ///     </para>
     /// </remarks>
     /// <seealso>Kevin Dill, "Six Factory System Tricks for Extensibility and Library Reuse", Game AI Pro 3, CRC Press, 2017</seealso>
@@ -102,7 +106,8 @@ namespace Gaia::Core::Specifications
 
         // Port only: _buildProblem, the message of the ArgumentException a node member would throw, which the C# catches
         // in TryRead. The C++ tests what the member refuses before calling it, keeps the message here, and unwinds the
-        // build to TryRead, which reports it as the catch does.
+        // build to TryRead, which reports it as the catch does. It makes the reader hold the state of one read, so two
+        // threads do not read through one reader at once.
         std::optional<std::string> _buildProblem;
 
         // Backing field of the auto-property above.
