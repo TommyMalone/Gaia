@@ -118,10 +118,9 @@ namespace Gaia::Core::Tests::Integration
             GaiaLoader loader(factories, *_timeSource, &master, _logSink.get());
 
             std::unique_ptr<Brain> brain = nullptr;
-            // Port: the root the C# declares inside the call as out SpecificationNode? root is a named local declared
-            // before it, and the named arguments self: and randomSource: are written positionally, after the defaults
-            // before them.
+            // Port only: the local the C# declares inside the call as out SpecificationNode? root.
             std::shared_ptr<SpecificationNode> root;
+            // Port: the named arguments self: and randomSource: are written positionally, after the defaults before them.
             _loaded = loader.TryParse(configurationText, "sniper.xml", root) &&
                       loader.TryLoadBrain(*root, brain, nullptr, _sniper.get(), nullptr, &cooldownRolls);
 
@@ -164,18 +163,20 @@ namespace Gaia::Core::Tests::Integration
         std::unique_ptr<std::vector<EntityBase*>> _targetsInKillZone;
         std::unique_ptr<std::vector<EntityBase*>> _threatsOnRetreatRoute;
 
+        // Port: the rolls the loaded brain reads, which the C# makes as a local in SetUp, and which the fixture owns. They
+        // are declared before the brain, so they outlive it.
+        std::unique_ptr<FixedRandomSource> _cooldownRolls;
+
+        // Port: the contacts the game would own, which the fixture owns. _contacts names them. They are declared before
+        // the brain, so they outlive it.
+        std::vector<std::unique_ptr<StubEntity>> _ownedContacts;
+
         std::unique_ptr<Actor> _sniper;
         std::unique_ptr<Brain> _brain;
         bool _loaded = false;
 
         std::unique_ptr<CircleRegion> _killZone;
         std::unique_ptr<RectangleRegion> _retreatRoute;
-
-        // Port: the rolls the loaded brain reads, which the C# makes as a local in SetUp, and which the fixture owns.
-        std::unique_ptr<FixedRandomSource> _cooldownRolls;
-
-        // Port: the contacts the game would own, which the fixture owns. _contacts names them.
-        std::vector<std::unique_ptr<StubEntity>> _ownedContacts;
 
         // Port only: the sink the string table held before the fixture, which the destructor puts back.
         ILogSink& _standingStringTableSink = AiStringTable::GetLogSink();
@@ -301,12 +302,13 @@ namespace Gaia::Core::Tests::Integration
 
             std::string configurationText = IntegrationFiles::ReadAllText(ConfigurationPath);
 
-            // Port: the root and the brain the C# declares inside the calls as out are named locals declared before them,
-            // the named argument self: is written positionally, and an assert outside Assert.Multiple, which ends the C#
-            // test when it fails, is a REQUIRE.
+            // Port only: the local the C# declares inside the call as out SpecificationNode? root.
             std::shared_ptr<SpecificationNode> root;
+            // Port: an assert outside Assert.Multiple, which ends the C# test when it fails, is a REQUIRE.
             REQUIRE(loader.TryParse(configurationText, "sniper.xml", root) == true);
+            // Port only: the local the C# declares inside the call as out Brain? brain.
             std::unique_ptr<Brain> brain;
+            // Port: the named argument self: is written positionally.
             REQUIRE(loader.TryLoadBrain(*root, brain, nullptr, &spawned) == true);
 
             spawned.SetBrain(brain.get());

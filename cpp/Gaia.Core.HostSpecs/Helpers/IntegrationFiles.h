@@ -19,6 +19,11 @@ namespace Gaia::Core::HostSpecs::Helpers
         static std::string PathOf(std::string_view fileName);
 
         /// <summary>The whole text of the file, without a byte order mark, as File.ReadAllText reads it.</summary>
+        /// <remarks>
+        ///     This matches File.ReadAllText for UTF-8 files only, which sniper.xml is. Every other byte is passed through,
+        ///     where File.ReadAllText also decodes a file that starts with a UTF-16 or UTF-32 byte order mark and replaces
+        ///     malformed UTF-8 with U+FFFD.
+        /// </remarks>
         static std::string ReadAllText(std::string_view path);
     };
 }

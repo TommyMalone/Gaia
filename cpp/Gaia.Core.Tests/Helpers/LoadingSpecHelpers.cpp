@@ -15,13 +15,11 @@ namespace Gaia::Core::Tests::Helpers
                                                                        RecordingLogSink& logSink)
     {
         XmlSpecificationReader reader(logSink);
+        // Port only: the local the C# declares inside the call as out SpecificationNode? root.
         std::shared_ptr<SpecificationNode> root;
         reader.TryRead(snippet, "guard.xml", root);
 
-        // Port only: C# stores a null root and fails the test at the first read through it. The C++ fails the test
-        // here, rather than read through it.
         REQUIRE(root != nullptr);
-
         auto factories = std::make_unique<FactorySet>();
         AiCreationData creationData(*root, *factories);
         creationData.SetLogSink(logSink);

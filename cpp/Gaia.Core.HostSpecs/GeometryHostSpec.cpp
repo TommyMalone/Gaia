@@ -120,15 +120,13 @@ namespace Gaia::Core::HostSpecs
         // Port: not static, since what it makes is the fixture's, so that the region handed back outlives the call.
         RegionBase& LoadThroughAGameConsideration(std::string_view regionElement)
         {
-            // Port: the sink, the list, the factories, the time source and the brain are made into the fixture's members
+            // Port: the sink, the list, the factories, the time source and the brain are added to the fixture's lists
             // and named by locals of the C# names, since the region handed back refers to them.
-            _logSink = std::make_unique<ListLogSink>();
-            ListLogSink& logSink = *_logSink;
-            _selections = std::make_unique<std::vector<std::string>>();
-            std::vector<std::string>& selections = *_selections;
+            ListLogSink& logSink = *_logSinks.emplace_back(std::make_unique<ListLogSink>());
+            std::vector<std::string>& selections =
+                *_selections.emplace_back(std::make_unique<std::vector<std::string>>());
 
-            _factories = std::make_unique<FactorySet>();
-            FactorySet& factories = *_factories;
+            FactorySet& factories = *_factories.emplace_back(std::make_unique<FactorySet>());
             factories.GetRegions().Register(
                 "Triangle", []() -> std::unique_ptr<RegionBase> { return std::make_unique<HostFootprintRegion>(); },
                 HostFootprintRegion::Description());
@@ -147,9 +145,9 @@ namespace Gaia::Core::HostSpecs
             // A master is supplied so the loader reports no rolled seed into the sink the test reads.
             // Port: the time source and the master the C# makes inline are named, the time source in the fixture, since
             // the brain refers to it.
-            _timeSource = std::make_unique<ManualTimeSource>();
+            _timeSources.push_back(std::make_unique<ManualTimeSource>());
             FixedRandomSource masterSource(0.0f);
-            GaiaLoader loader(factories, *_timeSource, &masterSource, &logSink);
+            GaiaLoader loader(factories, *_timeSources.back(), &masterSource, &logSink);
 
             // Port: the interpolated text is pieces joined by +.
             std::string configurationText = std::string("<Brain>\n"
@@ -165,14 +163,23 @@ namespace Gaia::Core::HostSpecs
                                             "</Brain>";
 
             // Port: the brain the C# declares inside the call as out Brain? brain is the fixture's, named by a reference.
-            std::unique_ptr<Brain>& brain = _brain;
+            std::unique_ptr<Brain>& brain = _brains.emplace_back();
             bool isLoaded = loader.TryLoadBrain(configurationText, "regions.xml", brain);
 
             // Port: an assert outside Assert.Multiple, which ends the C# test when it fails, is a REQUIRE.
             REQUIRE(isLoaded == true);
             REQUIRE(logSink.GetEntries().empty());
 
+            REQUIRE(brain != nullptr);
+            REQUIRE(brain->GetRootReasoner() != nullptr);
+            REQUIRE(brain->GetRootReasoner()->GetOptions().size() > 0);
+            REQUIRE(brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations().size() > 0);
+            REQUIRE(brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations()[0]->GetTypeName() ==
+                    "HostRegionConsideration");
             // Port: the cast is static, since the port has no RTTI and the factory made a HostRegionConsideration.
+            REQUIRE(static_cast<HostRegionConsideration&>(
+                        *brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations()[0])
+                        .GetRegion() != nullptr);
             return *static_cast<HostRegionConsideration&>(
                         *brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations()[0])
                         .GetRegion();
@@ -279,7 +286,7 @@ namespace Gaia::Core::HostSpecs
             bool IsInShape(Vector3 local) override
             {
                 // Port only: the local the C# discards as out _.
-                float height;
+                float height{};
                 return IsInFootprint(InPlane(local, height));
             }
 
@@ -376,15 +383,16 @@ namespace Gaia::Core::HostSpecs
             }
         };
 
-        // Port only: what LoadThroughAGameConsideration makes, kept for as long as the test reads the region it hands
-        // back. The brain is declared last, so it is freed before what it refers to, and the string table's sink is put
-        // back before the sink the loader pointed it at is freed.
-        std::unique_ptr<ListLogSink> _logSink;
+        // Port only: what each call of LoadThroughAGameConsideration makes, kept until the fixture ends, so the region a
+        // call hands back outlives the test's reads of it however many calls a test makes. The brains are declared last,
+        // so they are freed before what they refer to, and the string table's sink is put back before the sinks the
+        // loaders pointed it at are freed.
+        std::vector<std::unique_ptr<ListLogSink>> _logSinks;
         StandingStringTableSink _standingSink;
-        std::unique_ptr<std::vector<std::string>> _selections;
-        std::unique_ptr<FactorySet> _factories;
-        std::unique_ptr<ManualTimeSource> _timeSource;
-        std::unique_ptr<Brain> _brain;
+        std::vector<std::unique_ptr<std::vector<std::string>>> _selections;
+        std::vector<std::unique_ptr<FactorySet>> _factories;
+        std::vector<std::unique_ptr<ManualTimeSource>> _timeSources;
+        std::vector<std::unique_ptr<Brain>> _brains;
     };
 
     // Port only: the members of each nested class's StaticFields in C# order, each defined from the ones before it.

@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -56,8 +57,8 @@ namespace Gaia::Core::HostSpecs
     using Helpers::StandingStringTableSink;
 
     /// <summary>
-    ///     Proves a host can load and run the sniper using only the public surface. This project has no
-    ///     InternalsVisibleTo grant, so anything these specs compile against is reachable from game code.
+    ///     Proves a host can load and run the sniper using only the public surface. The names script checks that these
+    ///     specs call no library member a C# host could not reach, so anything they call is reachable from game code.
     /// </summary>
     /// <remarks>
     ///     The behavioral assertions live in LoadedSniperSpec, in Gaia.Core.Tests. What is asserted here is the host's
@@ -108,14 +109,20 @@ namespace Gaia::Core::HostSpecs
         }
 
     protected:
-        // Port only: the sink the string table held before the fixture, put back when the fixture goes, since every
-        // loader a test makes points the table at a sink the test frees.
-        StandingStringTableSink _standingSink;
-
         std::unique_ptr<ManualTimeSource> _timeSource;
         std::unique_ptr<std::vector<std::string>> _selections;
         std::unique_ptr<ListLogSink> _logSink;
+        // Port only: the sink the string table held before the fixture, put back when the fixture goes, before _logSink
+        // is freed, since the fixture's loader points the table at it.
+        StandingStringTableSink _standingSink;
         std::unique_ptr<FactorySet> _factories;
+
+        // Port only: the actor and the lists RunsTheLoadedBrain writes to the blackboard, which the game owns and keeps
+        // alive longer than the brain, so the fixture holds them, declared before the brain, and the actor before the
+        // list that names it.
+        std::optional<Actor> _patrol;
+        std::vector<EntityBase*> _targetsInKillZone;
+        std::vector<EntityBase*> _threatsOnRetreatRoute;
 
         std::unique_ptr<Actor> _sniper;
         std::unique_ptr<Brain> _brain;
@@ -242,6 +249,8 @@ namespace Gaia::Core::HostSpecs
             // Port only: the local the C# declares inside the call as out ComponentDescription? description.
             const ComponentDescription* description = nullptr;
             bool isRegistered = _factories->GetActions().TryGetDescription("Record", description);
+            REQUIRE(description != nullptr);
+            REQUIRE(description->GetAttributes().size() > 1);
             const AttributeDescription& done = description->GetAttributes()[1];
 
             CHECK(isRegistered == true);
@@ -252,13 +261,15 @@ namespace Gaia::Core::HostSpecs
             CHECK(done.GetSpelling() == "Done");
             CHECK(done.GetKind() == AttributeKind::Bool);
             CHECK(done.GetDefaultText() == "true");
-            CHECK_MESSAGE(_factories->GetActions().GetTypes().back() == AiString("Record"),
+            CHECK_MESSAGE((!_factories->GetActions().GetTypes().empty() &&
+                           _factories->GetActions().GetTypes().back() == AiString("Record")),
                           "a game's type is listed after the built-ins");
         }
 
         TEST_CASE_FIXTURE(LoadedBrainHostSpec, "ReadsAGameTypesSpellingBackThroughTheSet")
         {
-            CHECK_MESSAGE(_factories->GetActions().GetTypeSpellings().back() == "Record",
+            CHECK_MESSAGE((!_factories->GetActions().GetTypeSpellings().empty() &&
+                           _factories->GetActions().GetTypeSpellings().back() == "Record"),
                           "a game's type is listed after the built-ins, spelled as the game registered it");
         }
 
@@ -277,6 +288,9 @@ namespace Gaia::Core::HostSpecs
                 "    </Reasoner>\n"
                 "</Brain>";
             ListLogSink logSink;
+            // Port only: the sink the string table held before the loader points it at logSink, put back when the test
+            // ends, before logSink is freed.
+            StandingStringTableSink standingSink;
             GaiaLoader loader(*_factories, *_timeSource, nullptr, &logSink);
 
             std::unique_ptr<Brain> brain;
@@ -304,6 +318,9 @@ namespace Gaia::Core::HostSpecs
                 "    </Reasoner>\n"
                 "</Brain>";
             ListLogSink logSink;
+            // Port only: the sink the string table held before the loader points it at logSink, put back when the test
+            // ends, before logSink is freed.
+            StandingStringTableSink standingSink;
             GaiaLoader loader(*_factories, *_timeSource, nullptr, &logSink);
 
             std::unique_ptr<Brain> brain;
@@ -334,6 +351,9 @@ namespace Gaia::Core::HostSpecs
                 "    </Reasoner>\n"
                 "</Brain>";
             ListLogSink logSink;
+            // Port only: the sink the string table held before the loader points it at logSink, put back when the test
+            // ends, before logSink is freed.
+            StandingStringTableSink standingSink;
             GaiaLoader loader(*_factories, *_timeSource, nullptr, &logSink);
 
             std::unique_ptr<Brain> brain;
@@ -355,9 +375,10 @@ namespace Gaia::Core::HostSpecs
 
         TEST_CASE_FIXTURE(LoadedBrainHostSpec, "RunsTheLoadedBrain")
         {
-            // Port: the game owns the lists it writes, here as locals holding the entities by address.
-            std::vector<EntityBase*> targetsInKillZone;
-            std::vector<EntityBase*> threatsOnRetreatRoute;
+            // Port: the game owns the lists it writes, here held in the fixture and named by locals, holding the entities
+            // by address, so they outlive the brain.
+            std::vector<EntityBase*>& targetsInKillZone = _targetsInKillZone;
+            std::vector<EntityBase*>& threatsOnRetreatRoute = _threatsOnRetreatRoute;
 
             // The host writes what it knows before the first cycle, not under fire and nothing in either list, and keeps
             // the two list objects, so a contact added to one below is a write the brain sees on its next cycle. With
@@ -380,7 +401,8 @@ namespace Gaia::Core::HostSpecs
             // An actor stands in for a target in the kill zone list. The file's Snipe option asks only whether that list
             // holds a valid entity, so the actor's position is not read. The library presently fills no such list, so the
             // host fills this one.
-            Actor patrol;
+            // Port: the fixture holds the actor, so it outlives the brain and the list that names it.
+            Actor& patrol = _patrol.emplace();
             patrol.SetName("Patrol");
             patrol.SetPosition(Vector3(10.0f, 0.0f, 140.0f));
             targetsInKillZone.push_back(&patrol);

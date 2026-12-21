@@ -91,11 +91,13 @@ namespace Gaia::Core::Tests::Integration
         std::unique_ptr<FloatSequenceWeightFunction> _ownedCooldownWeightFunction;
         FloatSequenceWeightFunction* _cooldownWeightFunction = nullptr;
 
-        std::unique_ptr<StubOption> _option;
-
-        // Port: the roll the weight function refers to and the list the action records into, which the fixture owns.
+        // Port: the rolls the weight function refers to and the list the action records into, which the fixture owns.
+        // They are declared before the option, so they outlive it.
         std::unique_ptr<FixedRandomSource> _quarterRoll;
+        std::unique_ptr<FixedRandomSource> _threeQuartersRoll;
         std::unique_ptr<StringList> _executed;
+
+        std::unique_ptr<StubOption> _option;
 
         /// <summary>
         ///     Selects and deselects the option. Selection rolls a fresh cooldown length, and deselection starts the cooldown
@@ -136,8 +138,8 @@ namespace Gaia::Core::Tests::Integration
 
             // Replacing RandomSource is how a spec says the next roll came out differently. A roll of 0.75 puts the
             // second cooldown at 17.5 seconds.
-            FixedRandomSource threeQuartersRoll(0.75f);
-            _cooldownWeightFunction->SetRandomSource(threeQuartersRoll);
+            _threeQuartersRoll = std::make_unique<FixedRandomSource>(0.75f);
+            _cooldownWeightFunction->SetRandomSource(*_threeQuartersRoll);
 
             RunTheOption();
 

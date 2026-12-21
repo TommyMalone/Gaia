@@ -73,11 +73,12 @@ namespace Gaia::Core::Services::Diagnostics
 
         if (monitor == nullptr || monitor->GetBrainMonitor() != this)
         {
+            // Port only: madeMonitor owns the monitor the C# object initializer makes, until _madeReasonerMonitors keeps
+            // it alive while the reasoner names it, as the garbage collector does in C#.
             auto madeMonitor = std::make_unique<ReasonerMonitor>(GetSettings());
             madeMonitor->SetBrainMonitor(this);
             madeMonitor->SetPath(std::string(path));
             monitor = madeMonitor.get();
-            // Port only: keeps the monitor alive while the reasoner names it, as the garbage collector does in C#.
             _madeReasonerMonitors.push_back(std::move(madeMonitor));
             reasoner.SetMonitor(monitor);
         }
@@ -88,8 +89,9 @@ namespace Gaia::Core::Services::Diagnostics
         {
             for (const std::unique_ptr<ActionBase>& action : option->GetActions())
             {
-                // Port: C# tests the type with is, and the port has no RTTI, so the action answers it.
-                SubreasonerAction* subreasonerAction = action->AsSubreasonerAction();
+                // Port: C# tests the type with is, and the port has no RTTI, so the action answers it. The C# pattern
+                // names only the reasoner, so the pointer takes its type's name.
+                const SubreasonerAction* subreasonerAction = action->AsSubreasonerAction();
 
                 if (subreasonerAction != nullptr && subreasonerAction->GetReasoner() != nullptr)
                 {

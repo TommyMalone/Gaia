@@ -25,6 +25,7 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace Gaia::Core::Tests::Services::Diagnostics
@@ -162,7 +163,7 @@ namespace Gaia::Core::Tests::Services::Diagnostics
 
             _writer->Write(history, text);
 
-            CHECK_MESSAGE(Lines(text)[7] == "record\tIdle\tnone\t1\tfalse",
+            CHECK_MESSAGE((Lines(text).size() > 7 && Lines(text)[7] == "record\tIdle\tnone\t1\tfalse"),
                           "an option no consideration ranked has no rank to write");
         }
 
@@ -173,7 +174,8 @@ namespace Gaia::Core::Tests::Services::Diagnostics
             _writer->Write(DecisionHistory(4, 2), text);
 
             CHECK(Lines(text).size() == 6);
-            CHECK_MESSAGE(Lines(text)[5] == "reasoner\t\t0\t4\t2", "the capacities are known before a cycle is");
+            CHECK_MESSAGE((Lines(text).size() > 5 && Lines(text)[5] == "reasoner\t\t0\t4\t2"),
+                          "the capacities are known before a cycle is");
         }
 
         TEST_CASE_FIXTURE(DecisionHistoryWriterSpec, "WritesEveryReasonerOfABrainUnderALineNamingTheBrain")
@@ -207,8 +209,9 @@ namespace Gaia::Core::Tests::Services::Diagnostics
 
             StringList lines = Lines(text);
 
-            CHECK(lines[5] == "brain\tGuard\t1");
-            CHECK_MESSAGE(lines[6] == "reasoner\t\t1\t256\t8", "the root reasoner sits under no option");
+            CHECK((lines.size() > 5 && lines[5] == "brain\tGuard\t1"));
+            CHECK_MESSAGE((lines.size() > 6 && lines[6] == "reasoner\t\t1\t256\t8"),
+                          "the root reasoner sits under no option");
             CHECK(std::any_of(lines.begin(), lines.end(),
                               [](const std::string& line) { return line == "reasoner\tSnipe\t1\t256\t8"; }));
         }
@@ -241,13 +244,19 @@ namespace Gaia::Core::Tests::Services::Diagnostics
             std::ostringstream text;
 
             _writer->Write(history, text);
+            REQUIRE(Lines(text).size() > 6);
             StringList fields = Split(Lines(text)[6], '\t');
+            REQUIRE(fields.size() > 2);
 
-            // Port: float.Parse with the invariant culture is std::from_chars, which reads the same text the same way.
+            // Port: float.Parse with the invariant culture is std::from_chars, which reads the same text the same way. A
+            // field that is not wholly a number fails the check, as float.Parse throws on it.
             float parsed = 0.0f;
-            std::from_chars(fields[2].data(), fields[2].data() + fields[2].size(), parsed);
+            std::from_chars_result result =
+                std::from_chars(fields[2].data(), fields[2].data() + fields[2].size(), parsed);
 
-            CHECK_MESSAGE(parsed == roll, "a dump is compared against another run, so the value has to survive the round trip");
+            CHECK_MESSAGE(
+                (result.ec == std::errc() && result.ptr == fields[2].data() + fields[2].size() && parsed == roll),
+                "a dump is compared against another run, so the value has to survive the round trip");
         }
     }
 }

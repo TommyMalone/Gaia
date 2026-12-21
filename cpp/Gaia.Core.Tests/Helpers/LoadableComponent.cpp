@@ -7,19 +7,9 @@ namespace Gaia::Core::Tests::Helpers
         return _receivedCreationData;
     }
 
-    void LoadableComponent::SetReceivedCreationData(const Factories::AiCreationData* value)
-    {
-        _receivedCreationData = value;
-    }
-
     int LoadableComponent::GetInitCount() const
     {
         return _initCount;
-    }
-
-    void LoadableComponent::SetInitCount(int value)
-    {
-        _initCount = value;
     }
 
     bool LoadableComponent::Init(Factories::AiCreationData& creationData)
@@ -32,5 +22,18 @@ namespace Gaia::Core::Tests::Helpers
     std::string_view LoadableComponent::GetTypeName() const
     {
         return "LoadableComponent";
+    }
+}
+
+namespace Gaia::Core::Tests::Helpers
+{
+    void LoadableComponent::SetReceivedCreationData(const Factories::AiCreationData* value)
+    {
+        _receivedCreationData = value;
+    }
+
+    void LoadableComponent::SetInitCount(int value)
+    {
+        _initCount = value;
     }
 }

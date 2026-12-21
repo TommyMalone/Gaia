@@ -11,10 +11,10 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core.HostSpecs/GameDefinedConsiderationHostSpec | 0 | 0 | 0 | 48 | 48 | 0 | 63 | 0 |
 | Gaia.Core.HostSpecs/GeometryHostSpec | 0 | 0 | 0 | 45 | 45 | 0 | 174 | 0 |
 | Gaia.Core.HostSpecs/HandAssembledBrainHostSpec | 0 | 0 | 0 | 5 | 5 | 0 | 8 | 0 |
-| Gaia.Core.HostSpecs/HostRecordAction | 11 | 11 | 0 | 8 | 8 | 0 | 6 | 0 |
+| Gaia.Core.HostSpecs/HostRecordAction | 11 | 11 | 0 | 8 | 7 | 1 | 6 | 0 |
 | Gaia.Core.HostSpecs/ListLogSink | 6 | 6 | 0 | 5 | 5 | 0 | 6 | 0 |
-| Gaia.Core.HostSpecs/LoadedBrainHostSpec | 0 | 0 | 0 | 13 | 13 | 0 | 31 | 0 |
-| Gaia.Core.HostSpecs/SpecificationNodeHostSpec | 0 | 0 | 0 | 2 | 0 | 2 | 31 | 0 |
+| Gaia.Core.HostSpecs/LoadedBrainHostSpec | 0 | 0 | 0 | 13 | 12 | 1 | 31 | 0 |
+| Gaia.Core.HostSpecs/SpecificationNodeHostSpec | 0 | 0 | 0 | 2 | 2 | 0 | 31 | 0 |
 | Gaia.Core.Tests/Actions/PauseActionSpec | 0 | 0 | 0 | 5 | 5 | 0 | 11 | 0 |
 | Gaia.Core.Tests/Actions/SubreasonerActionSpec | 0 | 0 | 0 | 37 | 37 | 0 | 67 | 0 |
 | Gaia.Core.Tests/Blackboards/BlackboardSpec | 0 | 0 | 0 | 4 | 4 | 0 | 6 | 0 |
@@ -198,7 +198,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core/Spatial/Vector2 | 22 | 21 | 1 | 12 | 12 | 0 | 23 | 0 |
 | Gaia.Core/Spatial/Vector3 | 22 | 21 | 1 | 12 | 12 | 0 | 24 | 0 |
 | Gaia.Core/Specifications/EnumerationTable | 11 | 11 | 0 | 12 | 11 | 1 | 17 | 0 |
-| Gaia.Core/Specifications/SpecificationNode | 69 | 69 | 0 | 63 | 62 | 1 | 147 | 0 |
+| Gaia.Core/Specifications/SpecificationNode | 69 | 69 | 0 | 63 | 63 | 0 | 147 | 0 |
 | Gaia.Core/Specifications/ValueParsing | 9 | 9 | 0 | 10 | 10 | 0 | 28 | 0 |
 | Gaia.Core/Specifications/XmlSpecificationReader | 8 | 8 | 0 | 15 | 14 | 1 | 37 | 0 |
 | Gaia.Core/Specifications/XmlSpecificationWriter | 8 | 8 | 0 | 6 | 6 | 0 | 27 | 0 |
@@ -216,7 +216,7 @@ checked; "Reported" counts the rest, each listed below.
 | Gaia.Core/WeightFunctions/StringWeightFunction | 15 | 15 | 0 | 9 | 9 | 0 | 11 | 0 |
 | Gaia.Core/WeightFunctions/WeightFunctionBase | 15 | 15 | 0 | 15 | 12 | 3 | 6 | 0 |
 | Gaia.Core/WeightFunctions/WeightValues | 24 | 23 | 1 | 14 | 14 | 0 | 22 | 0 |
-| **Total** | **1398** | **1383** | **15** | **2088** | **2017** | **71** | **4620** | **0** |
+| **Total** | **1398** | **1383** | **15** | **2088** | **2018** | **70** | **4620** | **0** |
 
 ## Reported
 

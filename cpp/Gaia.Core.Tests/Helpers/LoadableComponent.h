@@ -15,16 +15,12 @@ namespace Gaia::Core::Tests::Helpers
         /// <remarks>Port: the address of the data Init was handed, which the caller keeps.</remarks>
         const Factories::AiCreationData* GetReceivedCreationData() const;
 
-    private:
-        /// <summary>The creation data the last Init received, or null while none has run.</summary>
-        void SetReceivedCreationData(const Factories::AiCreationData* value);
-
-    public:
         /// <summary>How many times Init has run, so a spec can tell a refusal made before Init from one made after it.</summary>
         int GetInitCount() const;
 
     private:
-        /// <summary>How many times Init has run, so a spec can tell a refusal made before Init from one made after it.</summary>
+        // Port only: the private setters of the auto-properties above, which C# writes as private set.
+        void SetReceivedCreationData(const Factories::AiCreationData* value);
         void SetInitCount(int value);
 
     public:

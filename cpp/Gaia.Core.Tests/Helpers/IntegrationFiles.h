@@ -22,6 +22,11 @@ namespace Gaia::Core::Tests::Helpers
         ///     The whole text of the file at the path, as File.ReadAllText gives it: a UTF-8 byte order mark at its start
         ///     is dropped, and the line ends are left as the file has them.
         /// </summary>
+        /// <remarks>
+        ///     This matches File.ReadAllText for UTF-8 files only, which the integration files are. Every other byte is
+        ///     passed through, where File.ReadAllText also decodes a file that starts with a UTF-16 or UTF-32 byte order
+        ///     mark and replaces malformed UTF-8 with U+FFFD.
+        /// </remarks>
         static std::string ReadAllText(std::string_view path);
     };
 }

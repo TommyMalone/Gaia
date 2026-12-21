@@ -50,6 +50,8 @@ namespace Gaia::Core::Services::Diagnostics
         long long _cycleIndex = 0;
         int _cyclesNothingSelected = 0;
         int _cyclesSelectedAndDone = 0;
+        // Port: the option the done count runs for, by address, which is compared and never read; the C# reference
+        // keeps the option alive, and the address may outlive it.
         Options::OptionBase* _doneOption = nullptr;
         bool _truncationWarningIssued = false;
 

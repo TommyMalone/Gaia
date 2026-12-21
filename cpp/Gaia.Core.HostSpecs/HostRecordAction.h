@@ -13,9 +13,9 @@ namespace Gaia::Core::HostSpecs
 {
     /// <summary>A game-defined action built against the public surface alone, recording each selection it receives.</summary>
     /// <remarks>
-    ///     This project has no InternalsVisibleTo grant, so the ActionBase hooks, the creation data, the node accessors,
-    ///     the <see cref="DescriptionBuilder" /> and <see cref="ActionBase.NameAttribute" /> this type reaches are the surface
-    ///     a host gets.
+    ///     The names script checks that this type calls no library member a C# host could not reach, so the ActionBase
+    ///     hooks, the creation data, the node accessors, the <see cref="DescriptionBuilder" /> and
+    ///     <see cref="ActionBase.NameAttribute" /> this type reaches are the surface a host gets.
     /// </remarks>
     // Port: the members the C# makes internal to the host spec project are public, since C++ has no assembly to keep
     // them in, and none of them is the library's.

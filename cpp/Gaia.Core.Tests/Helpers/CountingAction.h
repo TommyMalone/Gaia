@@ -1,9 +1,9 @@
 #pragma once
 
-#include <string_view>
-
 // Port only: this file has no C# twin. RecordAction builds a string for every lifecycle call it records, so a spec that
 // measures allocation runs this instead, which counts the calls in plain integers.
+
+#include <string_view>
 
 #include <Actions/ActionBase.h>
 
@@ -44,7 +44,8 @@ namespace Gaia::Core::Tests::Helpers
         int _deselectCount = 0;
 
     public:
-        // Port only: GetTypeName, the C# type name, which a message that prints GetType().Name prints.
+        // Port only: GetTypeName, the class's own name, since it has no C# type, which a message that prints
+        // GetType().Name prints.
         std::string_view GetTypeName() const override;
     };
 }

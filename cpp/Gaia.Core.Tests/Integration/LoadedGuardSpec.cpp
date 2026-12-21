@@ -11,6 +11,7 @@
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
+#include <Helpers/StandingStringTableSink.h>
 #include <Helpers/StubEntity.h>
 #include <Services/Log/ILogSink.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
@@ -43,6 +44,7 @@ namespace Gaia::Core::Tests::Integration
     using Helpers::IntegrationFiles;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
+    using Helpers::StandingStringTableSink;
     using Helpers::StringList;
     using Helpers::StubEntity;
 
@@ -95,9 +97,9 @@ namespace Gaia::Core::Tests::Integration
             GaiaLoader loader(factories, *_timeSource, &master, _logSink.get());
 
             std::unique_ptr<Brain> brain = nullptr;
-            // Port: the root the C# declares inside the call as out SpecificationNode? root is a named local declared
-            // before it, and the named argument self: is written positionally.
+            // Port only: the local the C# declares inside the call as out SpecificationNode? root.
             std::shared_ptr<SpecificationNode> root;
+            // Port: the named argument self: is written positionally.
             _loaded = loader.TryParse(configurationText, "guard.xml", root) &&
                       loader.TryLoadBrain(*root, brain, nullptr, _guard.get());
 
@@ -121,6 +123,10 @@ namespace Gaia::Core::Tests::Integration
         std::unique_ptr<StringList> _executed;
         std::unique_ptr<RecordingLogSink> _logSink;
         std::unique_ptr<std::vector<EntityBase*>> _threats;
+
+        // Port only: the threats a test makes appear, which the game would own and keep alive longer than the brain whose
+        // blackboard names them, so the fixture owns them, declared before the brain.
+        std::vector<std::unique_ptr<StubEntity>> _ownedThreats;
 
         /// <summary>When the noise happened, or null while none has.</summary>
         std::optional<Seconds> _noiseHeardTime;
@@ -201,13 +207,16 @@ namespace Gaia::Core::Tests::Integration
                 RecordAction::Description());
 
             RecordingLogSink logSink;
+            // Port only: puts the string table's sink back before logSink is freed, since the loader points the table at
+            // it. In C# the collector keeps the sink alive.
+            StandingStringTableSink standingSink;
             // Port: the master source the C# makes inline is a named local, since the loader holds it by address.
             Xoshiro128RandomSource master(1);
             GaiaLoader loader(factories, *_timeSource, &master, &logSink);
 
-            // Port: the brain the C# declares inside the call as out Brain? brain is a named local declared before it,
-            // and the named argument self: is written positionally.
+            // Port only: the local the C# declares inside the call as out Brain? brain.
             std::unique_ptr<Brain> brain;
+            // Port: the named argument self: is written positionally.
             bool loaded = loader.TryLoadBrain(misspelled, "guard.xml", brain, nullptr, _guard.get());
 
             CHECK_MESSAGE(misspelled.find("Ranck") != std::string::npos, "the file's line 11 is the one rewritten");
@@ -246,7 +255,8 @@ namespace Gaia::Core::Tests::Integration
             HearNoise();
             Cycle();
 
-            StubEntity intruder("Intruder");
+            // Port: the fixture owns the intruder, and the list names it.
+            StubEntity& intruder = *_ownedThreats.emplace_back(std::make_unique<StubEntity>("Intruder"));
             _threats->push_back(&intruder);
             Cycle();
 

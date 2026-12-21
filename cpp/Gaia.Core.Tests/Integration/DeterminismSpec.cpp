@@ -105,8 +105,8 @@ namespace Gaia::Core::Tests::Integration
 
         // Port only: what each run makes that its brain reads, and the brains themselves, kept until the fixture ends. A
         // brain owns the monitor a run hands back, so the brain must outlive the test's reads of it, and it reads its clock
-        // and its sink while it lives. In C# the collector keeps all of them alive. The brains are declared last, so they
-        // are freed first.
+        // and its sink while it lives. In C# the collector keeps all of them alive. The brains are declared after the clocks
+        // and the sinks, so they are freed before them.
         std::vector<std::unique_ptr<ManualTimeSource>> _timeSources;
         std::vector<std::unique_ptr<RecordingLogSink>> _logSinks;
         std::vector<std::unique_ptr<Brain>> _brains;
@@ -180,10 +180,11 @@ namespace Gaia::Core::Tests::Integration
             GaiaLoader loader(factories, timeSource, &randomSource, &logSink);
             loader.SetDiagnostics(MonitorSettings());
 
-            // Port: the brain the C# declares inside the call as out Brain? brain is a named local declared before it.
+            // Port only: the local the C# declares inside the call as out Brain? brain.
             std::unique_ptr<Brain> brain;
             loader.TryLoadBrain(Snippet, "determinism.xml", brain);
 
+            REQUIRE(brain != nullptr);
             brain->Enable();
 
             for (int cycle = 0; cycle < Cycles; cycle++)
@@ -192,6 +193,7 @@ namespace Gaia::Core::Tests::Integration
                 brain->Update();
             }
 
+            REQUIRE(brain->GetMonitor() != nullptr);
             BrainMonitor& monitor = *brain->GetMonitor();
             _brains.push_back(std::move(brain));
             return monitor;
@@ -216,16 +218,21 @@ namespace Gaia::Core::Tests::Integration
             GaiaLoader loader(factories, timeSource, &masterStream, &logSink);
             loader.SetDiagnostics(MonitorSettings());
 
-            // Port: the root and the brains the C# declares inside the calls as out are named locals declared before them.
+            // Port only: the local the C# declares inside the call as out SpecificationNode? root.
             std::shared_ptr<SpecificationNode> root;
             loader.TryParse(Snippet, "determinism.xml", root);
 
+            REQUIRE(root != nullptr);
+            // Port only: the local the C# declares inside the call as out Brain? firstBrain.
             std::unique_ptr<Brain> firstBrain;
             loader.TryLoadBrain(*root, firstBrain);
+            // Port only: the local the C# declares inside the call as out Brain? secondBrain.
             std::unique_ptr<Brain> secondBrain;
             loader.TryLoadBrain(*root, secondBrain);
 
+            REQUIRE(firstBrain != nullptr);
             firstBrain->Enable();
+            REQUIRE(secondBrain != nullptr);
             secondBrain->Enable();
 
             for (int cycle = 0; cycle < Cycles; cycle++)
@@ -235,6 +242,8 @@ namespace Gaia::Core::Tests::Integration
                 secondBrain->Update();
             }
 
+            REQUIRE(firstBrain->GetMonitor() != nullptr);
+            REQUIRE(secondBrain->GetMonitor() != nullptr);
             std::tuple<BrainMonitor&, BrainMonitor&> monitors(*firstBrain->GetMonitor(), *secondBrain->GetMonitor());
             _brains.push_back(std::move(firstBrain));
             _brains.push_back(std::move(secondBrain));

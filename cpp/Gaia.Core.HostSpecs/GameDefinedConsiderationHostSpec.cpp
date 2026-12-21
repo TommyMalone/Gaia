@@ -778,8 +778,8 @@ namespace Gaia::Core::HostSpecs
 
             StandingStringTableSink standingSink;
 
-            // Port: the named argument logSink: is written positionally, after the default before it.
             ManualTimeSource timeSource;
+            // Port: the named argument logSink: is written positionally, after the default before it.
             GaiaLoader loader(factories, timeSource, nullptr, &logSink);
 
             // The consideration writes no OnInit and describes no slot, so the factory refuses the Extra element before the
@@ -846,12 +846,17 @@ namespace Gaia::Core::HostSpecs
             CHECK(logSink.GetEntries().empty());
 
             // Port: the cast is static, since the port has no RTTI and the factory made a HostRangeConsideration. The C#
-            // fails at a null brain inside Assert.Multiple, so the cast is taken only when there is a brain, and the check
-            // fails without one.
+            // fails inside Assert.Multiple at a null brain or root reasoner, a missing option or consideration, or one of
+            // another type, so the cast is taken only when each is there, and the check fails without one.
             HostRangeConsideration* loaded =
-                brain != nullptr ? static_cast<HostRangeConsideration*>(
-                                       brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations()[0].get())
-                                 : nullptr;
+                brain != nullptr && brain->GetRootReasoner() != nullptr &&
+                        brain->GetRootReasoner()->GetOptions().size() > 0 &&
+                        brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations().size() > 0 &&
+                        brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations()[0]->GetTypeName() ==
+                            "HostRangeConsideration"
+                    ? static_cast<HostRangeConsideration*>(
+                          brain->GetRootReasoner()->GetOptions()[0]->GetConsiderations()[0].get())
+                    : nullptr;
 
             // Port: Is.InstanceOf is the type name, since the port has no RTTI.
             CHECK((loaded != nullptr && loaded->GetWeightFunction() != nullptr &&
