@@ -21,6 +21,14 @@
         <IsPackable>false</IsPackable>
     </PropertyGroup>
 
+    <!-- Where guard.xml and sniper.xml are read from, the spec project's own files rather than copies of them. -->
+    <ItemGroup>
+        <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+            <_Parameter1>IntegrationDirectory</_Parameter1>
+            <_Parameter2>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../Gaia.Core.Tests/Integration'))</_Parameter2>
+        </AssemblyAttribute>
+    </ItemGroup>
+
     <ItemGroup>
         <ProjectReference Include="..\..\..\Gaia.Core\Gaia.Core.csproj"/>
     </ItemGroup>
