@@ -1,6 +1,10 @@
 #include <doctest.h>
 
+#include <Considerations/ConsiderationBase.h>
 #include <Considerations/TuningConsideration.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 
@@ -9,8 +13,11 @@
 namespace Gaia::Core::Tests::Considerations
 {
     using namespace Gaia::Core::Considerations;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
 
     /// <summary>Covers <see cref="TuningConsideration" />, the fixed values it reports and how it loads them.</summary>
     class TuningConsiderationSpec
@@ -43,10 +50,54 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(consideration.GetWeights() == configuredWeights);
         }
 
-        // Skipped: LoadsItsValuesFromItsAttributes, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(TuningConsiderationSpec, "LoadsItsValuesFromItsAttributes")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Tuning\" Addend=\"1\" Multiplier=\"0.5\" Rank=\"2\"/>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: KeepsAnAddendOfOneWhenOnlyAMultiplierIsWritten, which covers only Init, loading from a file.
+            TuningConsideration loaded;
 
-        // Skipped: RefusesElementsItDoesNotTake, which covers only the factory, loading from a file.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetWeights() == WeightValues(1.0f, 0.5f, 2.0f));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(TuningConsiderationSpec, "KeepsAnAddendOfOneWhenOnlyAMultiplierIsWritten")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Tuning\" Multiplier=\"0.5\"/>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            TuningConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetWeights() == WeightValues(1.0f, 0.5f, WeightValues::NoRank));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(TuningConsiderationSpec, "RefusesElementsItDoesNotTake")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Tuning\">\n"
+                                                 "    <Extra/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the child before Init runs, so the test loads through the factory rather than calling
+            // Init.
+            std::unique_ptr<ConsiderationBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetConsiderations().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Consideration element does not take Extra elements",
+                  });
+        }
     }
 }
