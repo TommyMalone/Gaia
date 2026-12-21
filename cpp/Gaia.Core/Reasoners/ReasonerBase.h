@@ -8,6 +8,11 @@
 #include "Services/Log/TraceLogSink.h"
 #include "Strings/AiString.h"
 
+namespace Gaia::Core::Services::Diagnostics
+{
+    class ReasonerMonitor;
+}
+
 namespace Gaia::Core::Reasoners
 {
     /// <summary>
@@ -55,7 +60,22 @@ namespace Gaia::Core::Reasoners
         // list as the C# reads MutableOptions.
         const std::vector<std::unique_ptr<Options::OptionBase>>& GetMutableOptions() const;
 
-        // Not in the pilot: Monitor, the ReasonerMonitor recording this reasoner's decisions.
+        /// <summary>The monitor recording this reasoner's decisions, or null when nothing is watching.</summary>
+        /// <remarks>
+        ///     Diagnostics are attached from code by a host, a <see cref="BrainMonitor" /> for a whole brain or this for one
+        ///     reasoner, and never from configuration, since how closely a run is watched is a property of the run rather than of
+        ///     the character. The setter is public for that reason. A <see cref="BrainMonitor" /> attached afterward replaces a
+        ///     monitor set here by hand, so a host uses one or the other. A reasoner with no monitor pays one null check per
+        ///     cycle.
+        /// </remarks>
+        Services::Diagnostics::ReasonerMonitor* GetMonitor() const;
+
+        /// <summary>The monitor recording this reasoner's decisions, or null when nothing is watching.</summary>
+        /// <remarks>
+        ///     Port: the game owns a monitor it sets here, and keeps it alive for as long as it is set. A monitor a
+        ///     BrainMonitor sets is owned by that BrainMonitor.
+        /// </remarks>
+        void SetMonitor(Services::Diagnostics::ReasonerMonitor* value);
 
         /// <summary>Where this reasoner reports the decisions it makes.</summary>
         /// <remarks>
@@ -201,6 +221,7 @@ namespace Gaia::Core::Reasoners
 
         // Backing fields of the auto-properties above.
         std::vector<std::unique_ptr<Options::OptionBase>> _mutableOptions;
+        Services::Diagnostics::ReasonerMonitor* _monitor = nullptr;
         Services::Log::ILogSink* _logSink = &DefaultLogSink;
         Strings::AiString _logChannel = Strings::AiString::Empty;
         bool _isEnabled = false;

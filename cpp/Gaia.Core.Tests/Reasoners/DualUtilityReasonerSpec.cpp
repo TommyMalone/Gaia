@@ -14,8 +14,15 @@
 #include <Reasoners/DualUtilityReasoner.h>
 #include <Services/Random/FixedRandomSource.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
+#include <Services/Diagnostics/DecisionCycle.h>
+#include <Services/Diagnostics/DecisionHistory.h>
+#include <Services/Diagnostics/DecisionRecord.h>
+#include <Services/Diagnostics/MonitorSettings.h>
+#include <Services/Diagnostics/ReasonerMonitor.h>
 #include <Services/Time/ManualTimeSource.h>
+#include <Strings/AiString.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -28,9 +35,15 @@ namespace Gaia::Core::Tests::Reasoners
     using Gaia::Core::Considerations::ExecutionHistoryConsideration;
     using Gaia::Core::Considerations::TuningConsideration;
     using Gaia::Core::Options::OptionBase;
+    using Gaia::Core::Services::Diagnostics::DecisionCycle;
+    using Gaia::Core::Services::Diagnostics::DecisionHistory;
+    using Gaia::Core::Services::Diagnostics::DecisionRecord;
+    using Gaia::Core::Services::Diagnostics::MonitorSettings;
+    using Gaia::Core::Services::Diagnostics::ReasonerMonitor;
     using Gaia::Core::Services::Random::FixedRandomSource;
     using Gaia::Core::Services::Random::Xoshiro128RandomSource;
     using Gaia::Core::Services::Time::ManualTimeSource;
+    using Gaia::Core::Strings::AiString;
     using Gaia::Core::WeightFunctions::WeightValues;
     using Helpers::GetPointers;
     using Helpers::MakeOwnedList;
@@ -407,10 +420,60 @@ namespace Gaia::Core::Tests::Reasoners
             CHECK((firstShare >= 0.73 && firstShare <= 0.77));
         }
 
-        // Skipped: RecordsEachCyclesDecisionWhenAMonitorIsAttached, which covers only ReasonerMonitor, not in the pilot.
+        TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "RecordsEachCyclesDecisionWhenAMonitorIsAttached")
+        {
+            ReasonerMonitor monitor{MonitorSettings()};
+            _dualUtilityReasoner->SetMonitor(&monitor);
+            DecisionHistory& history = monitor.GetHistory();
 
-        // Skipped: WarnsOnceWhenItHoldsMoreOptionsThanItsMonitorRecords, which covers only ReasonerMonitor, not in the
-        // pilot.
+            _firstConsideration->Set(_heavyWeight);
+            _secondConsideration->Set(_vetoedWithALargeAddend);
+            FixedRandomSource threeQuartersRoll(0.75f);
+            _dualUtilityReasoner->SetRandomSource(threeQuartersRoll);
+
+            _dualUtilityReasoner->Update();
+
+            DecisionCycle cycle = history.GetCycleFromNewest(0);
+            DecisionRecord first = history.GetRecordFromNewest(0, 0);
+            DecisionRecord second = history.GetRecordFromNewest(0, 1);
+
+            AiString firstName = "First";
+            AiString secondName = "Second";
+
+            CHECK(history.GetCycleCount() == 1);
+            CHECK(cycle.GetSelectedName() == firstName);
+            CHECK(cycle.GetRecordCount() == 2);
+            CHECK_MESSAGE(cycle.GetRoll() == 0.75f, "the roll that decided the cycle is recorded, not the reset value");
+            CHECK(first.GetOptionName() == firstName);
+            CHECK(first.GetWeight() == 3.0f);
+            CHECK(first.PassedScreening() == true);
+            CHECK(second.GetOptionName() == secondName);
+            CHECK_MESSAGE(second.GetWeight() == 0.0f, "a veto zeroes the weight before screening ever looks");
+        }
+
+        TEST_CASE_FIXTURE(DualUtilityReasonerSpec, "WarnsOnceWhenItHoldsMoreOptionsThanItsMonitorRecords")
+        {
+            // The fixture's two options and seven more put the reasoner one past a history's capacity of eight. A
+            // filler option needs no considerations of its own, since StubOption gives it the default tuning.
+            for (int filler = 1; filler <= 7; filler++)
+            {
+                auto fillerOption = std::make_unique<StubOption>(MakeOwnedList<ConsiderationBase>(),
+                                                                 MakeOwnedList<ActionBase>());
+                fillerOption->SetName("Filler" + std::to_string(filler));
+                _dualUtilityReasoner->AddOption(std::move(fillerOption));
+            }
+
+            ReasonerMonitor monitor{MonitorSettings()};
+            _dualUtilityReasoner->SetMonitor(&monitor);
+
+            _dualUtilityReasoner->Update();
+            _dualUtilityReasoner->Update();
+
+            CHECK_MESSAGE(std::count_if(_logSink->GetEntries().begin(), _logSink->GetEntries().end(),
+                                        [](const std::string& entry)
+                                        { return entry.find("the decision history records 8 of 9 options") != std::string::npos; }) == 1,
+                          "a second cycle with the same options does not repeat the warning");
+        }
 
         // Skipped: RefusesAScreeningFactorOutsideZeroToOne, which covers only OnInit, loading from a file.
 

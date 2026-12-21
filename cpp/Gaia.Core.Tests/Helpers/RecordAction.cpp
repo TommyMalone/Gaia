@@ -2,6 +2,10 @@
 
 namespace Gaia::Core::Tests::Helpers
 {
+    RecordAction::RecordAction(std::vector<std::string>& log) : _log(log), _isDone(true)
+    {
+    }
+
     RecordAction::RecordAction(std::string_view name, std::vector<std::string>& log, bool isDone) :
         _log(log), _isDone(isDone)
     {

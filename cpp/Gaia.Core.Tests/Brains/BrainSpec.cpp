@@ -13,6 +13,8 @@
 #include <Helpers/StubOption.h>
 #include <Reasoners/RuleBasedReasoner.h>
 #include <Reasoners/SequenceReasoner.h>
+#include <Services/Diagnostics/BrainMonitor.h>
+#include <Services/Diagnostics/MonitorSettings.h>
 
 #include <memory>
 #include <string>
@@ -27,6 +29,8 @@ namespace Gaia::Core::Tests::Brains
     using Gaia::Core::Entities::Actor;
     using Gaia::Core::Reasoners::RuleBasedReasoner;
     using Gaia::Core::Reasoners::SequenceReasoner;
+    using Gaia::Core::Services::Diagnostics::BrainMonitor;
+    using Gaia::Core::Services::Diagnostics::MonitorSettings;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
@@ -162,7 +166,22 @@ namespace Gaia::Core::Tests::Brains
             CHECK(_executed->empty());
         }
 
-        // Skipped: CountsNoCyclesWhileDisabled, which covers only BrainMonitor, not in the pilot.
+        TEST_CASE_FIXTURE(BrainSpec, "CountsNoCyclesWhileDisabled")
+        {
+            // The monitor's count numbers the cycles in the decision history. An Update on a disabled brain runs no cycle,
+            // so it leaves the count where it was.
+            MonitorSettings settings;
+            BrainMonitor monitor(settings);
+            _brain->SetMonitor(&monitor);
+
+            _brain->Enable();
+            _brain->Update();
+            _brain->Disable();
+
+            _brain->Update();
+
+            CHECK(monitor.GetCycleIndex() == 1);
+        }
 
         TEST_CASE_FIXTURE(BrainSpec, "StartsAgainWhenReEnabled")
         {

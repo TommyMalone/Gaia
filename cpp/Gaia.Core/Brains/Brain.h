@@ -8,6 +8,11 @@
 #include "Services/Log/TraceLogSink.h"
 #include "Strings/AiString.h"
 
+namespace Gaia::Core::Services::Diagnostics
+{
+    class BrainMonitor;
+}
+
 namespace Gaia::Core::Brains
 {
     /// <summary>The decision-making logic of one character, holding its top-level reasoner and a blackboard of its own.</summary>
@@ -23,7 +28,7 @@ namespace Gaia::Core::Brains
         // Not in the pilot: Description, a description for loading from a file.
 
     private:
-        // Not in the pilot: _monitor, the BrainMonitor watching this brain.
+        Services::Diagnostics::BrainMonitor* _monitor = nullptr;
 
     public:
         /// <summary>
@@ -83,7 +88,21 @@ namespace Gaia::Core::Brains
 
         // Not in the pilot: Fault, the exception that stopped the brain, since the port throws none.
 
-        // Not in the pilot: Monitor, the BrainMonitor watching this brain.
+        /// <summary>The monitor watching this brain and every reasoner in its tree, or null when nothing is watching.</summary>
+        /// <remarks>
+        ///     Setting one attaches it, which walks the tree and gives each reasoner a <see cref="ReasonerMonitor" />, and
+        ///     the walk runs again at Enable so a tree finished after attaching is covered. Diagnostics are attached from code, by
+        ///     a host or by <see cref="Factories.GaiaLoader" /> for every brain it loads when it carries a
+        ///     <see cref="MonitorSettings" />, and never from configuration.
+        /// </remarks>
+        Services::Diagnostics::BrainMonitor* GetMonitor() const;
+
+        /// <summary>The monitor watching this brain and every reasoner in its tree, or null when nothing is watching.</summary>
+        /// <remarks>
+        ///     Port: the game owns the monitor, and keeps it alive longer than the brain, since the brain's reasoners name the
+        ///     monitors it made.
+        /// </remarks>
+        void SetMonitor(Services::Diagnostics::BrainMonitor* value);
 
         // Not in the pilot: Init, which loads the brain from a file.
 

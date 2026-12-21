@@ -3,12 +3,14 @@
 #include <algorithm>
 
 #include "Porting/GaiaAssert.h"
+#include "Services/Diagnostics/ReasonerMonitor.h"
 #include "Services/Log/LogSeverity.h"
 #include "Services/Log/LogSinkExtensions.h"
 
 namespace Gaia::Core::Reasoners
 {
     using Options::OptionBase;
+    using Services::Diagnostics::ReasonerMonitor;
     using Services::Log::ILogSink;
     using Services::Log::LogSeverity;
     using Strings::AiString;
@@ -32,6 +34,16 @@ namespace Gaia::Core::Reasoners
     const std::vector<std::unique_ptr<OptionBase>>& ReasonerBase::GetMutableOptions() const
     {
         return _mutableOptions;
+    }
+
+    ReasonerMonitor* ReasonerBase::GetMonitor() const
+    {
+        return _monitor;
+    }
+
+    void ReasonerBase::SetMonitor(ReasonerMonitor* value)
+    {
+        _monitor = value;
     }
 
     ILogSink& ReasonerBase::GetLogSink() const
@@ -198,7 +210,12 @@ namespace Gaia::Core::Reasoners
             Sense();
             EvaluateOptions();
             Think();
-            // Not in the pilot: Monitor?.OnCycle(this), which records the cycle for a monitor.
+
+            if (GetMonitor() != nullptr)
+            {
+                GetMonitor()->OnCycle(*this);
+            }
+
             Act();
         }
     }
