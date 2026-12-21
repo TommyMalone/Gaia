@@ -143,7 +143,8 @@ namespace Gaia::Core::Brains
 
     void Brain::SetOwnedMonitor(std::unique_ptr<BrainMonitor> value)
     {
-        // The monitor held before is kept until the new one is attached, so no reasoner names a freed monitor meanwhile.
+        // Port only: the monitor held before is kept until the new one is attached, so no reasoner names a freed monitor
+        // meanwhile.
         std::unique_ptr<BrainMonitor> previous = std::move(_ownedMonitor);
         _ownedMonitor = std::move(value);
         SetMonitor(_ownedMonitor.get());
