@@ -3,6 +3,10 @@
 #include <memory>
 
 #include "Blackboards/BrainBlackboard.h"
+#include "Factories/AiCreationData.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
+#include "Factories/SlotDescription.h"
 #include "Reasoners/ReasonerBase.h"
 #include "Services/Log/ILogSink.h"
 #include "Services/Log/TraceLogSink.h"
@@ -20,12 +24,21 @@ namespace Gaia::Core::Brains
     class Brain
     {
     private:
-        // Not in the pilot: Builder, a description for loading from a file.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Not in the pilot: ReasonerSlot, a description for loading from a file.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::SlotDescription& ReasonerSlot();
 
     public:
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        /// <summary>Describes the Brain element, which <see cref="FactorySet.GetRoot" /> reports, since no factory builds a brain.</summary>
+        static const Factories::ComponentDescription& Description();
 
     private:
         Services::Diagnostics::BrainMonitor* _monitor = nullptr;
@@ -41,7 +54,7 @@ namespace Gaia::Core::Brains
         /// <remarks>Port: the brain owns its root reasoner.</remarks>
         explicit Brain(std::unique_ptr<Reasoners::ReasonerBase> rootReasoner);
 
-        // Port only: the deleted copy, since a brain owns its root reasoner and its blackboard.
+        // Port only: the deleted copy, since a brain owns its root reasoner.
         Brain(const Brain&) = delete;
         Brain& operator=(const Brain&) = delete;
 
@@ -53,7 +66,17 @@ namespace Gaia::Core::Brains
         /// </remarks>
         Blackboards::BrainBlackboard& GetBlackboard();
 
-        // Not in the pilot: the Blackboard setter, through which loading hands a brain a kept blackboard.
+        // Internal to the library.
+        /// <summary>The values the components of this character share among themselves.</summary>
+        /// <remarks>
+        ///     Port: the brain shares the blackboard with whoever handed it over, such as the brain it replaces, so it lives
+        ///     while either holds it.
+        /// </remarks>
+        void SetBlackboard(std::shared_ptr<Blackboards::BrainBlackboard> value);
+
+        // Port only: the brain's share of its blackboard, which a host swapping a character's brain hands to the load of
+        // the next one, where the C# hands over the blackboard itself.
+        const std::shared_ptr<Blackboards::BrainBlackboard>& GetBlackboardShare() const;
 
         /// <summary>The reasoner at the top of this character's decision tree. Null means the brain decides nothing.</summary>
         Reasoners::ReasonerBase* GetRootReasoner() const;
@@ -84,9 +107,9 @@ namespace Gaia::Core::Brains
         void SetIsEnabled(bool value);
 
     public:
-        // Not in the pilot: FaultPolicy, what the brain does with an exception, since the port throws none.
+        // Not in C++: FaultPolicy, what the brain does with an exception, since the port throws none.
 
-        // Not in the pilot: Fault, the exception that stopped the brain, since the port throws none.
+        // Not in C++: Fault, the exception that stopped the brain, since the port throws none.
 
         /// <summary>The monitor watching this brain and every reasoner in its tree, or null when nothing is watching.</summary>
         /// <remarks>
@@ -104,9 +127,24 @@ namespace Gaia::Core::Brains
         /// </remarks>
         void SetMonitor(Services::Diagnostics::BrainMonitor* value);
 
-        // Pending loading: Init, which loads the brain from a file and keeps in the brain a share of the creation data's
-        // default sources (AiCreationData::GetDefaultSources), so a component loaded with the default time or random
-        // source reads it while the brain runs.
+        /// <summary>Loads this brain's configuration from the creation data's node.</summary>
+        /// <remarks>
+        ///     <para>
+        ///         The brain stamps the tree beneath it. Its LogChannel comes from the creation data's Self actor when one is
+        ///         supplied, and its own Blackboard becomes the BrainBlackboard every descendant loads against, so a host never
+        ///         wires either by hand.
+        ///     </para>
+        ///     <para>
+        ///         No factory builds a brain, so Init holds the Brain element to its description itself, before the children
+        ///         load and again after. A Brain element with no Reasoner child loads, matching the runtime rule that a brain may
+        ///         decide nothing, and Enable warns about it. A Reasoner child replaces whatever RootReasoner held, so a brain
+        ///         built over a reasoner and then loaded keeps the loaded one.
+        ///     </para>
+        /// </remarks>
+        /// <returns>True when the configuration loaded. False after reporting what went wrong.</returns>
+        // Port: Init also keeps in the brain a share of the creation data's default time and random sources, so a
+        // component loaded with either reads it for as long as the brain lives.
+        bool Init(Factories::AiCreationData& creationData);
 
         /// <summary>Hands control to the brain, which starts RootReasoner deciding.</summary>
         /// <remarks>
@@ -134,14 +172,20 @@ namespace Gaia::Core::Brains
         /// <summary>Advances the monitor's cycle and runs the root reasoner, which is one cycle.</summary>
         void RunCycle();
 
-        // Not in the pilot: Contain, which keeps an exception as the brain's Fault, since the port throws none.
+        // Not in C++: Contain, which keeps an exception as the brain's Fault, since the port throws none.
 
         // Port only: the sink LogSink starts at, which the C# makes with new for each brain. A TraceLogSink holds no
         // state, so one serves them all.
         static Services::Log::TraceLogSink DefaultLogSink;
 
+        // Port only: the share of the default time and random sources of the creation data Init loaded from, kept so the
+        // components that took them can read them while the brain lives. In C# the collector keeps them alive.
+        std::shared_ptr<Factories::AiCreationData::DefaultSources> _defaultSources;
+
         // Backing fields of the auto-properties above.
-        Blackboards::BrainBlackboard _blackboard;
+        // Port: the blackboard is shared, since a host swapping a character's brain hands the old brain's blackboard to
+        // the new one.
+        std::shared_ptr<Blackboards::BrainBlackboard> _blackboard = std::make_shared<Blackboards::BrainBlackboard>();
         std::unique_ptr<Reasoners::ReasonerBase> _rootReasoner;
         Services::Log::ILogSink* _logSink = &DefaultLogSink;
         Strings::AiString _logChannel = Strings::AiString::Empty;

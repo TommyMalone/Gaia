@@ -5,6 +5,7 @@
 
 #include "Actions/PauseAction.h"
 #include "Actions/SubreasonerAction.h"
+#include "Brains/Brain.h"
 #include "Options/ConsiderationAndActionOption.h"
 #include "Porting/GaiaAssert.h"
 #include "Reasoners/DualUtilityReasoner.h"
@@ -116,6 +117,11 @@ namespace Gaia::Core::Factories
     ComponentFactory<WeightFunctionBase>& FactorySet::GetWeightFunctions()
     {
         return _weightFunctions;
+    }
+
+    const ComponentDescription& FactorySet::GetRoot() const
+    {
+        return Brains::Brain::Description();
     }
 
     IComponentFactory& FactorySet::Factory(ConceptualAbstraction abstraction)

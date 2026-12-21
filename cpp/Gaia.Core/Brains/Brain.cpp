@@ -1,15 +1,56 @@
 #include "Brains/Brain.h"
 
+#include "Entities/Actor.h"
+#include "Factories/ConceptualAbstraction.h"
+#include "Factories/FactorySet.h"
+#include "Porting/GaiaAssert.h"
 #include "Services/Diagnostics/BrainMonitor.h"
 #include "Services/Log/LogSinkExtensions.h"
+#include "Specifications/SpecificationNode.h"
 
 namespace Gaia::Core::Brains
 {
     using Blackboards::BrainBlackboard;
+    using Factories::AiCreationData;
+    using Factories::ComponentDescription;
+    using Factories::ConceptualAbstraction;
+    using Factories::DescriptionBuilder;
+    using Factories::SlotDescription;
     using Reasoners::ReasonerBase;
     using Services::Diagnostics::BrainMonitor;
     using Services::Log::ILogSink;
+    using Specifications::SpecificationNode;
     using Strings::AiString;
+
+    struct Brain::StaticFields
+    {
+        DescriptionBuilder Builder = DescriptionBuilder("The decisions of one character.");
+
+        SlotDescription ReasonerSlot = Builder.Slot("Reasoner", ConceptualAbstraction::Reasoners, 0, 1);
+
+        ComponentDescription Description = Builder.Build();
+    };
+
+    const Brain::StaticFields& Brain::GetStaticFields()
+    {
+        static const StaticFields staticFields;
+        return staticFields;
+    }
+
+    const DescriptionBuilder& Brain::Builder()
+    {
+        return GetStaticFields().Builder;
+    }
+
+    const SlotDescription& Brain::ReasonerSlot()
+    {
+        return GetStaticFields().ReasonerSlot;
+    }
+
+    const ComponentDescription& Brain::Description()
+    {
+        return GetStaticFields().Description;
+    }
 
     Services::Log::TraceLogSink Brain::DefaultLogSink;
 
@@ -21,6 +62,24 @@ namespace Gaia::Core::Brains
     }
 
     BrainBlackboard& Brain::GetBlackboard()
+    {
+        return *_blackboard;
+    }
+
+    void Brain::SetBlackboard(std::shared_ptr<BrainBlackboard> value)
+    {
+        if (value == nullptr)
+        {
+            // Port only: the C# takes a null and fails at the blackboard's first use. The brain keeps the blackboard it
+            // holds.
+            GAIA_ASSERT(false, "A brain's blackboard cannot be null.");
+            return;
+        }
+
+        _blackboard = std::move(value);
+    }
+
+    const std::shared_ptr<BrainBlackboard>& Brain::GetBlackboardShare() const
     {
         return _blackboard;
     }
@@ -80,6 +139,48 @@ namespace Gaia::Core::Brains
         }
     }
 
+    bool Brain::Init(AiCreationData& creationData)
+    {
+        if (!Description().RefuseUndescribed(creationData, true))
+        {
+            return false;
+        }
+
+        SpecificationNode& node = creationData.GetNode();
+
+        // Port only: the share of the default sources, which the components loaded below may take.
+        _defaultSources = creationData.GetDefaultSources();
+
+        SetLogSink(creationData.GetLogSink());
+        SetLogChannel(creationData.GetSelf() != nullptr ? creationData.GetSelf()->GetName()
+                                                        : creationData.GetLogChannel());
+
+        // The blackboard reports through the brain's sink under the brain's channel, so a kind mismatch on a
+        // character's own store is filed under that character. A kept blackboard is restamped for its new brain.
+        GetBlackboard().SetLogSink(GetLogSink());
+        GetBlackboard().SetLogChannel(GetLogChannel());
+
+        // Every child is the one Reasoner, since the description check refused anything else.
+        for (const std::shared_ptr<SpecificationNode>& child : node.GetChildren())
+        {
+            AiCreationData childData = creationData.ForChild(*child);
+            childData.SetLogChannel(GetLogChannel());
+            childData.SetBrainBlackboard(&GetBlackboard());
+
+            // Port: the reasoner the C# declares inside the call as out ReasonerBase? rootReasoner is a named local.
+            std::unique_ptr<ReasonerBase> rootReasoner;
+
+            if (!creationData.GetFactories().GetReasoners().TryCreate(childData, rootReasoner))
+            {
+                return false;
+            }
+
+            SetRootReasoner(std::move(rootReasoner));
+        }
+
+        return Description().RefuseShortSlots(creationData);
+    }
+
     void Brain::Enable()
     {
         if (IsEnabled())
@@ -87,7 +188,7 @@ namespace Gaia::Core::Brains
             return;
         }
 
-        // Not in the pilot: the refusal of a brain with a Fault, since the port throws none and no brain faults.
+        // Not in C++: the refusal of a brain with a Fault, since the port throws none and no brain faults.
 
         SetIsEnabled(true);
 
@@ -134,8 +235,8 @@ namespace Gaia::Core::Brains
             return;
         }
 
-        // Not in the pilot: the FaultPolicy test and the catch that contains a fault, since the port throws none. The
-        // cycle runs as it does under FaultPolicy.Rethrow, the C# default.
+        // Not in C++: the FaultPolicy test and the catch that contains a fault, since the port throws none. The cycle
+        // runs as it does under FaultPolicy.Rethrow, the C# default.
         RunCycle();
     }
 
