@@ -8,12 +8,12 @@
 namespace Gaia::Core::Porting
 {
     /// <summary>
-    ///     Formats a float as .NET formats one invariantly: the shortest text that reads back as the same float, a
-    ///     point for the decimal mark, and E notation, as in 1E+15 and 1E-05, for an exponent of 9 or more or below -4.
+    ///     Formats a float as std::to_chars does with no format given: the shortest text that reads back as the same
+    ///     float, with a point for the decimal mark. The text need not match what .NET writes for the same float.
     /// </summary>
     std::string FormatInvariant(float value);
 
-    /// <summary>Formats a double the same way, with E notation for an exponent of 17 or more or below -4.</summary>
+    /// <summary>Formats a double the same way.</summary>
     std::string FormatInvariant(double value);
 
     /// <summary>Formats an int as decimal digits with a leading minus for a negative value.</summary>

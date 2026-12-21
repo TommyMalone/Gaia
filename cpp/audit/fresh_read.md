@@ -378,6 +378,8 @@ Nothing from memory was used.
 - Effect: changes behavior. The text of an infinite `Seconds` (or any infinite number formatted through `FormatInvariant`) differs from the C#. NaN ("NaN") and -0 ("-0") match.
 
 > **Answer:** Fixed in 926631f: infinity prints as "Infinity" and "-Infinity", which `dotnet fsi` confirmed is what .NET 10 prints for `FormattableString.Invariant`. `PortingSpec` checks "Infinitys".
+>
+> **Note, December 21, 2026:** Tommy decided the C++ should not imitate .NET's number text ("I would prefer C++ not to imitate .NET's number text in this way. It's rather insignificant."). `FormatInvariant` is now plain `std::to_chars`, so an infinite `Seconds` prints "infs" and "-infs". The `PortingSpec` test for "Infinitys" is removed. See "Number text: the one loosened rule" in `cpp/PORTING.md`.
 
 ### F3. cpp/Gaia.Core/Services/Random/FixedRandomSource.cpp: the float-to-int truncation is undefined for NaN and out-of-range values
 - Where: Gaia.Core/Services/Random/FixedRandomSource.cs:39 and :68, and cpp/Gaia.Core/Services/Random/FixedRandomSource.cpp:26 and :55
