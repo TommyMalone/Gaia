@@ -13,8 +13,9 @@ namespace Gaia::Core::Porting
     {
         /// <summary>
         ///     Lays out the shortest round-trip digits that std::to_chars gives in scientific form the way .NET does.
-        ///     .NET picks fixed notation while the decimal exponent is at least -5 and below the type's precision, 9 for a
-        ///     float and 17 for a double, and E notation with a signed exponent of at least two digits otherwise.
+        ///     .NET picks fixed notation while the decimal exponent is at least -4 and below the type's precision, 9 for a
+        ///     float and 17 for a double, and E notation with a signed exponent of at least two digits otherwise, so 0.0001
+        ///     is written 0.0001 and 0.00001 is written 1E-05.
         /// </summary>
         std::string FormatShortest(const char* first, const char* last, int precision)
         {
@@ -65,7 +66,7 @@ namespace Gaia::Core::Porting
 
             int digitCount = static_cast<int>(digits.size());
 
-            if (exponent >= -5 && exponent < precision)
+            if (exponent >= -4 && exponent < precision)
             {
                 std::string text;
 
