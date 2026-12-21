@@ -155,8 +155,11 @@ namespace Gaia::Core::Porting
             }
 
             // An exponent is e or E, an optional sign and at least one digit. Without a digit the e is not part of the
-            // number, and the text fails at it below. .NET stops adding digits to an exponent once it reaches 100000000,
-            // and so does this.
+            // number, and the text fails at it below. .NET's Number.TryParseNumber, at an exponent digit that finds the
+            // exponent already at 100000000 or more, sets the exponent to int.MaxValue and the mantissa's scale to 0, and
+            // skips the digits left. This instead stops adding digits there and keeps the mantissa's scale. Through
+            // from_chars both give the same float, an infinity or a signed zero, for any text whose mantissa has fewer
+            // than about 10^8 digits.
             if (index < text.size() && (text[index] == 'e' || text[index] == 'E'))
             {
                 std::size_t exponentIndex = index + 1;
