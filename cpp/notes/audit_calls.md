@@ -1,0 +1,7 @@
+# Calls made: the audit scripts
+
+Entries for `cpp/PORTING.md` "Calls made", under "The audit scripts", written as that section writes them.
+
+- **Comments are matched in order only.** `compare_names_and_comments.py` no longer accepts a comment found anywhere in the twin file: the fallback that tested `block.key in other.key` over the unmatched blocks, on both sides, is gone. A comment out of order is reported where the C# has it and where the C++ has it.
+- **A comment moved within its method keeps its order and is still reported.** Each matched body comment is compared by its anchor, the identifiers of the code line it stands before (or the code to its left, for a comment at the end of a line), with Get and Set removed. A pair whose anchors share no identifier is reported as moved. Order alone cannot see a comment moved past one statement.
+- **Three narrow rules replace the fallback**, each named in the script's docstring: a fixture's helpers written below its tests in C# are read as standing just above the first test, as "Fixture helpers" under "Specs" places them; a marker line ending a C++ comment block ("Port: a DualUtilityReasoner stands in ...") is cut from the block before matching; and a C++ comment standing at a C# comment's own place may add a `Port:` note or a sentence listed for the file in `PORTING_COMMENTS.md`, such as the ownership sentences added to five remarks. The anchor reads past `Assert.Multiple(() =>` (which becomes consecutive checks) and past a C++ local declared with no value before an out argument.

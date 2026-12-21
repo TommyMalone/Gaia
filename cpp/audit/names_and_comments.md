@@ -26,7 +26,7 @@ script's rules accept; "Reported" counts the rest, each listed below.
 | Gaia.Core.Tests/Helpers/StubWeightedConsideration | 7 | 6 | 1 | 8 | 6 | 2 | 0 |
 | Gaia.Core.Tests/Integration/AllocationSpec | 0 | 0 | 0 | 8 | 4 | 4 | 0 |
 | Gaia.Core.Tests/Integration/GuardSpec | 0 | 0 | 0 | 28 | 28 | 0 | 0 |
-| Gaia.Core.Tests/Options/ConsiderationAndActionOptionSpec | 0 | 0 | 0 | 9 | 1 | 8 | 0 |
+| Gaia.Core.Tests/Options/ConsiderationAndActionOptionSpec | 0 | 0 | 0 | 9 | 2 | 7 | 0 |
 | Gaia.Core.Tests/Options/OptionBaseSpec | 0 | 0 | 0 | 6 | 6 | 0 | 0 |
 | Gaia.Core.Tests/Reasoners/DualUtilityReasonerSpec | 0 | 0 | 0 | 24 | 21 | 3 | 0 |
 | Gaia.Core.Tests/Services/Log/LogSinkSpec | 0 | 0 | 0 | 4 | 0 | 4 | 0 |
@@ -34,7 +34,7 @@ script's rules accept; "Reported" counts the rest, each listed below.
 | Gaia.Core.Tests/Services/Random/Xoshiro128RandomSourceSpec | 0 | 0 | 0 | 5 | 4 | 1 | 0 |
 | Gaia.Core.Tests/Services/Time/SecondsSpec | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
 | Gaia.Core.Tests/Services/Time/SystemTimeSourceSpec | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
-| Gaia.Core.Tests/Spatial/RotationSpec | 0 | 0 | 0 | 14 | 11 | 3 | 0 |
+| Gaia.Core.Tests/Spatial/RotationSpec | 0 | 0 | 0 | 14 | 12 | 2 | 0 |
 | Gaia.Core.Tests/Spatial/Vector3Spec | 0 | 0 | 0 | 2 | 2 | 0 | 0 |
 | Gaia.Core.Tests/Strings/AiStringSpec | 0 | 0 | 0 | 4 | 2 | 2 | 0 |
 | Gaia.Core.Tests/Strings/AiStringTableSpec | 0 | 0 | 0 | 3 | 3 | 0 | 0 |
@@ -55,14 +55,14 @@ script's rules accept; "Reported" counts the rest, each listed below.
 | Gaia.Core/Considerations/TuningConsideration | 6 | 4 | 2 | 6 | 5 | 1 | 0 |
 | Gaia.Core/Considerations/VariableConsiderationBase | 16 | 11 | 5 | 15 | 8 | 7 | 0 |
 | Gaia.Core/Considerations/WeightedConsiderationBase | 10 | 8 | 2 | 10 | 7 | 3 | 0 |
-| Gaia.Core/DataStores/DataStoreBase | 39 | 39 | 0 | 35 | 29 | 6 | 0 |
+| Gaia.Core/DataStores/DataStoreBase | 39 | 39 | 0 | 35 | 32 | 3 | 0 |
 | Gaia.Core/DataStores/DataStoreEntry | 3 | 3 | 0 | 4 | 4 | 0 | 0 |
 | Gaia.Core/DataStores/DataStoreEntryEnumerator | 7 | 7 | 0 | 7 | 4 | 3 | 0 |
 | Gaia.Core/DataStores/DataStoreValueType | 9 | 9 | 0 | 1 | 1 | 0 | 0 |
 | Gaia.Core/Entities/Actor | 3 | 3 | 0 | 3 | 3 | 0 | 0 |
 | Gaia.Core/Entities/Contact | 1 | 1 | 0 | 1 | 1 | 0 | 0 |
 | Gaia.Core/Entities/EntityBase | 6 | 6 | 0 | 6 | 5 | 1 | 0 |
-| Gaia.Core/Entities/Threat | 3 | 3 | 0 | 3 | 2 | 1 | 0 |
+| Gaia.Core/Entities/Threat | 3 | 3 | 0 | 3 | 3 | 0 | 0 |
 | Gaia.Core/Options/ConsiderationAndActionOption | 6 | 1 | 5 | 5 | 3 | 2 | 0 |
 | Gaia.Core/Options/OptionBase | 27 | 23 | 4 | 26 | 19 | 7 | 0 |
 | Gaia.Core/Reasoners/DualUtilityReasoner | 9 | 5 | 4 | 11 | 10 | 1 | 0 |
@@ -83,14 +83,14 @@ script's rules accept; "Reported" counts the rest, each listed below.
 | Gaia.Core/Spatial/Rotation | 19 | 19 | 0 | 14 | 14 | 0 | 0 |
 | Gaia.Core/Spatial/Vector3 | 21 | 21 | 0 | 12 | 12 | 0 | 0 |
 | Gaia.Core/Strings/AiString | 13 | 12 | 1 | 8 | 7 | 1 | 0 |
-| Gaia.Core/Strings/AiStringTable | 11 | 10 | 1 | 12 | 9 | 3 | 0 |
+| Gaia.Core/Strings/AiStringTable | 11 | 10 | 1 | 12 | 10 | 2 | 0 |
 | Gaia.Core/WeightFunctions/BooleanWeightFunction | 10 | 5 | 5 | 9 | 7 | 2 | 0 |
 | Gaia.Core/WeightFunctions/ConstantWeightFunction | 10 | 8 | 2 | 10 | 9 | 1 | 0 |
 | Gaia.Core/WeightFunctions/FloatSequenceEntry | 8 | 8 | 0 | 10 | 10 | 0 | 0 |
-| Gaia.Core/WeightFunctions/FloatSequenceWeightFunction | 20 | 9 | 11 | 15 | 8 | 7 | 0 |
+| Gaia.Core/WeightFunctions/FloatSequenceWeightFunction | 20 | 9 | 11 | 15 | 9 | 6 | 0 |
 | Gaia.Core/WeightFunctions/WeightFunctionBase | 15 | 13 | 2 | 15 | 10 | 5 | 0 |
 | Gaia.Core/WeightFunctions/WeightValues | 23 | 13 | 10 | 14 | 8 | 6 | 0 |
-| **Total** | **565** | **462** | **103** | **742** | **574** | **168** | **0** |
+| **Total** | **565** | **462** | **103** | **742** | **582** | **160** | **0** |
 
 ## Reported
 

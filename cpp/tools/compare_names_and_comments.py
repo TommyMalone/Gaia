@@ -25,8 +25,26 @@ What it allows, and nothing else:
 - "Port:" notes inside a C++ doc block, for a file with a row in cpp/PORTING_COMMENTS.md;
 - a comment listed for that file in cpp/PORTING_COMMENTS.md: a block holding a phrase of four or more words quoted
   in that file's rows;
+- a C++ comment that stands at the place of a C# comment (the two are paired by the ordered match, never searched
+  for elsewhere in the file), holds every word of it in order, and adds only a "Port:" note or words listed for that
+  file in cpp/PORTING_COMMENTS.md, such as an ownership sentence added to a remarks;
+- a marker line ("Port:", "Port only", ...) that ends a C++ line comment block: the block is compared without it, so
+  "// An assembled option ... at enable." followed by "// Port: a DualUtilityReasoner stands in ..." matches the C#
+  line alone;
+- fixture helpers moved above their tests (the rule "Fixture helpers" in cpp/PORTING.md "Calls made", under
+  "Specs"): in a spec file, the comments of a fixture's helper members (its methods, fields and nested types that
+  are not tests) written below its first test are read as if they stood just above that first test, in their own
+  order. Nothing else is read out of place.
 - an <exception> tag whose cref names GAIA_ASSERT, the blanket change PORTING_COMMENTS.md describes;
 - the renames listed in RENAMES below, each logged in cpp/PORTING.md "Calls made".
+
+Comments are matched in order only. A C# comment whose words appear elsewhere in the twin file, out of order, is
+reported, both where the C# has it and where the C++ has it. A body comment that keeps its order but stands before
+another statement is reported too: each matched line comment is compared by its anchor, the identifiers of the code
+line it stands before (or, for a comment at the end of a line, of the code to its left), with a leading Get or Set
+removed and a few spellings that differ only by language read as one (STATEMENT_WORDS). The anchor reads past the
+lines ANCHOR_SKIPPED and DECLARED_FOR_OUT name, each with the rule that allows it. A pair whose anchors share no
+identifier is reported as moved.
 
 Everything else is reported. Run from anywhere: python3 cpp/tools/compare_names_and_comments.py [output.md].
 Standard library only.
@@ -485,8 +503,17 @@ class Block:
 
     def refresh(self):
         text = self.text
+        self.marker_tail = ""
         if self.kind == "///" and self.source != "cs":
             text, self.has_port_note = without_port_notes(text)
+        elif self.kind == "//" and self.source != "cs":
+            # A marker line ends the comment it follows: compare the lines above it.
+            lines = text.split("\n")
+            for index, line in enumerate(lines):
+                if line.strip().startswith(MARKERS):
+                    text = "\n".join(lines[:index])
+                    self.marker_tail = "\n".join(lines[index:])
+                    break
         self.key = comparable(text)
 
 
@@ -511,7 +538,116 @@ def comment_blocks(text, comments, source):
 
 
 def is_marker(block):
-    return block.kind == "//" and block.text.strip().startswith(MARKERS)
+    return block.kind == "//" and block.marker_tail != "" and not block.key
+
+
+# Words a statement spells differently in C# and C++, read as one for a comment's anchor, and words that carry no
+# meaning there (types, qualifiers, the library's namespaces).
+STATEMENT_WORDS = {"foreach": "for", "null": "nullptr", "var": "", "auto": "", "const": "", "std": "", "new": "",
+                   "unique_ptr": "", "make_unique": "", "move": "", "get": "", "this": "", "static_cast": "",
+                   "float": "", "double": "", "int": "", "bool": "", "void": "", "string": "", "string_view": "",
+                   "uint32_t": "", "int32_t": "", "uint64_t": "", "size_t": "", "uint": "", "ulong": "", "f": "",
+                   "Gaia": "", "Core": "", "Porting": "", "in": "", "out": "", "ref": "", "is": ""}
+
+
+# Lines a comment's anchor reads past, with the rule that allows each:
+# - "Assert.Multiple(() =>" and a lone "{": Assert.Multiple becomes consecutive checks (cpp/PORTING.md, "The specs");
+# - a C++ local declared with no value ("float ammo;"), which the port writes before the statement that fills it
+#   through an out argument ("Out parameters in specs" under "Calls made"): the anchor is that line and the next.
+ANCHOR_SKIPPED = re.compile(r"^\s*(?:Assert\.Multiple\(\(\)\s*=>\s*\{?|\{)\s*$")
+DECLARED_FOR_OUT = re.compile(r"^\s*[\w:<>]+(?:\s*[*&])?\s+\w+\s*;\s*$")
+
+
+def anchor_lines(blank, block):
+    """The code lines a comment's anchor is read from: the code to its left when it ends a line of code, otherwise
+    the next code line, read past the lines ANCHOR_SKIPPED and DECLARED_FOR_OUT name."""
+    if block.trailing:
+        line_start = blank.rfind("\n", 0, block.start) + 1
+        return [blank[line_start:block.start]]
+    lines = []
+    position = block.end
+    while position < len(blank):
+        next_line = blank.find("\n", position + 1)
+        next_line = len(blank) if next_line < 0 else next_line
+        code = blank[position:next_line]
+        position = next_line
+        if not code.strip() or ANCHOR_SKIPPED.match(code):
+            continue
+        lines.append(code)
+        if not DECLARED_FOR_OUT.match(code):
+            break
+    return lines
+
+
+def anchor_words(blank, block):
+    """The identifiers of the code a comment stands before, or beside when it ends a line of code."""
+    lines = anchor_lines(blank, block)
+    if lines and lines[0].strip().startswith("}"):
+        return {"<end of block>"}
+    words = set()
+    for word in re.findall(r"[A-Za-z_]\w*", " ".join(lines)):
+        word = STATEMENT_WORDS.get(word, word)
+        word = re.sub(r"^(?:Get|Set)(?=[A-Z])", "", word)
+        if word:
+            words.add(word.lower())
+    return words
+
+
+def anchor_text(blank, block):
+    """The code line a comment's anchor is read from, for the report."""
+    return " ".join(source_text.normalize_space(line) for line in anchor_lines(blank, block))
+
+
+def ordered_extension(cs_block, cpp_block, phrases):
+    """True when a C++ comment standing at a C# comment's place holds all of its words in order and adds only a Port:
+    note or words listed for the file in PORTING_COMMENTS.md."""
+    cs_words = cs_block.key.split()
+    cpp_words = cpp_block.key.split()
+    if not cs_words or len(cpp_words) <= len(cs_words):
+        return False
+    matcher = difflib.SequenceMatcher(None, cs_words, cpp_words, autojunk=False)
+    if sum(size for _, _, size in matcher.get_matching_blocks()) != len(cs_words):
+        return False
+    added = []
+    for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+        if tag == "insert":
+            added.append(" ".join(cpp_words[b1:b2]))
+        elif tag != "equal":
+            return False
+    if cpp_block.has_port_note:
+        return True
+    return all(piece.startswith("port:") or listed_phrase(Block("//", 0, 0, piece, "listed"), phrases)
+               or any(piece in row for row in phrases) for piece in added)
+
+
+def spec_order(cs_text, cs_members, blocks):
+    """Spec files only: the C# comments in the order the C++ fixture writes them, with each fixture's helpers (the
+    members below its first test that are not tests) read as if they stood just above that first test."""
+    tests = [m for m in cs_members if m.origin == "member" and is_test(cs_text, m)]
+    fixtures = [m for m in cs_members if m.origin == "type" and any(m.start < t.start < m.end for t in tests)]
+    helpers = []
+    for fixture in fixtures:
+        first = min(t.start for t in tests if fixture.start < t.start < fixture.end)
+        for member in cs_members:
+            if member is fixture or not (first < member.start and member.end <= fixture.end):
+                continue
+            if member.origin == "member" and is_test(cs_text, member):
+                continue
+            helpers.append((member.start, member.end, first))
+
+    def position(block):
+        for start, end, first in helpers:
+            if start <= block.start < end:
+                return (first, 0, block.start)
+        return (block.start, 1, 0)
+
+    return sorted(blocks, key=position)
+
+
+def is_test(cs_text, member):
+    head = cs_text[member.start:member.end]
+    paren = head.find("(")
+    return bool(re.search(r"\[\s*(?:Test|TestCase)\b", head[:paren if paren >= 0 else len(head)]))
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -590,11 +726,14 @@ def compare(key, cs_path, cpp_paths, listed, renames):
         return any(start <= block.start < end for start, end in excluded_ranges)
 
     excluded_count = len([b for b in cs_blocks if excluded(b)])
-    cs_doc = [b for b in cs_blocks if b.kind == "///" and not excluded(b)]
-    cs_line = [b for b in cs_blocks if b.kind != "///" and not excluded(b)]
+    ordered_cs = spec_order(cs_text, cs_members, cs_blocks) if is_spec else cs_blocks
+    cs_doc = [b for b in ordered_cs if b.kind == "///" and not excluded(b)]
+    cs_line = [b for b in ordered_cs if b.kind != "///" and not excluded(b)]
     cpp_doc = []
     cpp_line = []
+    cpp_texts = {}
     for path, text, blank, comments in cpp_sources:
+        cpp_texts[path] = (text, blank)
         port_only = [(start, port_only_end(text, start, end)) for start, end, kind, body in comments
                      if body.strip().startswith("Port only") and "from here to the end of" in body + text[end:end + 200]]
         for block in comment_blocks(text, comments, path):
@@ -615,6 +754,7 @@ def compare(key, cs_path, cpp_paths, listed, renames):
     for cs_list, cpp_list, label in ((cs_doc, cpp_doc, "doc comment"), (cs_line, cpp_line, "comment")):
         remaining = list(cs_list)
         unmatched_cpp = []
+        pairs = []
         sources = []
         for block in cpp_list:
             if block.source not in sources:
@@ -624,10 +764,22 @@ def compare(key, cs_path, cpp_paths, listed, renames):
             matcher = difflib.SequenceMatcher(None, [b.key for b in remaining], [b.key for b in these], autojunk=False)
             used_cs = set()
             used_cpp = set()
-            for a, b, size in matcher.get_matching_blocks():
-                for offset in range(size):
-                    used_cs.add(a + offset)
-                    used_cpp.add(b + offset)
+            for tag, a1, a2, b1, b2 in matcher.get_opcodes():
+                if tag == "equal":
+                    for offset in range(a2 - a1):
+                        used_cs.add(a1 + offset)
+                        used_cpp.add(b1 + offset)
+                        pairs.append((remaining[a1 + offset], these[b1 + offset]))
+                elif tag == "replace":
+                    # A C++ comment at the C# comment's own place that only adds a Port: note or a listed sentence.
+                    b = b1
+                    for a in range(a1, a2):
+                        for candidate in range(b, b2):
+                            if ordered_extension(remaining[a], these[candidate], phrases):
+                                used_cs.add(a)
+                                used_cpp.add(candidate)
+                                b = candidate + 1
+                                break
             matched_blocks += len(used_cs)
             remaining = [blk for index, blk in enumerate(remaining) if index not in used_cs]
             unmatched_cpp.extend(blk for index, blk in enumerate(these) if index not in used_cpp)
@@ -636,8 +788,6 @@ def compare(key, cs_path, cpp_paths, listed, renames):
             if excluded(block):
                 allowed_blocks += 1
             elif listed_phrase(block, phrases):
-                allowed_blocks += 1
-            elif any(block.key and block.key in other.key for other in unmatched_cpp):
                 allowed_blocks += 1
             else:
                 reported.append(f"{label} only in C# (or out of order), line {source_text.line_of(cs_text, block.start)}:"
@@ -651,11 +801,22 @@ def compare(key, cs_path, cpp_paths, listed, renames):
                 continue
             if listed_phrase(block, phrases):
                 continue
-            if any(other.key and other.key in block.key for other in cs_list):
-                continue
-            cpp_text = source_text.read(block.source)
+            cpp_text = cpp_texts[block.source][0]
             reported.append(f"{label} only in C++ (or out of order), {os.path.basename(block.source)} line "
                             f"{source_text.line_of(cpp_text, block.start)}: {quote(block.text)}")
+
+        # A body comment that kept its order but stands before another statement.
+        if label == "comment":
+            for cs_block, cpp_block in pairs:
+                cs_words = anchor_words(cs_blank, cs_block)
+                cpp_text, cpp_blank = cpp_texts[cpp_block.source]
+                cpp_words = anchor_words(cpp_blank, cpp_block)
+                if cs_words and cpp_words and not cs_words & cpp_words:
+                    reported.append(f"comment moved: line {source_text.line_of(cs_text, cs_block.start)} stands before "
+                                    f"`{anchor_text(cs_blank, cs_block)}` in C#, and "
+                                    f"{os.path.basename(cpp_block.source)} line "
+                                    f"{source_text.line_of(cpp_text, cpp_block.start)} before "
+                                    f"`{anchor_text(cpp_blank, cpp_block)}`: {quote(cs_block.text)}")
 
     result["cs_blocks"] = len(cs_blocks)
     result["matched_blocks"] = matched_blocks
