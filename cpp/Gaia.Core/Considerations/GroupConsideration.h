@@ -8,6 +8,9 @@
 #include "Considerations/ConsiderationBase.h"
 #include "Considerations/GroupConsiderationBase.h"
 #include "Considerations/RankOperator.h"
+#include "Factories/AttributeDescription.h"
+#include "Factories/ComponentDescription.h"
+#include "Factories/DescriptionBuilder.h"
 #include "WeightFunctions/WeightValues.h"
 
 namespace Gaia::Core::Considerations
@@ -35,14 +38,22 @@ namespace Gaia::Core::Considerations
     class GroupConsideration final : public GroupConsiderationBase
     {
     private:
-        // Pending loading: Builder.
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
 
-        // Pending loading: BooleanOperatorAttribute.
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
 
-        // Pending loading: RankOperatorAttribute.
+        static const Factories::DescriptionBuilder& Builder();
+
+        static const Factories::AttributeDescription& BooleanOperatorAttribute();
+
+        static const Factories::AttributeDescription& RankOperatorAttribute();
 
     public:
-        // Pending loading: Description.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Internal to the library.
         /// <summary>Creates a group that holds nothing until a configuration loads.</summary>
@@ -80,7 +91,8 @@ namespace Gaia::Core::Considerations
         void SetRankOperator(Considerations::RankOperator value);
 
     protected:
-        // Pending loading: OnGroupInit.
+        /// <inheritdoc />
+        bool OnGroupInit(Factories::AiCreationData& creationData) override;
 
         /// <inheritdoc />
         /// <remarks>
@@ -96,9 +108,15 @@ namespace Gaia::Core::Considerations
         /// <summary>Combines a rank already read with the next one, under RankOperator.</summary>
         float CombineRanks(float combined, float rank) const;
 
-        // Pending loading: ReportNotHoldingOtherThanOne.
+        /// <summary>Reports a Not group that holds no consideration or more than one.</summary>
+        void ReportNotHoldingOtherThanOne(const Factories::AiCreationData& creationData) const;
 
-        // Pending loading: WarnWhenATuningFixesTheAnswer.
+        /// <summary>Warns when a Tuning held under Or or Not fixes the group's answer on every cycle.</summary>
+        /// <remarks>
+        ///     Under Or a Tuning that vetoes is left out, so it fixes nothing. Under Not the one Tuning fixes the answer
+        ///     either way, and the group does the opposite of what the Tuning does.
+        /// </remarks>
+        void WarnWhenATuningFixesTheAnswer(const Factories::AiCreationData& creationData) const;
 
         // Backing fields of the auto-properties above.
         Considerations::BooleanOperator _booleanOperator = Considerations::BooleanOperator::And;

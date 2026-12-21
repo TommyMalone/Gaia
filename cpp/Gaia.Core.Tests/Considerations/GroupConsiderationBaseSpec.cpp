@@ -4,6 +4,9 @@
 
 #include <Considerations/ConsiderationBase.h>
 #include <Considerations/GroupConsiderationBase.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordingGroupConsideration.h>
 #include <Helpers/RecordingLogSink.h>
@@ -16,10 +19,13 @@
 namespace Gaia::Core::Tests::Considerations
 {
     using namespace Gaia::Core::Considerations;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordingGroupConsideration;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
     using Helpers::StubConsideration;
 
     /// <summary>
@@ -112,10 +118,56 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(group.GetTotalsAtCombine() == standardTotals);
         }
 
-        // Pending loading: LoadsWhatItHoldsBeforeItsOwnConfiguration.
+        TEST_CASE_FIXTURE(GroupConsiderationBaseSpec, "LoadsWhatItHoldsBeforeItsOwnConfiguration")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"RecordingGroup\">\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"1\"/>\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"2\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesWhenItsOwnConfigurationFails.
+            RecordingGroupConsideration loaded;
 
-        // Pending loading: SkipsItsOwnConfigurationWhenAHeldConsiderationFailsToLoad.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK_MESSAGE(loaded.GetCountAtGroupInit() == 2, "both held considerations were in when the hook ran");
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationBaseSpec, "RefusesWhenItsOwnConfigurationFails")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"RecordingGroup\">\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"1\"/>\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"2\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            RecordingGroupConsideration loaded;
+            loaded.SetGroupInitAnswer(false);
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK_MESSAGE(loaded.GetCountAtGroupInit() == 2, "both held considerations loaded before the hook refused");
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationBaseSpec, "SkipsItsOwnConfigurationWhenAHeldConsiderationFailsToLoad")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"RecordingGroup\">\n"
+                                                 "    <Consideration Type=\"Unregistered\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            RecordingGroupConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Consideration element's type Unregistered is not registered",
+                  });
+            CHECK_MESSAGE(loaded.GetCountAtGroupInit() == -1, "the hook never ran");
+        }
     }
 }

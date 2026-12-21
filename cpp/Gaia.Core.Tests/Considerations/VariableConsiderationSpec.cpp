@@ -1,25 +1,37 @@
 #include <doctest.h>
 
 #include <Blackboards/BrainBlackboard.h>
+#include <Blackboards/WorldBlackboard.h>
 #include <Considerations/BooleanVariableConsideration.h>
+#include <Considerations/ConsiderationBase.h>
 #include <Considerations/FloatVariableConsideration.h>
 #include <Considerations/IntVariableConsideration.h>
 #include <Considerations/StringVariableConsideration.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/RecordingWeightFunction.h>
 #include <Helpers/SpecSupport.h>
+#include <Strings/AiString.h>
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Considerations
 {
     using namespace Gaia::Core::Considerations;
     using Gaia::Core::Blackboards::BrainBlackboard;
+    using Gaia::Core::Blackboards::WorldBlackboard;
+    using Gaia::Core::Factories::AiCreationData;
+    using Gaia::Core::Strings::AiString;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
     using Helpers::RecordingWeightFunction;
+    using Helpers::StringList;
 
     /// <summary>Covers what separates the four variable considerations, the type each reads and the conversion it reaches.</summary>
     /// <remarks>
@@ -186,15 +198,101 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(_weightFunction->GetLastFloat() == 0.25f);
         }
 
-        // Skipped: LoadsItsConfigurationFromANode, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "LoadsItsConfigurationFromANode")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"FloatVariable\" Variable=\"Health\">\n"
+                                                 "    <Missing Multiplier=\"0\"/>\n"
+                                                 "    <WeightFunction Type=\"Constant\" Addend=\"2\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            creationData.SetBrainBlackboard(_blackboard.get());
 
-        // Skipped: ReadsTheWorldStoreWhenAsked, which covers only Init, loading from a file.
+            AiString healthName = "Health";
+            FloatVariableConsideration loaded;
 
-        // Skipped: RefusesAStoreItDoesNotKnow, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK_MESSAGE(loaded.GetDataStore() == _blackboard.get(), "the brain store is the default");
+            CHECK(loaded.GetVariableName() == healthName);
+            CHECK(loaded.GetMissingVariableWeights() == WeightValues::Vetoed);
+            // Port: Is.InstanceOf is the type name, since the port has no RTTI, and a null is no instance, as in NUnit.
+            CHECK((loaded.GetWeightFunction() != nullptr &&
+                   loaded.GetWeightFunction()->GetTypeName() == "ConstantWeightFunction"));
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Skipped: RefusesANodeWithNoWeightFunction, which covers only the factory, loading from a file.
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "ReadsTheWorldStoreWhenAsked")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"BooleanVariable\" Variable=\"IsRaining\" Store=\"World\">\n"
+                                                 "    <WeightFunction Type=\"Constant\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: ReadsTheBrainStoreWhenNamedExplicitly, which covers only Init, loading from a file.
+            WorldBlackboard worldBlackboard;
+            creationData.SetBrainBlackboard(_blackboard.get());
+            creationData.SetWorldBlackboard(&worldBlackboard);
+
+            BooleanVariableConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetDataStore() == &worldBlackboard);
+        }
+
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "RefusesAStoreItDoesNotKnow")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"BooleanVariable\" Variable=\"IsRaining\" Store=\"Global\"/>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            BooleanVariableConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element's Store is not Brain or World, it reads \"Global\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "RefusesANodeWithNoWeightFunction")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"FloatVariable\" Variable=\"Health\"/>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            // The factory refuses the short slot after Init returns true, so the test loads through the factory rather than
+            // calling Init.
+            std::unique_ptr<ConsiderationBase> loaded;
+            bool wasCreated = creationData.GetFactories().GetConsiderations().TryCreate(creationData, loaded);
+
+            CHECK(wasCreated == false);
+            CHECK(loaded == nullptr);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element has no WeightFunction element",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "ReadsTheBrainStoreWhenNamedExplicitly")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"BooleanVariable\" Variable=\"UnderFire\" Store=\"Brain\">\n"
+                                                 "    <WeightFunction Type=\"Constant\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            creationData.SetBrainBlackboard(_blackboard.get());
+
+            BooleanVariableConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetDataStore() == _blackboard.get());
+            CHECK(_logSink->GetEntries().empty());
+        }
 
         TEST_CASE_FIXTURE(VariableConsiderationSpec, "WarnsOnceWhenItsVariableWasNeverWritten")
         {
@@ -214,12 +312,86 @@ namespace Gaia::Core::Tests::Considerations
                           "the second read stays quiet, one warning per consideration");
         }
 
-        // Skipped: StaysQuietWhenMissingWasConfiguredExplicitly, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "StaysQuietWhenMissingWasConfiguredExplicitly")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"FloatVariable\" Variable=\"Health\">\n"
+                                                 "    <Missing Multiplier=\"0\"/>\n"
+                                                 "    <WeightFunction Type=\"Constant\" Addend=\"2\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            creationData.SetBrainBlackboard(_blackboard.get());
 
-        // Skipped: RefusesAWeightFunctionThatCannotConvertItsValue, which covers only Init, loading from a file.
+            FloatVariableConsideration loaded;
 
-        // Skipped: NamesTheWeightFunctionElementAsTheDocumentSpellsIt, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == true);
 
-        // Skipped: RefusesTheWorldStoreWhenNoneWasSupplied, which covers only Init, loading from a file.
+            loaded.Calculate();
+
+            CHECK_MESSAGE(_logSink->GetEntries().empty(),
+                          "an authored Missing element makes serving those values the designed expectation");
+        }
+
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "RefusesAWeightFunctionThatCannotConvertItsValue")
+        {
+            // A Boolean function converts a bool and nothing else, so handing it the float this consideration reads
+            // would throw on the decision path. Loading refuses the pairing instead.
+            constexpr std::string_view snippet = "<Consideration Type=\"FloatVariable\" Variable=\"Health\">\n"
+                                                 "    <WeightFunction Type=\"Boolean\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            creationData.SetBrainBlackboard(_blackboard.get());
+
+            FloatVariableConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the WeightFunction element's type Boolean does not convert a float",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "NamesTheWeightFunctionElementAsTheDocumentSpellsIt")
+        {
+            // The element matches its slot in any casing, and the refusal spells it as the document does.
+            constexpr std::string_view snippet = "<Consideration Type=\"FloatVariable\" Variable=\"Health\">\n"
+                                                 "    <weightfunction Type=\"Boolean\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+            creationData.SetBrainBlackboard(_blackboard.get());
+
+            FloatVariableConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the weightfunction element's type Boolean does not convert a float",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(VariableConsiderationSpec, "RefusesTheWorldStoreWhenNoneWasSupplied")
+        {
+            // The loader knows at load time that no world blackboard exists, so a configuration that asks for one is
+            // refused there rather than silently reading missing values forever.
+            constexpr std::string_view snippet = "<Consideration Type=\"BooleanVariable\" Variable=\"IsRaining\" Store=\"World\">\n"
+                                                 "    <WeightFunction Type=\"Boolean\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            BooleanVariableConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element's Store is World and no world blackboard was supplied",
+                  });
+        }
     }
 }

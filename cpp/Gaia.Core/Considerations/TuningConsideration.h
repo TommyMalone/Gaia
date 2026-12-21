@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "Considerations/ConsiderationBase.h"
+#include "Factories/ComponentDescription.h"
 #include "WeightFunctions/WeightValues.h"
 
 namespace Gaia::Core::Considerations
@@ -11,6 +12,14 @@ namespace Gaia::Core::Considerations
     /// <seealso>"Modular AI", Section 8.6.2.3</seealso>
     class TuningConsideration final : public ConsiderationBase
     {
+    private:
+        // Port only: StaticFields, the static readonly fields of the C# class, made once in the C# order the first time
+        // one is read.
+        struct StaticFields;
+
+        // Port only: the shared StaticFields.
+        static const StaticFields& GetStaticFields();
+
     public:
         // Internal to the library.
         /// <summary>What a Tuning element reads as before its own attributes are applied.</summary>
@@ -20,7 +29,8 @@ namespace Gaia::Core::Considerations
         /// </remarks>
         static const WeightFunctions::WeightValues Default;
 
-        // Not in the pilot: Description, a description for loading from a file.
+        // Internal to the library.
+        static const Factories::ComponentDescription& Description();
 
         // Internal to the library.
         /// <summary>Creates a consideration that reports the chapter's Tuning defaults until a configuration loads.</summary>
@@ -31,7 +41,8 @@ namespace Gaia::Core::Considerations
         explicit TuningConsideration(WeightFunctions::WeightValues weights);
 
     protected:
-        // Not in the pilot: OnInit, which loads the values from a file.
+        /// <inheritdoc />
+        bool OnInit(Factories::AiCreationData& creationData) override;
 
     public:
         /// <inheritdoc />

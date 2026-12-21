@@ -3,6 +3,9 @@
 #include <Blackboards/BrainBlackboard.h>
 #include <Considerations/EntityExistsConsideration.h>
 #include <Entities/EntityBase.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/RecordingWeightFunction.h>
 #include <Helpers/SpecSupport.h>
@@ -10,6 +13,7 @@
 #include <WeightFunctions/BooleanWeightFunction.h>
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Considerations
@@ -17,8 +21,10 @@ namespace Gaia::Core::Tests::Considerations
     using namespace Gaia::Core::Considerations;
     using Gaia::Core::Blackboards::BrainBlackboard;
     using Gaia::Core::Entities::EntityBase;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::WeightFunctions::BooleanWeightFunction;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
     using Helpers::RecordingWeightFunction;
     using Helpers::StubEntity;
@@ -171,6 +177,36 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(lineOfRetreat.GetWeights() == WeightValues::Neutral);
         }
 
-        // Skipped: LoadsItsListNameAndWeightFunction, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(EntityExistsConsiderationSpec, "LoadsItsListNameAndWeightFunction")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"EntityExists\" Variable=\"Contacts\">\n"
+                                                 "    <WeightFunction Type=\"Boolean\">\n"
+                                                 "        <False Multiplier=\"0\"/>\n"
+                                                 "    </WeightFunction>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            BrainBlackboard blackboard;
+            creationData.SetBrainBlackboard(&blackboard);
+
+            StubEntity contact("Contact");
+            std::vector<EntityBase*> contacts{&contact};
+            blackboard.SetEntityList("Contacts", contacts);
+
+            EntityExistsConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+
+            loaded.Calculate();
+
+            CHECK_MESSAGE(loaded.GetWeights() == WeightValues::Neutral, "a valid entity takes the true side");
+
+            contact.SetIsValid(false);
+            loaded.Calculate();
+
+            CHECK_MESSAGE(loaded.GetWeights() == WeightValues::Vetoed, "a list of invalid entities takes the false side");
+        }
     }
 }

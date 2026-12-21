@@ -65,7 +65,8 @@ namespace Gaia::Core::Tests::Helpers
         void SetAddendSum(float value);
 
     protected:
-        // Pending loading: OnGroupInit.
+        /// <summary>Records how many considerations are held, then reports GroupInitAnswer.</summary>
+        bool OnGroupInit(Factories::AiCreationData& creationData) override;
 
         /// <summary>Records what it reads, then reports Answer, or Totals when Answer is null.</summary>
         WeightFunctions::WeightValues CombineWeights() override;

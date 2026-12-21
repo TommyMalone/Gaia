@@ -3,8 +3,12 @@
 #include <Considerations/DistanceConsideration.h>
 #include <Entities/Actor.h>
 #include <Entities/EntityBase.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/RecordingWeightFunction.h>
+#include <Helpers/SpecSupport.h>
 #include <Helpers/StubDataStore.h>
 #include <Helpers/StubEntity.h>
 #include <Spatial/Vector3.h>
@@ -16,6 +20,7 @@
 #include <WeightFunctions/WeightValues.h>
 
 #include <memory>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Considerations
@@ -23,6 +28,7 @@ namespace Gaia::Core::Tests::Considerations
     using namespace Gaia::Core::Considerations;
     using Gaia::Core::Entities::Actor;
     using Gaia::Core::Entities::EntityBase;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Spatial::Vector3;
     using Gaia::Core::Targets::ByNameTarget;
     using Gaia::Core::Targets::PositionTarget;
@@ -30,8 +36,10 @@ namespace Gaia::Core::Tests::Considerations
     using Gaia::Core::WeightFunctions::FloatSequenceEntry;
     using Gaia::Core::WeightFunctions::FloatSequenceWeightFunction;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::RecordingLogSink;
     using Helpers::RecordingWeightFunction;
+    using Helpers::StringList;
     using Helpers::StubDataStore;
     using Helpers::StubEntity;
 
@@ -227,10 +235,71 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(tooFar == WeightValues::Vetoed);
         }
 
-        // Pending loading: LoadsItsEndsAndWeightFunction.
+        TEST_CASE_FIXTURE(DistanceConsiderationSpec, "LoadsItsEndsAndWeightFunction")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Distance\" IgnoreHeight=\"true\">\n"
+                                                 "    <From Type=\"Position\" Position=\"(0, 50, 0)\"/>\n"
+                                                 "    <To Type=\"Position\" Position=\"(0, 0, 100)\"/>\n"
+                                                 "    <Missing Multiplier=\"0\"/>\n"
+                                                 "    <WeightFunction Type=\"FloatSequence\">\n"
+                                                 "        <Entry Threshold=\"50\" Multiplier=\"0\"/>\n"
+                                                 "        <Entry Threshold=\"300\" Addend=\"1\"/>\n"
+                                                 "        <Default Multiplier=\"0\"/>\n"
+                                                 "    </WeightFunction>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesANodeMissingAnEnd.
+            DistanceConsideration loaded;
 
-        // Pending loading: RefusesAnIgnoreHeightThatIsNotABoolean.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetMissingTargetWeights() == WeightValues::Vetoed);
+
+            loaded.Calculate();
+
+            // With height ignored, the measured distance is 100, inside the loaded 50 to 300 band.
+            CHECK(loaded.GetWeights() == WeightValues(1.0f, 1.0f, WeightValues::NoRank));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(DistanceConsiderationSpec, "RefusesANodeMissingAnEnd")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Distance\">\n"
+                                                 "    <From Type=\"Position\" Position=\"(0, 0, 0)\"/>\n"
+                                                 "    <WeightFunction Type=\"Constant\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            DistanceConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element needs both a From and a To element",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(DistanceConsiderationSpec, "RefusesAnIgnoreHeightThatIsNotABoolean")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Distance\" IgnoreHeight=\"yes\">\n"
+                                                 "    <From Type=\"Position\" Position=\"(0, 0, 0)\"/>\n"
+                                                 "    <To Type=\"Position\" Position=\"(0, 0, 100)\"/>\n"
+                                                 "    <WeightFunction Type=\"Constant\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            DistanceConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element's IgnoreHeight is not true or false, it reads \"yes\"",
+                  });
+        }
     }
 }

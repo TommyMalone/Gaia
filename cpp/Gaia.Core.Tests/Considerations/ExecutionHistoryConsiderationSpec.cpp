@@ -3,6 +3,9 @@
 #include <Actions/ActionBase.h>
 #include <Considerations/ConsiderationBase.h>
 #include <Considerations/ExecutionHistoryConsideration.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
@@ -15,19 +18,23 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Considerations
 {
     using namespace Gaia::Core::Considerations;
     using Gaia::Core::Actions::ActionBase;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::Services::Time::ManualTimeSource;
     using Gaia::Core::Services::Time::Seconds;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
     using Helpers::RecordingWeightFunction;
+    using Helpers::StringList;
     using Helpers::StubConsideration;
     using Helpers::StubOption;
 
@@ -454,14 +461,117 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(consideration.GetWeights() == WeightValues::Neutral);
         }
 
-        // Skipped: RefusesARetentionFactorOutsideZeroToOne, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(ExecutionHistoryConsiderationSpec, "RefusesARetentionFactorOutsideZeroToOne")
+        {
+            // A factor above 1 would keep a rank the option never held, and a negative one could only mean what 0 already
+            // means, so the attribute is held to 0 to 1.
+            constexpr std::string_view snippet = "<Consideration Type=\"ExecutionHistory\" RankRetentionFactor=\"-0.5\"/>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Skipped: LoadsARetentionFactorOfZeroAndOfOne, which covers only Init, loading from a file.
+            ExecutionHistoryConsideration loaded;
 
-        // Skipped: LoadsItsRoleWeightFunctionsAndRetention, which covers only Init, loading from a file.
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element's RankRetentionFactor is not between 0 and 1, it reads \"-0.5\"",
+                  });
+        }
 
-        // Skipped: RefusesARoleFunctionThatCannotConvertAnElapsedTime, which covers only Init, loading from a file.
+        TEST_CASE_FIXTURE(ExecutionHistoryConsiderationSpec, "LoadsARetentionFactorOfZeroAndOfOne")
+        {
+            // The two ends of the range loading accepts. 0 keeps none of the rank, and 1 keeps all of it, which is the
+            // Commit pattern.
+            constexpr std::string_view noneKeptSnippet = "<Consideration Type=\"ExecutionHistory\" RankRetentionFactor=\"0\"/>";
+            constexpr std::string_view allKeptSnippet = "<Consideration Type=\"ExecutionHistory\" RankRetentionFactor=\"1\"/>";
+            // Port: each parsed snippet holds the root and the factory set its creation data points at.
+            LoadingSpecHelpers::LoadedSnippet noneKeptParsed = LoadingSpecHelpers::ParseForLoad(noneKeptSnippet, *_logSink);
+            LoadingSpecHelpers::LoadedSnippet allKeptParsed = LoadingSpecHelpers::ParseForLoad(allKeptSnippet, *_logSink);
+            AiCreationData& noneKeptData = noneKeptParsed.CreationData;
+            AiCreationData& allKeptData = allKeptParsed.CreationData;
 
-        // Skipped: RefusesARoleFunctionThatFailsToLoad, which covers only Init, loading from a file.
+            ExecutionHistoryConsideration keepsNone;
+            ExecutionHistoryConsideration keepsAll;
+
+            CHECK(keepsNone.Init(noneKeptData) == true);
+            CHECK(keepsNone.GetRankRetentionFactor() == 0.0f);
+            CHECK(keepsAll.Init(allKeptData) == true);
+            CHECK(keepsAll.GetRankRetentionFactor() == 1.0f);
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(ExecutionHistoryConsiderationSpec, "LoadsItsRoleWeightFunctionsAndRetention")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"ExecutionHistory\" RankRetentionFactor=\"0.5\">\n"
+                                                 "    <WhileRunning Type=\"Constant\" Addend=\"1\"/>\n"
+                                                 "    <Finished Type=\"Constant\" Multiplier=\"0\"/>\n"
+                                                 "    <NeverRun Type=\"Constant\" Addend=\"2\"/>\n"
+                                                 "    <SinceLastRun Type=\"FloatSequence\">\n"
+                                                 "        <Entry Threshold=\"5\" Multiplier=\"0\"/>\n"
+                                                 "    </SinceLastRun>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ExecutionHistoryConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetRankRetentionFactor() == 0.5f);
+            // Port: Is.InstanceOf is the type name, since the port has no RTTI, and a null is no instance, as in NUnit.
+            CHECK((loaded.GetWhileRunningWeightFunction() != nullptr && loaded.GetWhileRunningWeightFunction()->GetTypeName() == "ConstantWeightFunction"));
+            CHECK((loaded.GetFinishedWeightFunction() != nullptr && loaded.GetFinishedWeightFunction()->GetTypeName() == "ConstantWeightFunction"));
+            CHECK((loaded.GetNeverRunWeightFunction() != nullptr && loaded.GetNeverRunWeightFunction()->GetTypeName() == "ConstantWeightFunction"));
+            CHECK((loaded.GetSinceLastRunWeightFunction() != nullptr && loaded.GetSinceLastRunWeightFunction()->GetTypeName() == "FloatSequenceWeightFunction"));
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(ExecutionHistoryConsiderationSpec, "RefusesARoleFunctionThatCannotConvertAnElapsedTime")
+        {
+            // Every role converts the elapsed seconds it is given, and a Boolean function converts no float at all.
+            constexpr std::string_view snippet = "<Consideration Type=\"ExecutionHistory\">\n"
+                                                 "    <Finished Type=\"Boolean\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            ExecutionHistoryConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Finished element's type Boolean does not convert a float",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(ExecutionHistoryConsiderationSpec, "RefusesARoleFunctionThatFailsToLoad")
+        {
+            // Each role holds a Constant whose Addend does not read, so the function fails its own load and the
+            // consideration has to pass that failure up.
+            const std::string roles[] = {"WhileRunning", "Finished", "NeverRun", "SinceLastRun"};
+
+            for (const std::string& role : roles)
+            {
+                RecordingLogSink logSink;
+                std::string snippet = "<Consideration Type=\"ExecutionHistory\">\n"
+                                      "    <" + role + " Type=\"Constant\" Addend=\"many\"/>\n"
+                                      "</Consideration>";
+                // Port: parsed holds the root and the factory set the creation data points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                ExecutionHistoryConsideration loaded;
+
+                CHECK_MESSAGE(loaded.Init(creationData) == false, role);
+                CHECK_MESSAGE((logSink.GetEntries() ==
+                               StringList{
+                                   "Error guard.xml Line 2, the " + role + " element's Addend is not a number, it reads \"many\"",
+                                   "Error guard.xml Line 2, the " + role + " element's type Constant failed to initialize",
+                               }),
+                              role);
+            }
+        }
     }
 }

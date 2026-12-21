@@ -3,6 +3,15 @@
 #include <memory>
 #include <string>
 
+#include "Considerations/BooleanVariableConsideration.h"
+#include "Considerations/DistanceConsideration.h"
+#include "Considerations/EntityExistsConsideration.h"
+#include "Considerations/ExecutionHistoryConsideration.h"
+#include "Considerations/FloatVariableConsideration.h"
+#include "Considerations/GroupConsideration.h"
+#include "Considerations/IntVariableConsideration.h"
+#include "Considerations/StringVariableConsideration.h"
+#include "Considerations/TuningConsideration.h"
 #include "Options/ConsiderationAndActionOption.h"
 #include "Porting/GaiaAssert.h"
 #include "Regions/BoxRegion.h"
@@ -45,15 +54,69 @@ namespace Gaia::Core::Factories
         // Pending loading: PauseAction registration.
         // Pending loading: SubreasonerAction registration.
 
-        // Pending loading: BooleanVariableConsideration registration.
-        // Pending loading: DistanceConsideration registration.
-        // Pending loading: EntityExistsConsideration registration.
-        // Pending loading: ExecutionHistoryConsideration registration.
-        // Pending loading: FloatVariableConsideration registration.
-        // Pending loading: GroupConsideration registration.
-        // Pending loading: IntVariableConsideration registration.
-        // Pending loading: StringVariableConsideration registration.
-        // Pending loading: TuningConsideration registration.
+        GetConsiderations().Register(
+            "BooleanVariable",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::BooleanVariableConsideration>();
+            },
+            Considerations::BooleanVariableConsideration::Description());
+        GetConsiderations().Register(
+            "Distance",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::DistanceConsideration>();
+            },
+            Considerations::DistanceConsideration::Description());
+        GetConsiderations().Register(
+            "EntityExists",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::EntityExistsConsideration>();
+            },
+            Considerations::EntityExistsConsideration::Description());
+        GetConsiderations().Register(
+            "ExecutionHistory",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::ExecutionHistoryConsideration>();
+            },
+            Considerations::ExecutionHistoryConsideration::Description());
+        GetConsiderations().Register(
+            "FloatVariable",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::FloatVariableConsideration>();
+            },
+            Considerations::FloatVariableConsideration::Description());
+        GetConsiderations().Register(
+            "Group",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::GroupConsideration>();
+            },
+            Considerations::GroupConsideration::Description());
+        GetConsiderations().Register(
+            "IntVariable",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::IntVariableConsideration>();
+            },
+            Considerations::IntVariableConsideration::Description());
+        GetConsiderations().Register(
+            "StringVariable",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::StringVariableConsideration>();
+            },
+            Considerations::StringVariableConsideration::Description());
+        GetConsiderations().Register(
+            "Tuning",
+            []() -> std::unique_ptr<ConsiderationBase>
+            {
+                return std::make_unique<Considerations::TuningConsideration>();
+            },
+            Considerations::TuningConsideration::Description());
 
         GetOptions().Register(
             "ConsiderationAndAction",

@@ -5,21 +5,30 @@
 #include <Considerations/GroupConsideration.h>
 #include <Considerations/RankOperator.h>
 #include <Considerations/TuningConsideration.h>
+#include <Factories/AiCreationData.h>
+#include <Factories/FactorySet.h>
+#include <Helpers/LoadingSpecHelpers.h>
 #include <Helpers/OwnedList.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
 #include <Helpers/StubConsideration.h>
+#include <Porting/Invariant.h>
 #include <WeightFunctions/WeightValues.h>
 
 #include <memory>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace Gaia::Core::Tests::Considerations
 {
     using namespace Gaia::Core::Considerations;
+    using Gaia::Core::Factories::AiCreationData;
     using Gaia::Core::WeightFunctions::WeightValues;
+    using Helpers::LoadingSpecHelpers;
     using Helpers::MakeOwnedList;
     using Helpers::RecordingLogSink;
+    using Helpers::StringList;
     using Helpers::StubConsideration;
 
     /// <summary>
@@ -158,11 +167,70 @@ namespace Gaia::Core::Tests::Considerations
             CHECK(_secondInner->IsSelected() == false);
         }
 
-        // Pending loading: LoadsItsNestedConsiderations.
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "LoadsItsNestedConsiderations")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\">\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"1\"/>\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"2\" Rank=\"3\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: RefusesAGroupHoldingAConsiderationThatFailsToLoad.
+            GroupConsideration loaded;
 
-        // Pending loading: ReportsTheConsiderationsItGroupsInTheOrderTheyWereLoaded.
+            CHECK(loaded.Init(creationData) == true);
+
+            loaded.Calculate();
+
+            CHECK_MESSAGE(loaded.GetWeights() == WeightValues(3.0f, 1.0f, 3.0f),
+                          "the addends sum and the highest rank is taken");
+            CHECK(_logSink->GetEntries().empty());
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "RefusesAGroupHoldingAConsiderationThatFailsToLoad")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\">\n"
+                                                 "    <Consideration Type=\"Unregistered\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            GroupConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 2, the Consideration element's type Unregistered is not registered",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "ReportsTheConsiderationsItGroupsInTheOrderTheyWereLoaded")
+        {
+            // Each child's addend is its place in the document, so the addends read back show the order the considerations
+            // are reported in.
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\">\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"1\"/>\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"2\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            GroupConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+
+            std::vector<float> addends;
+
+            for (const std::unique_ptr<ConsiderationBase>& consideration : loaded.GetConsiderations())
+            {
+                addends.push_back(consideration->GetWeights().GetAddend());
+            }
+
+            CHECK(addends == std::vector<float>{1.0f, 2.0f});
+        }
 
         TEST_CASE_FIXTURE(GroupConsiderationSpec, "AllowsTheOptionUnderOrWhenOneConsiderationAllowsIt")
         {
@@ -262,7 +330,42 @@ namespace Gaia::Core::Tests::Considerations
             test(BooleanOperator::And, 1.0f);
         }
 
-        // Pending loading: RefusesANotGroupThatHoldsOtherThanOneConsideration.
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "RefusesANotGroupThatHoldsOtherThanOneConsideration")
+        {
+            // Port: the C# method's body, run once for each of its [TestCase] rows below. Each row starts with
+            // BuildGroup, as NUnit runs SetUp before each row.
+            auto test = [this](int heldCount)
+            {
+                BuildGroup();
+                CAPTURE(heldCount);
+
+                // Port: string.Concat(Enumerable.Repeat(..., heldCount)) is the text appended heldCount times.
+                std::string held;
+
+                for (int repeat = 0; repeat < heldCount; repeat++)
+                {
+                    held += "<Consideration Type=\"Tuning\" Multiplier=\"0\"/>";
+                }
+
+                std::string snippet = "<Consideration Type=\"Group\" BooleanOperator=\"Not\">" + held + "</Consideration>";
+                // Port: parsed holds the root and the factory set the creation data points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                GroupConsideration loaded;
+
+                CHECK(loaded.Init(creationData) == false);
+                CHECK(_logSink->GetEntries() ==
+                      StringList{
+                          "Error guard.xml Line 1, the Consideration element's BooleanOperator is Not and it holds " +
+                              Gaia::Core::Porting::FormatInvariant(heldCount) +
+                              " considerations, where a Not group holds exactly one consideration and several go inside an Or or And group",
+                      });
+            };
+
+            test(0);
+            test(2);
+        }
 
         TEST_CASE_FIXTURE(GroupConsiderationSpec, "VetoesUnderNotWhenAConsiderationOnlyWeakensTheOption")
         {
@@ -300,9 +403,57 @@ namespace Gaia::Core::Tests::Considerations
                           "the Tuning's multiplier of 1 allows, so the vetoing stub is left out");
         }
 
-        // Pending loading: WarnsWhenAHeldTuningFixesTheGroupsAnswer.
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "WarnsWhenAHeldTuningFixesTheGroupsAnswer")
+        {
+            // Port: the C# method's body, run once for each of its [TestCase] rows below. Each row starts with
+            // BuildGroup, as NUnit runs SetUp before each row.
+            auto test = [this](std::string_view booleanOperator, std::string_view held, std::string_view does,
+                               std::string_view outcome)
+            {
+                BuildGroup();
+                CAPTURE(booleanOperator);
+                CAPTURE(held);
 
-        // Pending loading: DrawsNoWarningFromAHeldTuningThatVetoes.
+                std::string snippet = "<Consideration Type=\"Group\" BooleanOperator=\"" + std::string(booleanOperator) +
+                                      "\">" + std::string(held) + "</Consideration>";
+                // Port: parsed holds the root and the factory set the creation data points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                GroupConsideration loaded;
+
+                CHECK(loaded.Init(creationData) == true);
+                CHECK(_logSink->GetEntries() ==
+                      StringList{
+                          "Warning guard.xml Line 1, the Consideration element's BooleanOperator is " +
+                              std::string(booleanOperator) + " and it holds a Tuning that " + std::string(does) +
+                              ", so it " + std::string(outcome) + " the option on every cycle",
+                      });
+            };
+
+            test("Or", "<Consideration Type=\"Tuning\"/><Consideration Type=\"Tuning\" Multiplier=\"0\"/>", "allows",
+                 "allows");
+            test("Or", "<Consideration Type=\"Tuning\"/><Consideration Type=\"Tuning\"/>", "allows", "allows");
+            test("Not", "<Consideration Type=\"Tuning\"/>", "allows", "vetoes");
+            test("Not", "<Consideration Type=\"Tuning\" Multiplier=\"0\"/>", "vetoes", "allows");
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "DrawsNoWarningFromAHeldTuningThatVetoes")
+        {
+            // A Tuning written with a multiplier of 0 never allows, so under Or it is left out and fixes nothing. Under Not
+            // the same Tuning makes the group allow on every cycle, and the test above holds that it warns.
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\" BooleanOperator=\"Or\">\n"
+                                                 "    <Consideration Type=\"Tuning\" Multiplier=\"0\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            GroupConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(_logSink->GetEntries().empty());
+        }
 
         TEST_CASE_FIXTURE(GroupConsiderationSpec, "ContributesNothingWithAnEmptyGroupUnderEveryOperator")
         {
@@ -382,16 +533,149 @@ namespace Gaia::Core::Tests::Considerations
             CHECK_MESSAGE(group->GetWeights().GetRank() == 5.0f, "the vetoing consideration's rank of 7 is left out");
         }
 
-        // Pending loading: TakesTheDefaultOperatorsWhenTheFileNamesNeither.
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "TakesTheDefaultOperatorsWhenTheFileNamesNeither")
+        {
+            // The held Tuning allows, so a warning given under the default operators would show in the log.
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\">\n"
+                                                 "    <Consideration Type=\"Tuning\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsEachBooleanOperatorInAnyCasing.
+            GroupConsideration loaded;
 
-        // Pending loading: LoadsEachRankOperatorInAnyCasing.
+            CHECK(loaded.Init(creationData) == true);
+            CHECK(loaded.GetBooleanOperator() == BooleanOperator::And);
+            CHECK(loaded.GetRankOperator() == RankOperator::Max);
+            CHECK(_logSink->GetEntries().empty());
+        }
 
-        // Pending loading: RefusesABooleanOperatorThatNamesNoOperator.
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "LoadsEachBooleanOperatorInAnyCasing")
+        {
+            // Port: the C# method's body, run once for each of its [TestCase] rows below. Each row starts with
+            // BuildGroup, as NUnit runs SetUp before each row.
+            auto test = [this](std::string_view text, BooleanOperator booleanOperator)
+            {
+                BuildGroup();
+                CAPTURE(text);
 
-        // Pending loading: RefusesARankOperatorThatNamesNoOperator.
+                // The group holds one empty group, so a Not group loads and no Tuning draws a warning.
+                std::string snippet = "<Consideration Type=\"Group\" BooleanOperator=\"" + std::string(text) + "\">\n"
+                                      "    <Consideration Type=\"Group\"/>\n"
+                                      "</Consideration>";
+                // Port: parsed holds the root and the factory set the creation data points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
 
-        // Pending loading: LoadsAnOrGroupThroughTheFactory.
+                GroupConsideration loaded;
+
+                CHECK(loaded.Init(creationData) == true);
+                CHECK(loaded.GetBooleanOperator() == booleanOperator);
+                CHECK(_logSink->GetEntries().empty());
+            };
+
+            test("and", BooleanOperator::And);
+            test("OR", BooleanOperator::Or);
+            test("Not", BooleanOperator::Not);
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "LoadsEachRankOperatorInAnyCasing")
+        {
+            // Port: the C# method's body, run once for each of its [TestCase] rows below. Each row starts with
+            // BuildGroup, as NUnit runs SetUp before each row.
+            auto test = [this](std::string_view text, RankOperator rankOperator)
+            {
+                BuildGroup();
+                CAPTURE(text);
+
+                std::string snippet = "<Consideration Type=\"Group\" RankOperator=\"" + std::string(text) + "\">\n"
+                                      "    <Consideration Type=\"Group\"/>\n"
+                                      "</Consideration>";
+                // Port: parsed holds the root and the factory set the creation data points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                GroupConsideration loaded;
+
+                CHECK(loaded.Init(creationData) == true);
+                CHECK(loaded.GetRankOperator() == rankOperator);
+                CHECK(_logSink->GetEntries().empty());
+            };
+
+            test("max", RankOperator::Max);
+            test("MIN", RankOperator::Min);
+            test("Sum", RankOperator::Sum);
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "RefusesABooleanOperatorThatNamesNoOperator")
+        {
+            // Port: the C# method's body, run once for each of its [TestCase] rows below. Each row starts with
+            // BuildGroup, as NUnit runs SetUp before each row.
+            auto test = [this](std::string_view text)
+            {
+                BuildGroup();
+                CAPTURE(text);
+
+                // Enum.TryParse would read "1" as Or, and "And, Or" as the two values combined, which is Or, so the last two
+                // cases hold the reader to one whole name.
+                std::string snippet = "<Consideration Type=\"Group\" BooleanOperator=\"" + std::string(text) + "\"/>";
+                // Port: parsed holds the root and the factory set the creation data points at.
+                LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+                AiCreationData& creationData = parsed.CreationData;
+
+                GroupConsideration loaded;
+
+                CHECK(loaded.Init(creationData) == false);
+                CHECK(_logSink->GetEntries() ==
+                      StringList{
+                          "Error guard.xml Line 1, the Consideration element's BooleanOperator is not And, Or or Not, it reads \"" +
+                              std::string(text) + "\"",
+                      });
+            };
+
+            test("Xor");
+            test("1");
+            test("And, Or");
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "RefusesARankOperatorThatNamesNoOperator")
+        {
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\" RankOperator=\"Average\"/>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            GroupConsideration loaded;
+
+            CHECK(loaded.Init(creationData) == false);
+            CHECK(_logSink->GetEntries() ==
+                  StringList{
+                      "Error guard.xml Line 1, the Consideration element's RankOperator is not Max, Min or Sum, it reads \"Average\"",
+                  });
+        }
+
+        TEST_CASE_FIXTURE(GroupConsiderationSpec, "LoadsAnOrGroupThroughTheFactory")
+        {
+            // The factory checks the element against the group's description before it loads, so the attribute has to be
+            // described. The first Tuning vetoes, so under Or the group reports the second Tuning's addend alone.
+            constexpr std::string_view snippet = "<Consideration Type=\"Group\" BooleanOperator=\"Or\">\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"3\" Multiplier=\"0\"/>\n"
+                                                 "    <Consideration Type=\"Tuning\" Addend=\"2\"/>\n"
+                                                 "</Consideration>";
+            // Port: parsed holds the root and the factory set the creation data points at.
+            LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, *_logSink);
+            AiCreationData& creationData = parsed.CreationData;
+
+            std::unique_ptr<ConsiderationBase> group;
+            bool created = creationData.GetFactories().GetConsiderations().TryCreate(creationData, group);
+
+            // Port: a REQUIRE, since the C# assert outside Assert.Multiple ends the test before the group is used.
+            REQUIRE_MESSAGE(created == true, "the factory accepts the BooleanOperator attribute");
+
+            group->Calculate();
+
+            CHECK(group->GetWeights() == WeightValues(2.0f, 1.0f, WeightValues::NoRank));
+        }
     }
 }
