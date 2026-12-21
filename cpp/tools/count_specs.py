@@ -1,6 +1,7 @@
 """Counts the tests and assertions of each ported spec file, C# against C++, and lists literal values that differ.
 
-For every spec file under cpp/Gaia.Core.Tests that has a C# twin at the same path under Gaia.Core.Tests, it:
+For every spec file under cpp/Gaia.Core.Tests and cpp/Gaia.Core.HostSpecs that has a C# twin at the same path under
+Gaia.Core.Tests or Gaia.Core.HostSpecs, it:
 
 - lists the C# tests ([Test] and [TestCase] methods) and the C++ tests (TEST_CASE and TEST_CASE_FIXTURE), and sorts
   each C# test into ported, skipped (named by a "// Skipped: Name, reason." or "// Not in C++: Name, reason." comment
@@ -37,13 +38,13 @@ import source_text  # noqa: E402
 
 CPP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPO_ROOT = os.path.dirname(CPP_ROOT)
-CPP_TESTS = os.path.join(CPP_ROOT, "Gaia.Core.Tests")
-CS_TESTS = os.path.join(REPO_ROOT, "Gaia.Core.Tests")
+# The spec projects, each with the prefix its files carry in the output. cpp/Gaia.Core.HostSpecs may not exist yet.
+SPEC_PROJECTS = (("Gaia.Core.Tests", ""), ("Gaia.Core.HostSpecs", "Gaia.Core.HostSpecs/"))
 
 CS_ASSERT = re.compile(r"\bAssert\s*\.\s*(That|Throws|Fail|AreEqual|IsTrue|IsFalse|IsNull|IsNotNull)\s*[<(]")
 CPP_ASSERT = re.compile(r"\b(CHECK|REQUIRE|WARN)(_[A-Z_]+)?\s*\(|\bFAIL(_CHECK)?\s*\(")
 CS_METHOD = re.compile(
-    r"\b(?:public|private|internal|protected)?\s*(?:static\s+)?(?:async\s+)?(?:void|Task)\s+(\w+)\s*\(")
+    r"\b(?:public|private|internal|protected)?\s*(?:static\s+)?(?:async\s+)?(?:void|Task)\s+(\w+)\s*(?:<[^<>()]*>\s*)?\(")
 CPP_TEST = re.compile(r"\bTEST_CASE(?:_FIXTURE)?\s*\(\s*(?:([\w:]+)\s*,\s*)?\"([^\"]+)\"")
 # "// Skipped: <TestName>, <reason>." and "// Not in C++: <TestName>, <reason>." skip a test. "// Pending loading:
 # <TestName>." marks a test that waits for the loading layer: accepted for now, and listed under "Pending loading".
@@ -63,19 +64,34 @@ def main():
     output = sys.argv[1] if len(sys.argv) > 1 else os.path.join(CPP_ROOT, "audit", "count_specs.md")
     pairs = []
     unpaired = []
-    for folder, _, files in os.walk(CPP_TESTS):
-        for name in sorted(files):
-            if not name.endswith("Spec.cpp"):
-                continue
-            cpp_path = os.path.join(folder, name)
-            relative = os.path.relpath(cpp_path, CPP_TESTS)
-            cs_path = os.path.join(CS_TESTS, relative[:-len(".cpp")] + ".cs")
-            if os.path.exists(cs_path):
-                pairs.append((relative[:-len(".cpp")], cs_path, cpp_path))
-            else:
-                unpaired.append((relative[:-len(".cpp")], cpp_path))
+    unported = []
+    for project, prefix in SPEC_PROJECTS:
+        cpp_root = os.path.join(CPP_ROOT, project)
+        cs_root = os.path.join(REPO_ROOT, project)
+        for folder, _, files in os.walk(cpp_root):
+            for name in sorted(files):
+                if not name.endswith("Spec.cpp"):
+                    continue
+                cpp_path = os.path.join(folder, name)
+                relative = os.path.relpath(cpp_path, cpp_root)
+                cs_path = os.path.join(cs_root, relative[:-len(".cpp")] + ".cs")
+                key = prefix + relative[:-len(".cpp")].replace(os.sep, "/")
+                if os.path.exists(cs_path):
+                    pairs.append((key, cs_path, cpp_path))
+                else:
+                    unpaired.append((key, cpp_path))
+        for folder, folders, files in os.walk(cs_root):
+            folders[:] = sorted(f for f in folders if f not in ("bin", "obj"))
+            for name in sorted(files):
+                if not name.endswith("Spec.cs"):
+                    continue
+                relative = os.path.relpath(os.path.join(folder, name), cs_root)[:-len(".cs")]
+                if not os.path.exists(os.path.join(cpp_root, relative + ".cpp")):
+                    unported.append((prefix + relative.replace(os.sep, "/"), os.path.join(folder, name),
+                                     os.path.isdir(cpp_root)))
     pairs.sort()
     unpaired.sort()
+    unported.sort()
 
     lines = ["# Spec counts, C# against C++", "",
              "Written by `cpp/tools/count_specs.py`. A C# test is ported when a C++ test has its name, skipped when a",
@@ -183,6 +199,20 @@ def main():
     lines.append("and a ported test with no assertion where its C# twin has some.")
     lines.append("")
     lines.extend(cannot_fail if cannot_fail else ["None.", ""])
+    unported_tests = 0
+    unported_lines = []
+    for name, cs_path, folder_exists in unported:
+        cs_tests, _ = read_csharp(cs_path)
+        unported_tests += len(cs_tests)
+        unported_lines.append(f"- {name}: {len(cs_tests)} tests" + ("" if folder_exists else
+                                                                    ", and its C++ folder does not exist yet"))
+    lines.append("## Spec files not yet ported")
+    lines.append("")
+    lines.append("Each C# spec file with no C++ twin, with its tests, which the table above does not count. "
+                 f"{len(unported)} files, {unported_tests} tests.")
+    lines.append("")
+    lines.extend(unported_lines or ["None."])
+    lines.append("")
     lines.append("## Pending loading")
     lines.append("")
     lines.append("Each C# test the C++ marks `// Pending loading:`, accepted for now while the loading layer is ported.")
@@ -210,7 +240,7 @@ def read_csharp(path):
     taken = []
     previous_end = 0
     for match in CS_METHOD.finditer(blank):
-        attributes_start = max(blank.rfind(c, 0, match.start()) for c in ";{}")
+        attributes_start = attributes_before(blank, match.start())
         attributes_start = max(attributes_start, previous_end)
         attributes = code[attributes_start:match.start()]
         attributes_blank = blank[attributes_start:match.start()]
@@ -242,6 +272,32 @@ def read_csharp(path):
                                  "literals": literals}
         taken.append((attributes_start, body_end))
     return tests, literals_in(remove_ranges(code, taken))
+
+
+def attributes_before(blank, position):
+    """Where the attribute lists ([Test], [TestCase(...)], ...) in front of a declaration begin. Read back over
+    balanced brackets, so a brace inside an attribute's arguments (new[] { ... }) is not taken for the end of the
+    member before."""
+    k = position
+    while True:
+        j = k
+        while j > 0 and blank[j - 1].isspace():
+            j -= 1
+        if j == 0 or blank[j - 1] != "]":
+            return k
+        depth = 0
+        i = j - 1
+        while i >= 0:
+            if blank[i] == "]":
+                depth += 1
+            elif blank[i] == "[":
+                depth -= 1
+                if depth == 0:
+                    break
+            i -= 1
+        if i < 0:
+            return k
+        k = i
 
 
 def read_cpp(path):
@@ -463,7 +519,7 @@ def unescape(inner):
         if inner[i] == "\\" and i + 1 < len(inner):
             kind = inner[i + 1]
             if kind == "u" and re.fullmatch(r"[0-9a-fA-F]{4}", inner[i + 2:i + 6]):
-                data += chr(int(inner[i + 2:i + 6], 16)).encode("utf-8")
+                data += chr(int(inner[i + 2:i + 6], 16)).encode("utf-8", "surrogatepass")
                 i += 6
                 continue
             if kind == "x":

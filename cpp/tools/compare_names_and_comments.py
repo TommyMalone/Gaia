@@ -1,7 +1,7 @@
 """Checks that every ported C# file's members and comments came across to its C++ twin, in order.
 
-For each C++ file under cpp/Gaia.Core and cpp/Gaia.Core.Tests whose C# twin sits at the same path (Foo.h and Foo.cpp
-against Foo.cs), it reads:
+For each C++ file under cpp/Gaia.Core, cpp/Gaia.Core.Tests and cpp/Gaia.Core.HostSpecs whose C# twin sits at the same
+path (Foo.h and Foo.cpp against Foo.cs), it reads:
 
 - the members of every type, in order. A C# member is matched by a C++ member of the same name after the rename
   rules: a property becomes GetX and SetX, a yes-or-no property keeps its name and gains SetX, so both sides are
@@ -63,6 +63,11 @@ line it stands before (or, for a comment at the end of a line, of the code to it
 removed and a few spellings that differ only by language read as one (STATEMENT_WORDS). The anchor reads past the
 lines ANCHOR_SKIPPED and DECLARED_FOR_OUT name, each with the rule that allows it. A pair whose anchors share no
 identifier is reported as moved.
+
+Besides the pairs, the output lists, each in its own section: the C# files with no C++ twin yet (a cpp/ folder that
+does not exist yet, as cpp/Gaia.Core.HostSpecs may not, lists all its project's files); every call in the host specs
+to a member declared under a "// Internal to the library." line (see host_internal_calls); every "// Not in the
+pilot:" line; and every "// Pending loading:" line.
 
 Everything else is reported. Run from anywhere: python3 cpp/tools/compare_names_and_comments.py [output.md].
 Standard library only.
@@ -136,6 +141,24 @@ def main():
     summary.append("## Reported")
     summary.append("")
     summary.extend(details if details else ["Nothing.", ""])
+    summary.append("## Not yet ported")
+    summary.append("")
+    summary.append("Each C# file with no C++ twin at the same path under `cpp/`.")
+    summary.append("")
+    unported = not_yet_ported()
+    for project in PROJECTS:
+        files = unported.get(project, [])
+        absent = "" if os.path.isdir(os.path.join(CPP_ROOT, project)) else f" `cpp/{project}/` does not exist yet."
+        summary.append(f"- **{project}**: {len(files)} files.{absent} " + ", ".join(f"`{f}`" for f in files))
+    summary.append("")
+    summary.append("## Host specs calling internal members")
+    summary.append("")
+    summary.append("Each call in `cpp/Gaia.Core.HostSpecs/` to a member the library declares under")
+    summary.append("`// Internal to the library.`, which a host cannot reach in C#.")
+    summary.append("")
+    internal_calls = host_internal_calls()
+    summary.extend(internal_calls or ["None."])
+    summary.append("")
     summary.append("## Not in the pilot")
     summary.append("")
     summary.append("Each `// Not in the pilot:` line left in the C++. The marker is no longer accepted: the member it")
@@ -156,12 +179,16 @@ def main():
         handle.write("\n".join(summary).rstrip() + "\n")
     print(f"{len(pairs)} file pairs compared, {totals[7]} differences reported, {len(stale)} Not in the pilot lines, "
           f"{len(pending)} Pending loading lines; written to {os.path.relpath(output)}")
-    return 1 if totals[7] or stale else 0
+    return 1 if totals[7] or stale or internal_calls else 0
+
+
+# The C# projects the port mirrors, each under cpp/ with the same name. cpp/Gaia.Core.HostSpecs may not exist yet.
+PROJECTS = ("Gaia.Core", "Gaia.Core.Tests", "Gaia.Core.HostSpecs")
 
 
 def find_pairs():
     pairs = []
-    for project in ("Gaia.Core", "Gaia.Core.Tests"):
+    for project in PROJECTS:
         root = os.path.join(CPP_ROOT, project)
         for folder, _, files in os.walk(root):
             stems = sorted({os.path.splitext(f)[0] for f in files if f.endswith((".h", ".cpp"))})
@@ -175,6 +202,24 @@ def find_pairs():
                 pairs.append((project + "/" + relative.replace(os.sep, "/"), cs_path, cpp_paths))
     pairs.sort()
     return pairs
+
+
+def not_yet_ported():
+    """Each C# file of the three projects with no C++ twin (no .h or .cpp at the same path under cpp/), by project.
+    A project whose cpp/ folder does not exist yet lists every file."""
+    found = {}
+    for project in PROJECTS:
+        cs_root = os.path.join(REPO_ROOT, project)
+        cpp_root = os.path.join(CPP_ROOT, project)
+        for folder, folders, files in os.walk(cs_root):
+            folders[:] = sorted(f for f in folders if f not in ("bin", "obj"))
+            for name in sorted(files):
+                if not name.endswith(".cs"):
+                    continue
+                relative = os.path.relpath(os.path.join(folder, name[:-len(".cs")]), cs_root)
+                if not any(os.path.exists(os.path.join(cpp_root, relative + ext)) for ext in (".h", ".cpp")):
+                    found.setdefault(project, []).append(relative.replace(os.sep, "/"))
+    return found
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -384,7 +429,8 @@ def scan_body(text, blank, open_brace, close, is_enum, language):
         if ch == "=":
             stop = find_statement_end(blank, k, end)
             if header_clean:
-                members.append(Member(member_name(header_clean), lead_start, stop, "member"))
+                members.append(with_parameters(Member(member_name(header_clean), lead_start, stop, "member"),
+                                               header_clean))
             i = stop
             continue
         # A semicolon.
@@ -438,6 +484,11 @@ def member_name(header):
         return "this[]"
     paren = header.find("(")
     before = header[:paren] if paren >= 0 else header
+    # A generic method's type parameters (Build<TEnum>) are not its name.
+    previous = None
+    while previous != before:
+        previous = before
+        before = re.sub(r"<[^<>]*>\s*$", "", before)
     names = IDENTIFIER.findall(before)
     return names[-1] if names else "?"
 
@@ -1034,6 +1085,157 @@ def check_local_names(key, cs_text, cs_blank, cs_members, cpp_sources, renames, 
 
 def allowed_local(key, member, name):
     return name in ALLOWED_LOCALS or (key, member, name) in ALLOWED_LOCALS
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Host specs calling internal members
+
+INTERNAL = "Internal to the library."
+# White space, comments (already blank) and access labels before a member's declaration.
+DECLARATION_LEAD = re.compile(r"(?:\s+|(?:public|private|protected)\s*:(?!:))*")
+
+
+def library_declarations():
+    """Every member declared in the library's headers, as (class, name, fewest arguments, most arguments, internal),
+    and each class's bases."""
+    declarations = []
+    bases = {}
+    root = os.path.join(CPP_ROOT, "Gaia.Core")
+    for folder, _, files in os.walk(root):
+        for name in sorted(files):
+            if not name.endswith((".h", ".inl")):
+                continue
+            text = source_text.read(os.path.join(folder, name))
+            code, blank, comments = source_text.mask(text, "cpp")
+            members = cpp_header_members(text, blank, comments)
+            types = [m for m in members if m.origin == "type"]
+            for match in re.finditer(r"\b(?:class|struct)\s+(\w+)\s*(?:final\s*)?:\s*([^{;]+)\{", blank):
+                bases[match.group(1)] = re.findall(r"(?:public|protected|private)?\s*(?:[\w]+::)*(\w+)\s*(?:,|$)",
+                                                   match.group(2).strip())
+            markers = [end for start, end, kind, body in comments if kind == "//" and body.strip() == INTERNAL]
+
+            def marked(item):
+                declaration = DECLARATION_LEAD.match(blank, item.start).end()
+                return any(marker <= declaration and only_comments_between(text, marker, declaration)
+                           for marker in markers)
+
+            # A class under the marker (an internal class in C#) makes every member of it internal.
+            internal_types = [t for t in types if marked(t)]
+            for member in members:
+                if member.origin != "member":
+                    continue
+                if re.search(r"=\s*delete\s*;", blank[member.start:member.end]):
+                    continue
+                owner = max((t for t in types if t.start < member.start < t.end), key=lambda t: t.start, default=None)
+                internal = marked(member) or any(t.start < member.start < t.end for t in internal_types)
+                parameters = split_top_level(member.parameters)
+                defaults = len([p for p in parameters if "=" in p])
+                declarations.append((owner.name if owner else "", member.name, len(parameters) - defaults,
+                                     len(parameters), internal))
+    return declarations, bases
+
+
+def only_comments_between(text, start, end):
+    """True when nothing but comments and white space stands between two positions: the marker belongs to the next
+    declaration only."""
+    return all(not line.strip() or line.strip().startswith("//") for line in text[start:end].split("\n"))
+
+
+def host_internal_calls():
+    """Each call in the host specs to a member declared under an "Internal to the library." line, as a report line.
+
+    A call is a name followed by an argument list: x.Name(...), x->Name(...), Name(...), and for a constructor
+    std::make_unique<Name>(...), Name(...), Name{...} and a local declared as Name value(...), Name value{...} or
+    Name value;. When every library declaration of that name that takes as many arguments is internal, the call is
+    reported. When some are internal and some are not, the receiver's type is read from the host file (a local or
+    field declared as Name, Name&, Name*, std::unique_ptr<Name>, or auto with std::make_unique<Name>), and the member
+    is looked up in that class and then its bases; a receiver it cannot read is reported for a reader to check."""
+    host_root = os.path.join(CPP_ROOT, "Gaia.Core.HostSpecs")
+    if not os.path.isdir(host_root):
+        return []
+    declarations, bases = library_declarations()
+    by_name = {}
+    for owner, name, fewest, most, internal in declarations:
+        by_name.setdefault(name, []).append((owner, fewest, most, internal))
+    internal_names = {name for name, entries in by_name.items() if any(e[3] for e in entries)}
+    reports = []
+    for folder, _, files in os.walk(host_root):
+        for file_name in sorted(files):
+            if not file_name.endswith((".h", ".cpp", ".inl")):
+                continue
+            path = os.path.join(folder, file_name)
+            text = source_text.read(path)
+            code, blank, _ = source_text.mask(text, "cpp")
+            relative = os.path.relpath(path, CPP_ROOT).replace(os.sep, "/")
+            for match in re.finditer(r"(?:(?P<receiver>[\w\]\)]+)\s*(?:\.|->)\s*)?\b(?P<name>[A-Za-z_]\w*)\s*"
+                                     r"(?:<[^<>;(){}]*>\s*)?(?P<open>[({])", blank):
+                name = match.group("name")
+                target = name
+                if name == "make_unique":
+                    template = re.match(r"make_unique\s*<\s*(?:[\w]+::)*(\w+)", blank[match.start("name"):])
+                    target = template.group(1) if template else name
+                if target not in internal_names:
+                    continue
+                close = (source_text.matching_paren(blank, match.start("open")) if match.group("open") == "("
+                         else source_text.matching_brace(blank, match.start("open")))
+                arguments = len(split_top_level(blank[match.start("open") + 1:close - 1]))
+                verdict = internal_verdict(target, arguments, by_name, bases, match.group("receiver"), blank)
+                if verdict:
+                    line = source_text.line_of(text, match.start())
+                    reports.append(f"- {relative} line {line}: {verdict}: "
+                                   f"`{source_text.normalize_space(code[match.start():close])}`")
+            # A qualified name, Class::Name, read without a call: an internal constant or static.
+            for match in re.finditer(r"\b(\w+)\s*::\s*(\w+)\b(?!\s*[({<])", blank):
+                owner, name = match.group(1), match.group(2)
+                if any(e[0] == owner and e[3] for e in by_name.get(name, [])):
+                    reports.append(f"- {relative} line {source_text.line_of(text, match.start())}: reads `{owner}::{name}`, "
+                                   f"internal")
+            # A local of a class whose default constructor is internal: "Name value;".
+            for match in re.finditer(r"(?<![\w:.>])(\w+)\s+\w+\s*;", blank):
+                if match.group(1) in internal_names:
+                    verdict = internal_verdict(match.group(1), 0, by_name, bases, None, blank)
+                    if verdict:
+                        reports.append(f"- {relative} line {source_text.line_of(text, match.start())}: {verdict}: "
+                                       f"`{source_text.normalize_space(code[match.start():match.end()])}`")
+    return sorted(reports, key=lambda r: (r.split(" line ")[0], int(r.split(" line ")[1].split(":")[0])))
+
+
+def internal_verdict(name, arguments, by_name, bases, receiver, blank):
+    """Why a call is reported, or "" when it reaches a member that is not internal."""
+    fitting = [e for e in by_name.get(name, []) if e[1] <= arguments <= e[2]] or by_name.get(name, [])
+    if not any(e[3] for e in fitting):
+        return ""
+    owners = sorted({e[0] for e in fitting if e[3]})
+    if all(e[3] for e in fitting):
+        return f"calls `{name}`, internal in {', '.join(owners)}"
+    receiver_type = receiver_class(receiver, blank) if receiver else None
+    if receiver_type:
+        for owner in class_and_bases(receiver_type, bases):
+            here = [e for e in fitting if e[0] == owner]
+            if here:
+                return f"calls `{owner}::{name}`, internal" if any(e[3] for e in here) else ""
+    return (f"may call `{name}`, internal in {', '.join(owners)} and not internal in "
+            f"{', '.join(sorted({e[0] for e in fitting if not e[3]}))}; check the receiver by hand")
+
+
+def receiver_class(receiver, blank):
+    """The class a host file declares a receiver as, or None."""
+    receiver = re.sub(r"\W", "", receiver)
+    for pattern in (rf"(?:std::unique_ptr\s*<\s*)?(?:\w+::)*(\w+)\s*>?\s*[&*]?\s*\b{receiver}\b\s*[;=({{]",
+                    rf"auto\s*[&*]?\s*\b{receiver}\b\s*=\s*(?:std::)?make_unique\s*<\s*(?:\w+::)*(\w+)"):
+        match = re.search(pattern, blank)
+        if match and match.group(1) not in ("auto", "return", "const"):
+            return match.group(1)
+    return None
+
+
+def class_and_bases(name, bases):
+    order = [name]
+    for current in order:
+        for base in bases.get(current, []):
+            if base not in order:
+                order.append(base)
+    return order
 
 
 # ----------------------------------------------------------------------------------------------------------------

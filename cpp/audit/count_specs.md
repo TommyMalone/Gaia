@@ -44,6 +44,68 @@ and a ported test with no assertion where its C# twin has some.
 
 None.
 
+## Spec files not yet ported
+
+Each C# spec file with no C++ twin, with its tests, which the table above does not count. 57 files, 730 tests.
+
+- Actions/PauseActionSpec: 11 tests
+- Actions/SubreasonerActionSpec: 28 tests
+- Considerations/DistanceConsiderationSpec: 12 tests
+- Considerations/GroupConsiderationBaseSpec: 6 tests
+- Considerations/GroupConsiderationSpec: 32 tests
+- Curves/CurveSpec: 18 tests
+- Factories/AiCreationDataSpec: 3 tests
+- Factories/AttributeDescriptionSpec: 5 tests
+- Factories/ComponentFactorySpec: 35 tests
+- Factories/DescriptionBuilderSpec: 11 tests
+- Factories/DescriptionSpec: 15 tests
+- Factories/FactorySetSpec: 21 tests
+- Factories/GaiaLoaderSpec: 17 tests
+- Factories/SlotDescriptionSpec: 1 tests
+- Gaia.Core.HostSpecs/BrainSwapHostSpec: 1 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/GameDefinedConsiderationHostSpec: 8 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/GeometryHostSpec: 30 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/HandAssembledBrainHostSpec: 5 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/LoadedBrainHostSpec: 7 tests, and its C++ folder does not exist yet
+- Gaia.Core.HostSpecs/SpecificationNodeHostSpec: 9 tests, and its C++ folder does not exist yet
+- Integration/DeterminismSpec: 2 tests
+- Integration/LoadedGuardSpec: 4 tests
+- Integration/LoadedSniperSpec: 13 tests
+- Integration/MalformedConfigurationSpec: 5 tests
+- Integration/RandomizedCooldownSpec: 2 tests
+- Integration/SniperSpec: 13 tests
+- Reasoners/RuleBasedReasonerSpec: 15 tests
+- Reasoners/SequenceReasonerSpec: 11 tests
+- Regions/BoundaryToleranceOverDistanceSpec: 6 tests
+- Regions/BoxRegionSpec: 14 tests
+- Regions/CapsuleRegionSpec: 14 tests
+- Regions/CircleRegionSpec: 19 tests
+- Regions/ConvexHullRegionSpec: 22 tests
+- Regions/CylinderRegionSpec: 15 tests
+- Regions/ExtrudedPolygonRegionSpec: 12 tests
+- Regions/PolygonRegionSpec: 23 tests
+- Regions/RectangleRegionSpec: 17 tests
+- Regions/RegionLoadingSpec: 1 tests
+- Regions/SectorRegionSpec: 16 tests
+- Regions/SphereRegionSpec: 24 tests
+- Services/Diagnostics/BrainMonitorSpec: 4 tests
+- Services/Diagnostics/DecisionHistorySpec: 9 tests
+- Services/Diagnostics/DecisionHistoryWriterSpec: 6 tests
+- Services/Diagnostics/MonitorSettingsSpec: 6 tests
+- Services/Diagnostics/ReasonerMonitorSpec: 9 tests
+- Spatial/PlaneSpec: 6 tests
+- Spatial/TransformSpec: 14 tests
+- Spatial/Vector2Spec: 6 tests
+- Specifications/EnumerationTableSpec: 2 tests
+- Specifications/SpecificationNodeSpec: 43 tests
+- Specifications/ValueParsingSpec: 8 tests
+- Specifications/XmlSpecificationReaderSpec: 26 tests
+- Specifications/XmlSpecificationWriterSpec: 19 tests
+- Targets/TargetSpec: 25 tests
+- WeightFunctions/CurveWeightFunctionSpec: 16 tests
+- WeightFunctions/StringWeightFunctionSpec: 7 tests
+- WeightFunctions/WeightFunctionConversionSpec: 1 tests
+
 ## Pending loading
 
 Each C# test the C++ marks `// Pending loading:`, accepted for now while the loading layer is ported.
