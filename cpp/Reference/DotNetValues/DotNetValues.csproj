@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+        The reference half of the C++ port's values check. It writes, for each item, a text file of inputs and what .NET
+        gives for them into cpp/Gaia.Core.Tests/Golden/values, and ValuesSpec in the C++ specs computes the same values
+        with the port's own code and must match every line. Not part of Gaia.sln.
+
+        The assembly is named Gaia.Core.Tests so that Gaia.Core's InternalsVisibleTo grant covers it, which lets it reach
+        AiStringTable.Register and Xoshiro128RandomSource.DeriveSeed. It is never loaded beside the real spec assembly.
+    -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <LangVersion>latest</LangVersion>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <AssemblyName>Gaia.Core.Tests</AssemblyName>
+        <RootNamespace>Gaia.Core.Reference.DotNetValues</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <CheckForOverflowUnderflow>false</CheckForOverflowUnderflow>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\..\Gaia.Core\Gaia.Core.csproj"/>
+    </ItemGroup>
+
+</Project>

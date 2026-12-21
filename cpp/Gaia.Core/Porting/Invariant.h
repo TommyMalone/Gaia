@@ -21,14 +21,4 @@ namespace Gaia::Core::Porting
 
     /// <summary>Formats a long the same way, as decimal digits with a leading minus for a negative value.</summary>
     std::string FormatInvariant(long long value);
-
-    /// <summary>
-    ///     Formats a float as .NET's value.ToString("G" + precision, CultureInfo.InvariantCulture) does: the given number
-    ///     of significant digits, rounded half to even from the float's exact value, with trailing zeros dropped, a point
-    ///     for the decimal mark, and E notation, as in 1E+09 and 9.99999975E-05, for an exponent of precision or more or
-    ///     below -4. NaN, Infinity and -Infinity are written as .NET writes them, and negative zero as -0.
-    /// </summary>
-    /// <param name="value">The float to write.</param>
-    /// <param name="precision">The number of significant digits, from 1 to 9.</param>
-    std::string FormatGeneral(float value, int precision);
 }

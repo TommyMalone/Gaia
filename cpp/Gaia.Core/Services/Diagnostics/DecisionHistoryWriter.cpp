@@ -73,6 +73,8 @@ namespace Gaia::Core::Services::Diagnostics
 
     std::string DecisionHistoryWriter::Number(float value)
     {
-        return Porting::FormatGeneral(value, 9);
+        // Port: number text, the C# writes value.ToString("G9", CultureInfo.InvariantCulture). The C++ writes the shortest
+        // text that reads back as the same float, which is what the summary asks of it (see "Number text" in PORTING.md).
+        return Porting::FormatInvariant(value);
     }
 }
