@@ -15,6 +15,7 @@ Rows in the form of PORTING.md's spec table, for the lead to merge there. A `[Te
 | Regions/RectangleRegionSpec | 17 | 14 | Pending loading: `LoadsItsOriginRotationAndExtents`, `LiesOnTheGroundAtTheWorldsOriginByDefault` (Init); `RefusesTheCornersItNoLongerTakes` (the factory) |
 | Regions/SectorRegionSpec | 16 | 12 | Pending loading: `LoadsAHalfHeightOfZeroAsTheCylinderDoes`, `LoadsAFieldOfViewThatFollowsItsTarget`, `RefusesAnAngleOutsideItsLimit`, `RefusesARangeAtOrBelowZero` (Init) |
 | Regions/SphereRegionSpec | 24 | 18 | Pending loading: `LoadsItsGeometryAndOriginTarget`, `FollowsItsOriginTargetAsItMoves`, `RefusesASecondOriginTarget`, `LoadsItsScaleAndAbsoluteScale`, `RefusesAMalformedScaleFlagOrTarget`, `HoldsAMillimeterPastItsSurfaceAtALoadedScale` (Init) |
+| Considerations/DistanceConsiderationSpec | 12 | 9 | Pending loading: `LoadsItsEndsAndWeightFunction`, `RefusesANodeMissingAnEnd`, `RefusesAnIgnoreHeightThatIsNotABoolean` (Init). `ReportsNeutralValuesForAMissingTargetByDefault` gives its second consideration a target and weight function of its own (see `regions_calls.md`) |
 | Regions/RegionLoadingSpec | 1 | 0 | Not written: its one test loads every region from a file, so the whole file waits for the loading layer |
 
 ## Notes for the audit
