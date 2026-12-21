@@ -6,6 +6,10 @@ namespace Gaia.Core.Reference.DotNetValues;
 /// <summary>The lines of one golden file, each a name, its inputs, a field "=", and what .NET gives for them.</summary>
 /// <remarks>
 ///     <para>
+///         The file starts with two lines: the item's name and what it holds, then how many lines follow, written by hand
+///         and drawn at random, which ValuesSpec counts again, so a file that has lost lines fails.
+///     </para>
+///     <para>
 ///         Fields are separated by tabs. Every field is plain ASCII: a float or double is its bits in hexadecimal, an int
 ///         is decimal, a yes or no is 1 or 0, and text is its UTF-8 bytes with every byte outside ! to ~ and every
 ///         backslash and equals sign written \xHH, so no input field can be the separator "=".
@@ -19,18 +23,23 @@ internal sealed class GoldenFile
 {
     private readonly StringBuilder _text = new();
     private readonly HashSet<string> _names = new();
+    private readonly string _description;
 
     public GoldenFile(string item, string description)
     {
         Item = item;
-        _text.Append("# ").Append(item).Append(": ").Append(description).Append(", written by cpp/Reference/DotNetValues.\n");
+        _description = description;
     }
 
     public string Item { get; }
 
     public int LineCount { get; private set; }
 
-    public string Text => _text.ToString();
+    /// <summary>How many of the lines are named random.N.</summary>
+    public int RandomLineCount { get; private set; }
+
+    public string Text => $"# {Item}: {_description}, written by cpp/Reference/DotNetValues.\n" +
+                          $"# lines: {LineCount - RandomLineCount} by hand, {RandomLineCount} random\n" + _text;
 
     /// <summary>Adds one line.</summary>
     public void Line(string name, IEnumerable<string> inputs, IEnumerable<string> outputs)
@@ -58,6 +67,11 @@ internal sealed class GoldenFile
 
         _text.Append('\n');
         LineCount++;
+
+        if (name.StartsWith("random.", StringComparison.Ordinal))
+        {
+            RandomLineCount++;
+        }
     }
 
     public void Line(string name, string input, string output)

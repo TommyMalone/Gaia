@@ -2,8 +2,31 @@
 
 #include "Porting/Utf16.h"
 
+#include <algorithm>
+#include <iterator>
+
+#include "Porting/CaseTables.h"
+
 namespace Gaia::Core::Porting
 {
+    namespace
+    {
+        /// <summary>What the table maps the code to, or the code itself where the table does not hold it.</summary>
+        template <typename TPair, std::size_t Count, typename TCode>
+        TCode Map(const TPair (&pairs)[Count], TCode code)
+        {
+            const TPair* found = std::lower_bound(std::begin(pairs), std::end(pairs), code,
+                                                  [](const TPair& pair, TCode value) { return pair.From < value; });
+
+            return found != std::end(pairs) && found->From == code ? found->To : code;
+        }
+
+        bool IsHighSurrogate(char16_t unit)
+        {
+            return unit >= 0xD800 && unit <= 0xDBFF;
+        }
+    }
+
     Utf16Reader::Utf16Reader(std::string_view text) : _text(text)
     {
     }
@@ -109,17 +132,12 @@ namespace Gaia::Core::Porting
 
     char16_t ToLowerInvariant(char16_t character)
     {
-        if (character >= u'A' && character <= u'Z')
+        if (character < 0x80)
         {
-            return static_cast<char16_t>(character + (u'a' - u'A'));
+            return character >= u'A' && character <= u'Z' ? static_cast<char16_t>(character + (u'a' - u'A')) : character;
         }
 
-        if (character >= 0x00C0 && character <= 0x00DE && character != 0x00D7)
-        {
-            return static_cast<char16_t>(character + 0x20);
-        }
-
-        return character;
+        return Map(CaseTables::LowerInvariant, character);
     }
 
     bool EqualsOrdinalIgnoreCase(std::string_view left, std::string_view right)
@@ -142,7 +160,31 @@ namespace Gaia::Core::Porting
                 return true;
             }
 
-            if (ToLowerInvariant(leftReader.GetCurrent()) != ToLowerInvariant(rightReader.GetCurrent()))
+            char16_t leftUnit = leftReader.GetCurrent();
+            char16_t rightUnit = rightReader.GetCurrent();
+
+            // .NET compares a surrogate pair by its code point only where both texts hold one at the same place. The
+            // reader hands a low surrogate over after every high one, and never one alone.
+            if (IsHighSurrogate(leftUnit) && IsHighSurrogate(rightUnit))
+            {
+                leftReader.MoveNext();
+                rightReader.MoveNext();
+                char32_t leftScalar = 0x10000 + ((static_cast<char32_t>(leftUnit) - 0xD800) << 10) +
+                                      (static_cast<char32_t>(leftReader.GetCurrent()) - 0xDC00);
+                char32_t rightScalar = 0x10000 + ((static_cast<char32_t>(rightUnit) - 0xD800) << 10) +
+                                       (static_cast<char32_t>(rightReader.GetCurrent()) - 0xDC00);
+
+                if (Map(CaseTables::OrdinalUpperSupplementary, leftScalar) !=
+                    Map(CaseTables::OrdinalUpperSupplementary, rightScalar))
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            if (leftUnit != rightUnit &&
+                Map(CaseTables::OrdinalUpper, leftUnit) != Map(CaseTables::OrdinalUpper, rightUnit))
             {
                 return false;
             }

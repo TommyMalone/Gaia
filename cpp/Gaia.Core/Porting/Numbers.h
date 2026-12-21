@@ -1,7 +1,8 @@
 #pragma once
 
 // Port only: this file has no C# twin. It writes out what float and double give a C# value type for nothing: Equals,
-// which unlike == counts NaN equal to NaN, and GetHashCode, plus HashCode.Combine.
+// which unlike == counts NaN equal to NaN, and GetHashCode; plus the (int) of a float as SaturatingToInt,
+// HashCode.Combine, and MathF.Max and MathF.Min.
 
 namespace Gaia::Core::Porting
 {

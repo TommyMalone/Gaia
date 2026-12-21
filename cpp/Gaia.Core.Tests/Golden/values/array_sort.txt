@@ -1,4 +1,5 @@
 # array_sort: Array.Sort of uint keys with int items, written by cpp/Reference/DotNetValues.
+# lines: 109 by hand, 1000 random
 sorted.0		=	
 reversed.0		=	
 alike.0		=	

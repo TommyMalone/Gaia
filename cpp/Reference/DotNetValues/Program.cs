@@ -30,7 +30,7 @@ internal static class Program
         ("trim", "string.Trim over text decoded from UTF-8, written back as UTF-8", TextValues.Trim),
         ("lower_invariant", "char.ToLowerInvariant of every UTF-16 code unit", TextValues.LowerInvariant),
         ("equals_ignore_case", "string.Equals with StringComparison.OrdinalIgnoreCase", TextValues.EqualsIgnoreCase),
-        ("hash", "AiStringTable.Register of text decoded from UTF-8", TextValues.Hash),
+        ("hash", "AiStringTable.Register of text decoded from UTF-8, and AiString.GetHashCode, which is ulong.GetHashCode of that hash", TextValues.Hash),
         ("math_max", "MathF.Max", MathValues.Max),
         ("math_min", "MathF.Min", MathValues.Min),
         ("math_abs", "MathF.Abs", MathValues.Abs),

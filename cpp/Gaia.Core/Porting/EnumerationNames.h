@@ -17,8 +17,10 @@ namespace Gaia::Core::Porting
     ///     by .NET 10's introspective sort, step for step.
     /// </summary>
     /// <remarks>
-    ///     The sort is not stable. Items whose keys are equal come out in the order .NET's sort leaves them in, which is
-    ///     their order in the list for 16 keys or fewer, sorted by insertion, and can be another order beyond that.
+    ///     The sort is not stable. Items whose keys are equal come out in the order .NET's sort leaves them in. That is
+    ///     their order in the list for two keys, and for four to 16 keys, which are sorted by insertion. Three keys are
+    ///     sorted by three swaps, which can reverse equal keys: keys 1, 1, 0 with items a, b, c come out c, b, a. Beyond
+    ///     16 keys the order can be any other.
     /// </remarks>
     template <typename TKey, typename TItem>
     void ArraySort(std::vector<TKey>& keys, std::vector<TItem>& items);

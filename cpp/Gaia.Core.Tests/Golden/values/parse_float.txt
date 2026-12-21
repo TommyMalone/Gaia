@@ -1,4 +1,5 @@
 # parse_float: ValueParsing.TryParseFloat, float.TryParse with NumberStyles.Float and the invariant culture, written by cpp/Reference/DotNetValues.
+# lines: 3415 by hand, 3000 random
 hand.0	0	=	1	00000000
 hand.1	00	=	1	00000000
 hand.2	0.0	=	1	00000000

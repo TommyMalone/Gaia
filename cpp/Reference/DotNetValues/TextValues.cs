@@ -1,3 +1,4 @@
+using System.Text;
 using Gaia.Core.Strings;
 
 namespace Gaia.Core.Reference.DotNetValues;
@@ -56,6 +57,35 @@ internal static class TextValues
         ("\u0131", "I"), ("\u0130", "i"), ("\u212A", "k"), ("\u017F", "s"), ("\u00DF", "\u1E9E"), ("\u0391\u03BB\u03C6\u03B1", "\u03B1\u03BB\u03C6\u03B1"),
         ("\U00010400", "\U00010428"), ("\U0001F642", "\U0001F642"), ("true", "TRUE"), ("false", "FaLsE"), ("\u00D7", "\u00F7"),
         ("x\u00C0y", "X\u00E0Y"),
+
+        // The letters whose mappings are unusual: the dotted and dotless i, the long s, the micro sign, y with diaeresis,
+        // the Kelvin and Ohm signs, the capital sharp s, the sigmas, title case, Cherokee, Deseret and Georgian Mtavruli,
+        // and letters newer than .NET's ordinal casing, which keeps them apart though Unicode 16 pairs them.
+        ("\u0130", "I"), ("\u0130", "\u0069\u0307"), ("\u0131", "i"), ("\u017F", "S"), ("\u00FF", "\u00DF"), ("\u212A", "K"),
+        ("\u2126", "\u03C9"), ("\u2126", "\u03A9"), ("\u212B", "\u00E5"), ("\u1E9E", "ss"), ("\u03C3", "\u03A3"), ("\u03C2", "\u03A3"),
+        ("\u03C2", "\u03C3"), ("\u03F2", "\u03F9"), ("\u03C3\u03BF\u03C6\u03AF\u03B1\u03C2", "\u03A3\u039F\u03A6\u038A\u0391\u03A3"),
+        ("\u0345", "\u0399"), ("\u1FBE", "\u03B9"), ("\u01C4", "\u01C5"), ("\u01C5", "\u01C6"), ("\u13A0", "\uAB70"),
+        ("\u13F5", "\u13FD"), ("\u13F8", "\u13F0"), ("\U00010427", "\U0001044F"), ("\u1C90", "\u10D0"), ("\u1CBF", "\u10FF"),
+        ("\u10A0", "\u2D00"), ("\u2160", "\u2170"), ("\u24B6", "\u24D0"), ("\uFF21", "\uFF41"), ("\U000104B0", "\U000104D8"),
+        ("\U0001E900", "\U0001E922"), ("\U00010D50", "\U00010D70"), ("\uA7CB", "\u0264"), ("\uA7CC", "\uA7CD"),
+        ("\uA7DA", "\uA7DB"), ("\uA7DC", "\u019B"), ("\u1C89", "\u1C8A"), ("a\U00010400b", "A\U00010428B"),
+        ("\U00010400", "ab"), ("\U00010400x", "\U00010428X"), ("\U0001F642", "\U0001F643"),
+    };
+
+    /// <summary>
+    ///     The same letters as case partners in pairs, token 2k beside token 2k + 1, which the random texts of the whole
+    ///     Unicode range draw from.
+    /// </summary>
+    private static readonly byte[][] WideCaseTokens = NumberReading.Tokens(
+        "\u0130", "i", "\u0131", "I", "\u017F", "s", "\u017F", "S", "\u00B5", "\u03BC", "\u00B5", "\u039C", "\u00FF", "\u0178",
+        "\u212A", "k", "\u212A", "K", "\u1E9E", "\u00DF", "\u03C3", "\u03A3", "\u03C2", "\u03A3", "\u03C2", "\u03C3", "\u13A0",
+        "\uAB70", "\U00010400", "\U00010428", "\u1C90", "\u10D0", "\u01C5", "\u01C6", "\uA7CB", "\u0264", "\U00010D50",
+        "\U00010D70", "\u2126", "\u03C9");
+
+    /// <summary>The distances between the code points of case partners in most scripts, added to random code points.</summary>
+    private static readonly int[] PartnerOffsets =
+    {
+        1, -1, 32, -32, 34, -34, 40, -40, 48, -48, 64, -64, 80, -80, 0xBC0, -0xBC0, 0x1C60, -0x1C60, 0x97D0, -0x97D0,
     };
 
     /// <summary>Texts the C++ must hash as the C# does, from names to lower cased Latin-1 capitals.</summary>
@@ -68,14 +98,18 @@ internal static class TextValues
     };
 
     /// <summary>
-    ///     Texts holding capital letters outside ASCII and Latin-1, which .NET lowers before hashing and the port, by its
-    ///     recorded limit, does not. ValuesSpec lists each of these lines by name.
+    ///     Texts holding letters beyond Latin-1, each of which .NET lowers code unit by code unit before hashing, so a
+    ///     character beyond U+FFFF, whose surrogates char.ToLowerInvariant leaves alone, hashes as it is.
     /// </summary>
-    private static readonly (string Name, string Text)[] HashLimitTexts =
+    private static readonly (string Name, string Text)[] CasedTexts =
     {
-        ("limit.greek", "\u0391\u03BB\u03C6\u03B1"), ("limit.cyrillic", "\u041F\u0440\u0438"), ("limit.a.macron", "\u0100"),
-        ("limit.y.diaeresis", "\u0178"), ("limit.kelvin", "\u212A"), ("limit.sharp.s", "\u1E9E"),
-        ("limit.roman.numeral", "\u2160"),
+        ("cased.greek", "\u0391\u03BB\u03C6\u03B1"), ("cased.cyrillic", "\u041F\u0440\u0438"), ("cased.a.macron", "\u0100"),
+        ("cased.y.diaeresis", "\u0178"), ("cased.kelvin", "\u212A"), ("cased.sharp.s", "\u1E9E"),
+        ("cased.roman.numeral", "\u2160"), ("cased.dotted.i", "\u0130"), ("cased.dotless.i", "\u0131"), ("cased.long.s", "\u017F"),
+        ("cased.micro", "\u00B5"), ("cased.sigmas", "\u03A3\u03C3\u03C2"), ("cased.title", "\u01C5"),
+        ("cased.cherokee", "\u13A0\u13F5"), ("cased.cherokee.small", "\uAB70\u13FD"), ("cased.deseret", "\U00010400\U00010427"),
+        ("cased.deseret.small", "\U00010428\U0001044F"), ("cased.mtavruli", "\u1C90\u1CBF"), ("cased.mkhedruli", "\u10D0\u10FF"),
+        ("cased.unicode.16", "\uA7CB\uA7DC\u1C89"), ("cased.garay", "\U00010D50"), ("cased.ohm", "\u2126"),
     };
 
     /// <summary>Characters, well formed, that random texts to hash are made of.</summary>
@@ -193,26 +227,40 @@ internal static class TextValues
             file.Line($"latin1.{left:x2}", new[] { left.ToString("x2") }, outputs);
         }
 
-        // Every character with a case partner, against its upper and its lower case.
-        for (int block = 0; block <= 0xFF; block++)
+        // Every code point of the whole Unicode range with a case partner, in blocks of 256, against each partner: its
+        // upper and its lower case, the lower case of its upper case and the upper case of its lower case, so that two
+        // small letters that share a capital, such as U+00B5 and U+03BC, meet. Each input is the code point and its
+        // partners, and each output one digit per partner.
+        for (int block = 0; block <= 0x10FF; block++)
         {
             List<string> inputs = new();
             List<string> outputs = new();
 
             for (int low = 0; low <= 0xFF; low++)
             {
-                char unit = (char)((block << 8) | low);
-                char upper = char.ToUpperInvariant(unit);
-                char lower = char.ToLowerInvariant(unit);
+                int scalar = (block << 8) | low;
 
-                if (char.IsSurrogate(unit) || (upper == unit && lower == unit))
+                if (!Rune.IsValid(scalar))
                 {
                     continue;
                 }
 
-                inputs.Add($"{Field.Unit(unit)}.{Field.Unit(upper)}.{Field.Unit(lower)}");
-                outputs.Add(Field.Bool(Compare(unit.ToString(), upper.ToString())) +
-                            Field.Bool(Compare(unit.ToString(), lower.ToString())));
+                int upper = Rune.ToUpperInvariant(new Rune(scalar)).Value;
+                int lower = Rune.ToLowerInvariant(new Rune(scalar)).Value;
+                int[] partners = new[]
+                    {
+                        upper, lower, Rune.ToLowerInvariant(new Rune(upper)).Value, Rune.ToUpperInvariant(new Rune(lower)).Value,
+                    }
+                    .Where(partner => partner != scalar).Distinct().ToArray();
+
+                if (partners.Length == 0)
+                {
+                    continue;
+                }
+
+                string text = char.ConvertFromUtf32(scalar);
+                inputs.Add(string.Join(".", new[] { scalar }.Concat(partners).Select(Field.Unit)));
+                outputs.Add(string.Concat(partners.Select(partner => Field.Bool(Compare(text, char.ConvertFromUtf32(partner))))));
             }
 
             if (inputs.Count > 0)
@@ -230,9 +278,9 @@ internal static class TextValues
 
         SplitMix64 random = new(109);
 
-        for (int index = 0; index < 1000; index++)
+        for (int index = 0; index < 2000; index++)
         {
-            (byte[] left, byte[] right) = RandomCasePair(random);
+            (byte[] left, byte[] right) = index < 1000 ? RandomCasePair(random) : RandomWidePair(random);
             file.Line($"random.{index}", new[] { Field.Text(left), Field.Text(right) },
                 new[] { Field.Bool(Compare(Field.Decode(left), Field.Decode(right))) });
         }
@@ -278,6 +326,83 @@ internal static class TextValues
     }
 
     /// <summary>
+    ///     A text of one to four letters from anywhere in Unicode, and beside it the same text with each letter kept or
+    ///     swapped: half the letters are the unusual ones, swapped for their partner three times in four, and half are
+    ///     random code points, moved by one of the distances between case partners three times in four.
+    /// </summary>
+    private static (byte[] Left, byte[] Right) RandomWidePair(SplitMix64 random)
+    {
+        uint count = 1 + random.Below(4);
+        List<byte> left = new();
+        List<byte> right = new();
+
+        for (uint position = 0; position < count; position++)
+        {
+            if (random.Below(2) == 0)
+            {
+                int token = (int)random.Below((uint)WideCaseTokens.Length);
+                left.AddRange(WideCaseTokens[token]);
+                right.AddRange(WideCaseTokens[random.Below(4) == 0 ? token : token ^ 1]);
+                continue;
+            }
+
+            int scalar = RandomScalar(random);
+            int partner = scalar + PartnerOffsets[(int)random.Below((uint)PartnerOffsets.Length)];
+            left.AddRange(ScalarUtf8(scalar));
+            right.AddRange(ScalarUtf8(random.Below(4) == 0 || !Rune.IsValid(partner) ? scalar : partner));
+        }
+
+        return (left.ToArray(), right.ToArray());
+    }
+
+    /// <summary>
+    ///     A text of up to eight letters, each one of the unusual letters or a random code point, half and half, as the
+    ///     random texts to hash beyond Latin-1 are drawn.
+    /// </summary>
+    private static byte[] RandomWideText(SplitMix64 random)
+    {
+        uint count = random.Below(9);
+        List<byte> text = new();
+
+        for (uint position = 0; position < count; position++)
+        {
+            text.AddRange(random.Below(2) == 0
+                ? WideCaseTokens[(int)random.Below((uint)WideCaseTokens.Length)]
+                : ScalarUtf8(RandomScalar(random)));
+        }
+
+        return text.ToArray();
+    }
+
+    /// <summary>
+    ///     A code point that is not a surrogate, in equal shares from the whole range, from the Basic Multilingual Plane, and
+    ///     from U+10400 to U+1E95F, where the cased scripts beyond it lie.
+    /// </summary>
+    private static int RandomScalar(SplitMix64 random)
+    {
+        switch (random.Below(3))
+        {
+            case 0:
+                return SkipSurrogates(random.Below(0x110000 - 0x800));
+            case 1:
+                return SkipSurrogates(random.Below(0x10000 - 0x800));
+            default:
+                return 0x10400 + (int)random.Below(0x1E960 - 0x10400);
+        }
+    }
+
+    /// <summary>The code point a value counts to, counting past the surrogates.</summary>
+    private static int SkipSurrogates(uint value)
+    {
+        return value < 0xD800 ? (int)value : (int)value + 0x800;
+    }
+
+    private static byte[] ScalarUtf8(int scalar)
+    {
+        return Field.Utf8(char.ConvertFromUtf32(scalar));
+    }
+
+    /// <summary>
     ///     What every text hashed or seeded from starts with. AiStringTable keeps the casing a text is first registered in,
     ///     and the C++ specs share one table, so the check registers no text another spec could name.
     /// </summary>
@@ -288,7 +413,9 @@ internal static class TextValues
         void Write(string name, byte[] bytes)
         {
             byte[] text = RegisteredPrefix.Concat(bytes).ToArray();
-            file.Line(name, Field.Text(text), Field.Hash(AiStringTable.Register(Field.Decode(text))));
+            string decoded = Field.Decode(text);
+            file.Line(name, new[] { Field.Text(text) },
+                new[] { Field.Hash(AiStringTable.Register(decoded)), Field.Int(new AiString(decoded).GetHashCode()) });
         }
 
         for (int index = 0; index < HashTexts.Length; index++)
@@ -296,22 +423,26 @@ internal static class TextValues
             Write($"text.{index}", Field.Utf8(HashTexts[index]));
         }
 
-        foreach ((string name, string text) in HashLimitTexts)
+        foreach ((string name, string text) in CasedTexts)
         {
             Write(name, Field.Utf8(text));
         }
 
         SplitMix64 random = new(110);
 
-        for (int index = 0; index < 4000; index++)
+        for (int index = 0; index < 5000; index++)
         {
             Write($"random.{index}", RandomHashText(random, index));
         }
     }
 
-    /// <summary>The Nth random text to hash: 3000 strings of bytes, well formed or not, then 1000 of characters.</summary>
+    /// <summary>
+    ///     The Nth random text to hash: 3000 strings of bytes, well formed or not, then 1000 of characters, then 1000 of
+    ///     letters from the whole Unicode range.
+    /// </summary>
     private static byte[] RandomHashText(SplitMix64 random, int index)
     {
-        return index < 3000 ? random.Tokens(ByteTokens, 0, 8) : random.Tokens(HashTokens, 0, 8);
+        return index < 3000 ? random.Tokens(ByteTokens, 0, 8) :
+            index < 4000 ? random.Tokens(HashTokens, 0, 8) : RandomWideText(random);
     }
 }

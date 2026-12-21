@@ -276,6 +276,18 @@ namespace Gaia::Core::Tests::Porting
             return bytes;
         }
 
+        std::string ScalarUtf8(char32_t scalar)
+        {
+            if ((scalar >= 0xD800 && scalar <= 0xDFFF) || scalar > 0x10FFFF)
+            {
+                FAIL_CHECK("not a code point UTF-8 can hold");
+            }
+
+            std::string bytes;
+            AppendUtf8(bytes, scalar);
+            return bytes;
+        }
+
         std::string Redecode(std::string_view bytes)
         {
             std::string text;
@@ -354,10 +366,12 @@ namespace Gaia::Core::Tests::Porting
         }
 
         std::set<std::string> names;
-        std::set<std::string> limitLinesSeen;
         SplitMix64 random(item.Seed);
         std::string text;
-        bool isFirstLine = true;
+        std::size_t lineIndex = 0;
+        bool hasCounts = false;
+        std::size_t handLinesWritten = 0;
+        std::size_t randomLinesWritten = 0;
 
         while (std::getline(file, text))
         {
@@ -367,13 +381,32 @@ namespace Gaia::Core::Tests::Porting
                 text.pop_back();
             }
 
-            if (isFirstLine)
-            {
-                isFirstLine = false;
+            lineIndex++;
 
+            if (lineIndex == 1)
+            {
                 if (text.rfind("# " + item.Name + ": ", 0) != 0)
                 {
                     result.Failures.push_back("the header does not name the item: " + text);
+                }
+
+                continue;
+            }
+
+            // The second line says how many lines DotNetValues wrote, as "# lines: N by hand, M random".
+            if (lineIndex == 2)
+            {
+                unsigned long long hand = 0;
+                unsigned long long randomCount = 0;
+                hasCounts = std::sscanf(text.c_str(), "# lines: %llu by hand, %llu random", &hand, &randomCount) == 2 &&
+                            text == "# lines: " + std::to_string(hand) + " by hand, " + std::to_string(randomCount) +
+                                        " random";
+                handLinesWritten = static_cast<std::size_t>(hand);
+                randomLinesWritten = static_cast<std::size_t>(randomCount);
+
+                if (!hasCounts)
+                {
+                    result.Failures.push_back("the second line does not count the lines: " + text);
                 }
 
                 continue;
@@ -437,60 +470,37 @@ namespace Gaia::Core::Tests::Porting
                 continue;
             }
 
-            bool isListed = std::find(item.LimitLines.begin(), item.LimitLines.end(), line.Name) != item.LimitLines.end();
-            std::size_t differences = 0;
-            std::size_t limitDifferences = 0;
             std::string firstDifference;
 
             for (std::size_t output = 0; output < actual.size(); output++)
             {
                 result.Values++;
 
-                if (actual[output] == line.Outputs[output])
-                {
-                    continue;
-                }
-
-                differences++;
-
-                if (isListed && item.IsLimitDifference && item.IsLimitDifference(line, output, actual[output]))
-                {
-                    limitDifferences++;
-                }
-                else if (firstDifference.empty())
+                if (actual[output] != line.Outputs[output] && firstDifference.empty())
                 {
                     firstDifference = "output " + std::to_string(output) + ": .NET " + line.Outputs[output] + ", port " +
                                       actual[output];
                 }
             }
 
-            if (isListed)
-            {
-                limitLinesSeen.insert(line.Name);
-
-                if (differences == 0)
-                {
-                    result.Failures.push_back(line.Name + ": listed as the recorded limit, but it matches; take it off the list");
-                }
-            }
-
-            if (differences > limitDifferences)
+            if (!firstDifference.empty())
             {
                 result.Failures.push_back(line.Name + "\t" + Join(line.Inputs) + "\t" + firstDifference);
             }
-            else if (limitDifferences > 0)
-            {
-                result.LimitLines++;
-                result.LimitValues += limitDifferences;
-            }
         }
 
-        for (const std::string& name : item.LimitLines)
+        // A file that has lost lines, by hand or at random, no longer holds the count DotNetValues wrote.
+        std::size_t handLines = result.Lines - result.RandomLines;
+
+        if (lineIndex < 2)
         {
-            if (limitLinesSeen.count(name) == 0)
-            {
-                result.Failures.push_back(name + ": listed as the recorded limit, but the file has no such line");
-            }
+            result.Failures.push_back("the file has no line counting its lines");
+        }
+        else if (hasCounts && (handLines != handLinesWritten || result.RandomLines != randomLinesWritten))
+        {
+            result.Failures.push_back("the file holds " + std::to_string(handLines) + " lines by hand and " +
+                                      std::to_string(result.RandomLines) + " random, where DotNetValues wrote " +
+                                      std::to_string(handLinesWritten) + " and " + std::to_string(randomLinesWritten));
         }
 
         if (result.RandomLines < item.MinimumRandomLines)
@@ -524,8 +534,7 @@ namespace Gaia::Core::Tests::Porting
         }
 
         MESSAGE(item.Name << ": " << result.Lines << " lines, " << result.Values << " values compared, "
-                          << result.RandomLines << " random lines, " << result.LimitLines << " lines and "
-                          << result.LimitValues << " values differing by the recorded limit");
+                          << result.RandomLines << " random lines");
         CHECK_MESSAGE(result.Failures.empty(), item.Name << ": " << result.Failures.size() << " lines differ from .NET"
                                                          << failures);
     }

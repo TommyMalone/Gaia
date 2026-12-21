@@ -1,4 +1,5 @@
 # utf8_decode: Encoding.UTF8.GetString, as UTF-16 code units, written by cpp/Reference/DotNetValues.
+# lines: 2052 by hand, 3000 random
 lead.00.0	\x00	=	0000
 lead.00.1	\x00\x80	=	0000	fffd
 lead.00.2	\x00\xbf	=	0000	fffd

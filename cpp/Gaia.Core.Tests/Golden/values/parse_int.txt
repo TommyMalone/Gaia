@@ -1,4 +1,5 @@
 # parse_int: ValueParsing.TryParseInt, int.TryParse with NumberStyles.Integer and the invariant culture, written by cpp/Reference/DotNetValues.
+# lines: 67 by hand, 2000 random
 hand.0	0	=	1	0
 hand.1	-0	=	1	0
 hand.2	+0	=	1	0
