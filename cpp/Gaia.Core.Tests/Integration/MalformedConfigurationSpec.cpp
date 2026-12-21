@@ -16,6 +16,7 @@
 #include <Helpers/RecordAction.h>
 #include <Helpers/RecordingLogSink.h>
 #include <Helpers/SpecSupport.h>
+#include <Helpers/StandingStringTableSink.h>
 #include <Porting/Invariant.h>
 #include <Services/Log/ILogSink.h>
 #include <Services/Random/Xoshiro128RandomSource.h>
@@ -57,6 +58,7 @@ namespace Gaia::Core::Tests::Integration
     using Helpers::LoadingSpecHelpers;
     using Helpers::RecordAction;
     using Helpers::RecordingLogSink;
+    using Helpers::StandingStringTableSink;
     using Helpers::StringList;
 
     /// <summary>Covers loading a configuration with one piece made malformed.</summary>
@@ -135,6 +137,9 @@ namespace Gaia::Core::Tests::Integration
 
                 // Port: the sink the C# makes inline is a named local, since Loads takes it by reference.
                 RecordingLogSink asWrittenSink;
+                // Port only: puts the string table's sink back before asWrittenSink is freed, since the loader points the
+                // table at it. In C# the collector keeps the sink alive.
+                StandingStringTableSink standingAsWrittenSink;
                 CHECK_MESSAGE(Loads(text, fileName, asWrittenSink) == true, (std::string(fileName) + " loads as written"));
 
                 for (int index = 0; index < static_cast<int>(elements.size()); index++)
@@ -149,6 +154,8 @@ namespace Gaia::Core::Tests::Integration
                         make(*fresh[static_cast<std::size_t>(index)].element);
 
                         RecordingLogSink logSink;
+                        // Port only: puts the string table's sink back before logSink is freed, as above.
+                        StandingStringTableSink standingLogSink;
                         std::string subject =
                             std::string(fileName) + " line " +
                             Porting::FormatInvariant(elements[static_cast<std::size_t>(index)].element->GetLineNumber()) +
@@ -170,15 +177,16 @@ namespace Gaia::Core::Tests::Integration
         /// </summary>
         static std::vector<Element> ElementsOf(std::string_view configurationText, std::string_view fileName)
         {
-            // Port: the reader and its sink the C# makes inline are named locals, and the root the C# declares inside the
-            // call as out SpecificationNode? root is a named local declared before it.
+            // Port: the reader and its sink the C# makes inline are named locals.
             RecordingLogSink readerSink;
             XmlSpecificationReader reader(readerSink);
+            // Port only: the local the C# declares inside the call as out SpecificationNode? root.
             std::shared_ptr<SpecificationNode> root;
             reader.TryRead(configurationText, fileName, root);
 
             std::unique_ptr<FactorySet> factories = BuildFactories();
             std::vector<Element> elements;
+            REQUIRE(root != nullptr);
             Collect(root, factories->GetRoot(), *factories, elements);
             return elements;
         }
@@ -195,15 +203,18 @@ namespace Gaia::Core::Tests::Integration
 
             for (const std::shared_ptr<SpecificationNode>& child : element->GetChildren())
             {
+                REQUIRE(SlotOf(description, child->GetName()) != nullptr);
                 const SlotDescription& slot = *SlotOf(description, child->GetName());
                 const ComponentDescription* childDescription = slot.GetInline();
 
                 // A child that is not inline is a component, described under its Type by its slot's factory.
                 if (childDescription == nullptr)
                 {
+                    REQUIRE(slot.GetAbstraction().has_value());
                     factories.Factory(slot.GetAbstraction().value()).TryGetDescription(child->GetType(), childDescription);
                 }
 
+                REQUIRE(childDescription != nullptr);
                 Collect(child, *childDescription, factories, elements);
             }
         }
@@ -218,7 +229,7 @@ namespace Gaia::Core::Tests::Integration
             Xoshiro128RandomSource master(1);
             GaiaLoader loader(*factories, timeSource, &master, &logSink);
 
-            // Port: the brain the C# discards with out _ is a named local nothing reads.
+            // Port only: the local the C# discards as out _.
             std::unique_ptr<Brain> discarded;
             return loader.TryLoadBrain(configurationText, fileName, discarded);
         }
@@ -304,7 +315,10 @@ namespace Gaia::Core::Tests::Integration
                                 // carries nothing more, since the factory refuses an unregistered Type before reading
                                 // anything else.
                                 SpecificationNode& parent = *changed.GetParent();
-                                parent.InsertChild(parent.RemoveChild(changed),
+                                // Port: C# evaluates the arguments left to right, and C++ leaves their order open, so
+                                // the removal is taken into a local first.
+                                int removedIndex = parent.RemoveChild(changed);
+                                parent.InsertChild(removedIndex,
                                                    std::make_shared<SpecificationNode>(changed.GetNameSpelling(),
                                                                                        UnregisteredType));
                             }});
@@ -401,7 +415,7 @@ namespace Gaia::Core::Tests::Integration
                 LoadingSpecHelpers::LoadedSnippet parsed = LoadingSpecHelpers::ParseForLoad(snippet, logSink);
                 AiCreationData& creationData = parsed.CreationData;
 
-                // Port: the consideration the C# discards with out _ is a named local nothing reads.
+                // Port only: the local the C# discards as out _.
                 std::unique_ptr<ConsiderationBase> discarded;
                 CHECK_MESSAGE(creationData.GetFactories().GetConsiderations().TryCreate(creationData, discarded) == false,
                               std::string(refusal));

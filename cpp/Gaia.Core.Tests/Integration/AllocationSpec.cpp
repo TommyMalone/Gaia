@@ -180,17 +180,16 @@ namespace Gaia::Core::Tests::Integration
 
         std::unique_ptr<ManualTimeSource> _timeSource;
 
-        // Port only: the monitor BuildMonitoredBrain attaches, which the C# makes inline. The game owns a brain's monitor
-        // and keeps it alive longer than the brain, so the fixture holds it past the test's brain.
-        std::unique_ptr<BrainMonitor> _brainMonitor;
+        // Port only: the monitors BuildMonitoredBrain attaches, which the C# makes inline. The game owns a brain's monitor
+        // and keeps it alive longer than the brain, so the fixture holds each one past the test's brains.
+        std::vector<std::unique_ptr<BrainMonitor>> _brainMonitors;
 
         /// <summary>Wraps the reasoner in a monitored, enabled brain, the configuration whose cycle the fixture measures.</summary>
         // Port: not static, since the fixture keeps the monitor it makes.
         std::unique_ptr<Brain> BuildMonitoredBrain(std::unique_ptr<ReasonerBase> reasoner)
         {
-            _brainMonitor = std::make_unique<BrainMonitor>(MonitorSettings());
             auto brain = std::make_unique<Brain>(std::move(reasoner));
-            brain->SetMonitor(_brainMonitor.get());
+            brain->SetMonitor(_brainMonitors.emplace_back(std::make_unique<BrainMonitor>(MonitorSettings())).get());
             brain->Enable();
             return brain;
         }

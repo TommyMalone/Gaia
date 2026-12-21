@@ -154,6 +154,14 @@ namespace Gaia::Core::Tests::Integration
         /// <summary>When the alarm happened, or null while none has.</summary>
         std::optional<Seconds> _alarmHeardTime;
 
+        // Port: the random source the reasoner refers to, which the fixture owns. It is declared before the brain, so it
+        // outlives it.
+        std::unique_ptr<FixedRandomSource> _zeroRoll;
+
+        // Port only: the threats a test makes appear, which the game would own and keep alive longer than the brain whose
+        // blackboard names them, so the fixture owns them, declared before the brain.
+        std::vector<std::unique_ptr<StubEntity>> _ownedThreats;
+
         std::unique_ptr<Brain> _brain;
         std::unique_ptr<Actor> _guard;
 
@@ -163,9 +171,6 @@ namespace Gaia::Core::Tests::Integration
         RecordAction* _investigateAction = nullptr;
         std::unique_ptr<ExecutionHistoryConsideration> _ownedInvestigateHistory;
         ExecutionHistoryConsideration* _investigateHistory = nullptr;
-
-        // Port: the random source the reasoner refers to, which the fixture owns.
-        std::unique_ptr<FixedRandomSource> _zeroRoll;
 
         // Port: the brain owns its reasoner, and the fixture keeps a pointer to read it.
         DualUtilityReasoner* _reasoner = nullptr;
@@ -413,7 +418,8 @@ namespace Gaia::Core::Tests::Integration
             HearNoise();
             Cycle();
 
-            StubEntity intruder("Intruder");
+            // Port: the fixture owns the intruder, and the list names it.
+            StubEntity& intruder = *_ownedThreats.emplace_back(std::make_unique<StubEntity>("Intruder"));
             _threats->push_back(&intruder);
             Cycle();
 

@@ -170,17 +170,19 @@ namespace Gaia::Core::Tests::Integration
         std::unique_ptr<std::vector<EntityBase*>> _targetsInKillZone;
         std::unique_ptr<std::vector<EntityBase*>> _threatsOnRetreatRoute;
 
+        // Port: the roll the cooldown's weight function refers to, which the fixture owns. It is declared before the
+        // brain, so it outlives it.
+        std::unique_ptr<FixedRandomSource> _halfwayRoll;
+
+        // Port: the contacts the game would own, which the fixture owns. _contacts names them. They are declared before
+        // the brain, so they outlive it.
+        std::vector<std::unique_ptr<StubEntity>> _ownedContacts;
+
         std::unique_ptr<Actor> _sniper;
         std::unique_ptr<Brain> _brain;
 
         std::unique_ptr<CircleRegion> _killZone;
         std::unique_ptr<RectangleRegion> _retreatRoute;
-
-        // Port: the roll the cooldown's weight function refers to, which the fixture owns.
-        std::unique_ptr<FixedRandomSource> _halfwayRoll;
-
-        // Port: the contacts the game would own, which the fixture owns. _contacts names them.
-        std::vector<std::unique_ptr<StubEntity>> _ownedContacts;
 
         std::unique_ptr<StubOption> BuildRetreatOption()
         {
