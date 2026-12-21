@@ -1,5 +1,6 @@
 #include "Strings/AiStringTable.h"
 
+#include "Porting/Dictionary.h"
 #include "Porting/Utf16.h"
 #include "Services/Log/ILogSink.h"
 #include "Services/Log/LogSinkExtensions.h"
@@ -50,9 +51,11 @@ namespace Gaia::Core::Strings
 
         std::lock_guard<std::mutex> lock(Lock);
 
-        auto found = Texts().find(hash);
+        // Port only: the local the C# declares inside the call as out string? text, pointing at the text the table
+        // holds, so reading it back allocates nothing.
+        const std::string* text = nullptr;
 
-        return found != Texts().end() ? found->second : emptyText;
+        return Porting::TryGetValue(Texts(), hash, text) ? *text : emptyText;
     }
 
     std::uint64_t AiStringTable::Register(std::string_view text)
@@ -63,13 +66,15 @@ namespace Gaia::Core::Strings
         {
             std::lock_guard<std::mutex> lock(Lock);
 
-            auto found = Texts().find(hash);
+            // Port only: the local the C# declares inside the call as out string? registeredText, pointing at the text
+            // the table holds.
+            const std::string* registeredText = nullptr;
 
-            if (found != Texts().end())
+            if (Porting::TryGetValue(Texts(), hash, registeredText))
             {
-                if (!Porting::EqualsOrdinalIgnoreCase(text, found->second))
+                if (!Porting::EqualsOrdinalIgnoreCase(text, *registeredText))
                 {
-                    collidingText = &found->second;
+                    collidingText = registeredText;
                 }
             }
             else

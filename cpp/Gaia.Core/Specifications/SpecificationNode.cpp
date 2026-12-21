@@ -666,15 +666,20 @@ namespace Gaia::Core::Specifications
             return "is what XML declares a namespace with, and Gaia reads no XML namespace";
         }
 
-        // Port: the name is read as the UTF-16 code units C# indexes, so name[0] is the first unit read and the loop
-        // walks the rest.
-        Porting::Utf16Reader units(name);
-        units.MoveNext();
-        bool isName = Porting::IsStartNCNameChar(units.GetCurrent());
+        // Port: the name is read into the UTF-16 code units C# indexes, as TextProblem reads its text, so name[0] is the
+        // first unit and the loop walks the rest by index.
+        std::u16string units;
 
-        while (isName && units.MoveNext())
+        for (Porting::Utf16Reader reader(name); reader.MoveNext();)
         {
-            isName = Porting::IsNCNameChar(units.GetCurrent());
+            units.push_back(reader.GetCurrent());
+        }
+
+        bool isName = Porting::IsStartNCNameChar(units[0]);
+
+        for (std::size_t index = 1; isName && index < units.size(); index++)
+        {
+            isName = Porting::IsNCNameChar(units[index]);
         }
 
         return isName ? std::nullopt : std::optional<std::string>("is not a name XML can carry");
