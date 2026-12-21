@@ -348,6 +348,7 @@ What `count_specs.py` reports today, each one explained. No ported test is missi
 - **`BoundaryToleranceOverDistanceSpec`** writes the sizes of its `std::array` lists (`18` ×4, `12`, `10` ×2, `6` ×3 and others), which a C# array does not write, and `1000`, the `worst * 1000.0` the C# writes inside an interpolated message, where the counter does not read it. No expected value differs.
 - **`"Sentry"` in BrainSpec, only in C#**: it sits in `BuildThrowingBrain`, a helper used only by the four skipped fault tests, which is `// Not in C++:`.
 - **`'\n'` in LogSinkSpec, only in C++**: the port's capturing stream buffer ends a line at the newline character, where the C# listener is handed whole lines.
+- **Guards added after the second fresh read.** `DescriptionSpec` has 48 assertions where the C# has 45: in `AssignsTheDefaultItDescribesWhenTheAttributeIsAbsent` each of the three curve rows' reads `REQUIRE`s the curve and a first keyframe before reading it, where the C# throws. `CurveWeightFunctionSpec.LoadsEveryAttributeItsDescriptionNames` checks `size() > 1` before it reads the second keyframe, a `1` only in C++. `WeightFunctionConversionSpec`'s `Converts` checks that an assert it counts is the one "cannot convert" assert, so `" cannot convert a "` and the `1` of `assertsBefore + 1` show only in C++.
 
 ### Number text differences
 
@@ -500,7 +501,7 @@ Choices these rules left open. Each took the option closest to the C#.
 - **`Dictionary<float, int> linesByInput`** in `CurveWeightFunction.TryLoadCurve` is a `std::unordered_map` with port-only hash and equality over `Porting::GetHashCode` and `Porting::Equals`, since the C# dictionary compares keys by `float.Equals`, which counts NaN equal to NaN and 0 equal to -0, where `std::hash<float>` and `==` do not.
 - **The private loading helpers** (`FloatSequenceWeightFunction::TryLoadEntry`, `CurveWeightFunction::TryLoadCurve` and `WarnAboutNegativeKeyframes`) take `const SpecificationNode&` and `const AiCreationData&`, since they only read and report. `TryLoadCurve`'s `out Curve? curve` is `std::unique_ptr<Curve>& curve`, moved into the setter.
 - **`TryLoadEntry`'s `thresholdMin` and `thresholdMax`** start at 0, under a `// Port only:` line, where the C# leaves them unassigned: C++ compiles a read of an indeterminate float where C# refuses one, and every path that reads them assigns them first.
-- **`WeightFunctionConversionSpec`** is ported whole, through `FactorySet`, which registers all five weight functions. Its `Converts` is a template static helper (the brief's rule for a delegate called at once) that compares `AssertRecorder::GetCount()` before and after the call, where the C# catches `NotSupportedException`.
+- **`WeightFunctionConversionSpec`** is ported whole, through `FactorySet`, which registers all five weight functions. Its `Converts` is a template static helper (the brief's rule for a delegate called at once) that compares `AssertRecorder::GetCount()` before and after the call, where the C# catches `NotSupportedException`. An assert it counts must be the one "cannot convert" assert, which `AssertRecorder::GetLastMessage()` shows (`<Type> cannot convert a ...`); any other fails the test, as any other exception gets past the C# catch and fails it.
 
 ### Considerations
 

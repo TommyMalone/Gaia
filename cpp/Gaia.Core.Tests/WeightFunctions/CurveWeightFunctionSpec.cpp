@@ -238,8 +238,10 @@ namespace Gaia::Core::Tests::WeightFunctions
             CHECK(loaded.Init(creationData) == true);
             CHECK(_logSink->GetEntries().empty());
             CHECK(loaded.GetRank() == 5.0f);
-            CHECK(loaded.GetAddendCurve()->GetKeyframes()[0].GetOutTangent() == 1.0f);
-            CHECK(loaded.GetAddendCurve()->GetKeyframes()[1].GetInTangent() == 2.0f);
+            CHECK((loaded.GetAddendCurve() != nullptr && !loaded.GetAddendCurve()->GetKeyframes().empty() &&
+                   loaded.GetAddendCurve()->GetKeyframes()[0].GetOutTangent() == 1.0f));
+            CHECK((loaded.GetAddendCurve() != nullptr && loaded.GetAddendCurve()->GetKeyframes().size() > 1 &&
+                   loaded.GetAddendCurve()->GetKeyframes()[1].GetInTangent() == 2.0f));
             CHECK_MESSAGE(IsWithin(loaded.CalculateFloat(5.0f).GetMultiplier(), 0.5f, Tolerance),
                           "the multiplier curve is straight, so it passes through the midpoint");
         }
@@ -397,7 +399,7 @@ namespace Gaia::Core::Tests::WeightFunctions
                 // A function that loads as written, each case making one of its pieces malformed. The keyframe and Linear
                 // pieces sit in the AddendCurve, which the function keeps as loaded, so a malformed piece let through there
                 // shows as a function that loads. A MultiplierCurve is read again for negative keyframes, and a malformed piece
-                // let through there throws in that read instead.
+                // let through there leaves that read a null curve to read through instead.
                 constexpr std::string_view wellFormed = "<WeightFunction Type=\"Curve\" Rank=\"5\">\n"
                                                         "    <AddendCurve Linear=\"false\">\n"
                                                         "        <Keyframe Input=\"0\" Value=\"0\" InTangent=\"0\" OutTangent=\"1\"/>\n"
