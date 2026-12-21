@@ -33,15 +33,8 @@ namespace Gaia::Core::Spatial
     {
     }
 
-    Rotation::Rotation(float x, float y, float z, float w)
-    {
-        _x = x;
-        _y = y;
-        _z = z;
-        _w = w;
-    }
 
-    const Rotation Rotation::Identity = Rotation(0.0f, 0.0f, 0.0f, 1.0f);
+    constinit const Rotation Rotation::Identity = Rotation(0.0f, 0.0f, 0.0f, 1.0f);
 
     Vector3 Rotation::GetForward() const
     {

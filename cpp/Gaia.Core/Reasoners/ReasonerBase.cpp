@@ -91,6 +91,14 @@ namespace Gaia::Core::Reasoners
 
     void ReasonerBase::AddOption(std::unique_ptr<OptionBase> option)
     {
+        // Port only: C# fails on a null option with a NullReferenceException. The C++ asserts, and refuses the
+        // null once the assert is compiled out, rather than dereference it.
+        if (option == nullptr)
+        {
+            GAIA_ASSERT(option != nullptr, "A null option cannot be added.");
+            return;
+        }
+
         GetMutableOptions().push_back(std::move(option));
     }
 

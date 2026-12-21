@@ -9,6 +9,10 @@ namespace Gaia::Core::DataStores
     class DataStoreEntry
     {
     public:
+        // Port only: DataStoreEntry(), the default every C# struct has without declaring one: the Empty name and the
+        // first kind, Bool.
+        DataStoreEntry();
+
         // Internal to the library.
         /// <summary>Creates an entry for one name of a store's index of names and kinds.</summary>
         DataStoreEntry(Strings::AiString name, DataStoreValueType valueType);

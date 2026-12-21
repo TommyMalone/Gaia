@@ -24,16 +24,16 @@ namespace Gaia::Core::Strings
 
     AiString AiStringTable::GaiaChannel = "Gaia";
 
-    Services::Log::ILogSink* AiStringTable::_logSink = &DefaultLogSink;
+    std::atomic<Services::Log::ILogSink*> AiStringTable::_logSink{&DefaultLogSink};
 
     Services::Log::ILogSink& AiStringTable::GetLogSink()
     {
-        return *_logSink;
+        return *_logSink.load();
     }
 
     void AiStringTable::SetLogSink(Services::Log::ILogSink& value)
     {
-        _logSink = &value;
+        _logSink.store(&value);
     }
 
     int AiStringTable::GetCount()

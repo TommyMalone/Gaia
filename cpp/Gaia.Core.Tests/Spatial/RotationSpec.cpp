@@ -256,8 +256,9 @@ namespace Gaia::Core::Tests::Spatial
         {
             // Equal rotations hash alike, the one promise a hash makes. No test asks two different rotations to hash
             // differently, since a hash that ignored a component would keep the promise and only collide more often.
-            // HashCode.Combine takes a new seed each process, so two different rotations can share a hash in one run and
-            // not the next. Such a test would fail in the rare run where the two happen to collide.
+            // In C#, HashCode.Combine takes a new seed each process, so two different rotations can share a hash in one
+            // run and not the next. The C++ combination has no seed, but the promise is still only that equal rotations
+            // hash alike.
             Rotation facing(0.0f, 0.6f, 0.0f, 0.8f);
             Rotation sameFacing(0.0f, 0.6f, 0.0f, 0.8f);
 

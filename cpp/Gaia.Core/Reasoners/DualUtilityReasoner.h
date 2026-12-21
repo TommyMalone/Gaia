@@ -48,7 +48,8 @@ namespace Gaia::Core::Reasoners
         // Internal to the library.
         /// <summary>
         ///     How close to the best weight an option must come to remain a candidate for random-weighted selection, from 0
-        ///     for no screening to 1 for only the best.
+        ///     for no screening to 1 for only the best. The best weight within the winning rank is multiplied by this factor, and
+        ///     options whose weight falls below the result are screened out before the random pick.
         /// </summary>
         void SetWeightScreeningFactor(float value);
 

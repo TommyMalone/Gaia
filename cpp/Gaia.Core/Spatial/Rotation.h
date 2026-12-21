@@ -40,7 +40,7 @@ namespace Gaia::Core::Spatial
         Rotation();
 
         /// <summary>Creates a rotation from the four components of a unit quaternion.</summary>
-        Rotation(float x, float y, float z, float w);
+        constexpr Rotation(float x, float y, float z, float w);
 
         /// <summary>No rotation at all.</summary>
         static const Rotation Identity;
@@ -118,4 +118,14 @@ namespace Gaia::Core::Spatial
         float _z;
         float _w;
     };
+
+    // Port only: the constructor is constexpr and defined here, so a named value such as Identity is set before
+    // any code runs, as a C# static readonly field is set before its first use.
+    constexpr Rotation::Rotation(float x, float y, float z, float w)
+    {
+        _x = x;
+        _y = y;
+        _z = z;
+        _w = w;
+    }
 }

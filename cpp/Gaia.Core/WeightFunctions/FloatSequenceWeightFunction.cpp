@@ -43,6 +43,14 @@ namespace Gaia::Core::WeightFunctions
 
     void FloatSequenceWeightFunction::AddEntry(std::unique_ptr<FloatSequenceEntry> entry)
     {
+        // Port only: C# fails on a null entry with a NullReferenceException. The C++ asserts, and refuses the
+        // null once the assert is compiled out, rather than dereference it.
+        if (entry == nullptr)
+        {
+            GAIA_ASSERT(entry != nullptr, "A null entry cannot be added.");
+            return;
+        }
+
         if (_entries.size() > 0)
         {
             FloatSequenceEntry& previousEntry = *_entries[_entries.size() - 1];

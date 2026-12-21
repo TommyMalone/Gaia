@@ -126,7 +126,11 @@ namespace Gaia::Core::Considerations
         WeightFunctions::WeightFunctionBase* GetFinishedWeightFunction() const;
 
         // Internal to the library.
-        /// <summary>Converts the time since the option was selected, once its <see cref="OptionBase.IsDone" /> is true.</summary>
+        /// <summary>
+        ///     Converts the time since the option was selected, once its <see cref="OptionBase.IsDone" /> is true. Falls back
+        ///     to WhileRunningWeightFunction if this is null, so without a Finished element the option is weighed after it
+        ///     finishes exactly as it was while running.
+        /// </summary>
         /// <remarks>Port: the consideration owns the function, and frees the one it held before.</remarks>
         void SetFinishedWeightFunction(std::unique_ptr<WeightFunctions::WeightFunctionBase> value);
 

@@ -1,5 +1,6 @@
 #include "Strings/AiString.h"
 
+#include "Porting/GaiaAssert.h"
 #include "Strings/AiStringTable.h"
 
 namespace Gaia::Core::Strings
@@ -16,8 +17,11 @@ namespace Gaia::Core::Strings
         _hashXorEmpty = AiStringTable::Register(text) ^ AiStringTable::EmptyTextHash;
     }
 
-    AiString::AiString(const char* text) : AiString(std::string_view(text))
+    AiString::AiString(const char* text) : AiString(text == nullptr ? std::string_view() : std::string_view(text))
     {
+        // Port only: C# fails on null text with a NullReferenceException. The C++ asserts, and reads a null pointer
+        // as the empty text once the assert is compiled out, rather than read through it.
+        GAIA_ASSERT(text != nullptr, "An AiString cannot be made from null text.");
     }
 
     AiString::AiString(const std::string& text) : AiString(std::string_view(text))
@@ -59,7 +63,7 @@ namespace Gaia::Core::Strings
         return !left.Equals(right);
     }
 
-    std::string AiString::ToString() const
+    const std::string& AiString::ToString() const
     {
         return GetText();
     }

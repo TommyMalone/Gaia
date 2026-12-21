@@ -34,8 +34,8 @@ namespace Gaia::Core::Tests::Integration
     /// <remarks>
     ///     <para>
     ///         BuildGuard and the option builders are GuardSpec's, line for line, apart from the random source and the
-    ///         retention factor, which the constructor takes. The C++ twin, cpp/Gaia.Core.Tests/Integration/GuardTrace, is a
-    ///         port of this file, so the two build the same guard.
+    ///         retention factor, which the constructor takes. This file is the port of the C# original,
+    ///         cpp/Reference/GuardTraces/GuardTrace.cs, so the two build the same guard.
     ///     </para>
     ///     <para>
     ///         The events are noise and alarm, which the guard hears at the current time, appear, which adds a new valid

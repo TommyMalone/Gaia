@@ -4,6 +4,7 @@
 #include <string>
 
 #include "Porting/GaiaAssert.h"
+#include "Porting/Numbers.h"
 
 namespace Gaia::Core::Services::Random
 {
@@ -23,7 +24,7 @@ namespace Gaia::Core::Services::Random
 
     int FixedRandomSource::NextInt()
     {
-        return static_cast<int>(_value);
+        return Porting::SaturatingToInt(_value);
     }
 
     int FixedRandomSource::NextInt(int maxExclusive)
@@ -52,6 +53,6 @@ namespace Gaia::Core::Services::Random
             return minInclusive;
         }
 
-        return std::clamp(static_cast<int>(_value), minInclusive, maxExclusive - 1);
+        return std::clamp(Porting::SaturatingToInt(_value), minInclusive, maxExclusive - 1);
     }
 }

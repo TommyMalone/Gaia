@@ -11,11 +11,20 @@ namespace Gaia::Core::Porting
     /// <summary>double.Equals: true when the two are ==, or when both are NaN.</summary>
     bool Equals(double left, double right);
 
-    /// <summary>float.GetHashCode: the bits of the value, with 0 and -0 hashing alike.</summary>
+    /// <summary>float.GetHashCode: the bits of the value, with every NaN hashing alike and 0 and -0 hashing alike.</summary>
     int GetHashCode(float value);
 
-    /// <summary>double.GetHashCode: the low word of the bits XOR the high word, with 0 and -0 hashing alike.</summary>
+    /// <summary>
+    ///     double.GetHashCode: the low word of the bits XOR the high word, with every NaN hashing alike and 0 and -0
+    ///     hashing alike.
+    /// </summary>
     int GetHashCode(double value);
+
+    /// <summary>
+    ///     (int)value as .NET 9 and later convert it: toward zero, with NaN giving 0 and a value out of range the nearer
+    ///     bound.
+    /// </summary>
+    int SaturatingToInt(float value);
 
     /// <summary>
     ///     HashCode.Combine over hash codes already taken. .NET seeds its combination differently in each process, so no

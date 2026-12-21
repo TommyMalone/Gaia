@@ -178,7 +178,7 @@ namespace Gaia::Core::Tests::Brains
             CHECK(*_executed == StringList{"Idle.Select", "Idle.Update"});
         }
 
-        // Skipped: EnablesOnlyOnce, which needs a SequenceReasoner, not in the pilot, to make a restart observable.
+        // Skipped: EnablesOnlyOnce, which observes a restart through a SequenceReasoner, not in the pilot.
 
         TEST_CASE_FIXTURE(BrainSpec, "DoesNothingWithNoReasoner")
         {

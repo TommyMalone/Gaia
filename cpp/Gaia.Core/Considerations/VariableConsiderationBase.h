@@ -47,7 +47,10 @@ namespace Gaia::Core::Considerations
         DataStores::DataStoreBase* GetDataStore() const;
 
         // Internal to the library.
-        /// <summary>The store to read from.</summary>
+        /// <summary>
+        ///     The store to read from. The brain's or the world's blackboard, which the loaded Store attribute names. The
+        ///     chapter's Listing 8.9 also reads a target's store, which Gaia does not.
+        /// </summary>
         /// <remarks>Port: the game owns the store, and keeps it alive for as long as the consideration reads it.</remarks>
         void SetDataStore(DataStores::DataStoreBase* value);
 
@@ -74,7 +77,7 @@ namespace Gaia::Core::Considerations
         Services::Log::ILogSink& GetLogSink() const;
 
         // Internal to the library.
-        /// <summary>Where the never-written warning goes.</summary>
+        /// <summary>Where the never-written warning goes. Loading pulls this from the creation data.</summary>
         /// <remarks>Port: the game owns the sink, and keeps it alive for as long as the consideration may warn.</remarks>
         void SetLogSink(Services::Log::ILogSink& value);
 
@@ -82,7 +85,7 @@ namespace Gaia::Core::Considerations
         Strings::AiString GetLogChannel() const;
 
         // Internal to the library.
-        /// <summary>What the never-written warning is filed under.</summary>
+        /// <summary>What the never-written warning is filed under, usually the character the option belongs to.</summary>
         void SetLogChannel(Strings::AiString value);
 
     protected:

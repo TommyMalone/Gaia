@@ -390,7 +390,8 @@ namespace Gaia::Core::DataStores
     {
         DataStoreValueType storedValueType;
 
-        // Stryker disable once all : a mutant of an out variable's condition used after the if does not compile
+        // In the C#, a Stryker directive stands here, turning off a mutant of an out variable's condition used after the
+        // if, which does not compile. The C++ declares the local before the if, and Stryker does not run on it.
         if (_valueTypes == nullptr || !Porting::TryGetValue(*_valueTypes, name, storedValueType))
         {
             return;

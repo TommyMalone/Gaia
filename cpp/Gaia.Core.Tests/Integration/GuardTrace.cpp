@@ -132,8 +132,16 @@ namespace Gaia::Core::Tests::Integration
         }
         else if (guardEvent == "vanish")
         {
-            (*std::find_if(_threats->begin(), _threats->end(), [](EntityBase* threat) { return threat->IsValid(); }))
-                ->SetIsValid(false);
+            auto firstValid =
+                std::find_if(_threats->begin(), _threats->end(), [](EntityBase* threat) { return threat->IsValid(); });
+
+            // Port only: First throws when no threat is valid. The replay reports the line instead of reading past the end.
+            if (firstValid == _threats->end())
+            {
+                return false;
+            }
+
+            (*firstValid)->SetIsValid(false);
         }
         else if (guardEvent == "clear")
         {

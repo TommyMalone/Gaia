@@ -192,7 +192,10 @@ namespace Gaia::Core::DataStores
         /// <returns>True if the name held a value.</returns>
         bool Remove(Strings::AiString name);
 
-        /// <summary>Forgets every name in the store. The tables keep their capacity, so a pooled store refills without allocating.</summary>
+        /// <summary>
+        ///     Forgets every name in the store. The tables keep their buckets, but a std::unordered_map frees each entry, so
+        ///     a pooled store allocates again for every name it refills.
+        /// </summary>
         void Clear();
 
     protected:

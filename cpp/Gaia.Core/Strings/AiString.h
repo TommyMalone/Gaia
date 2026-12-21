@@ -61,7 +61,7 @@ namespace Gaia::Core::Strings
 
         // Port: the implicit operator from string, which the constructors taking text give in C++ by not being explicit.
 
-        std::string ToString() const;
+        const std::string& ToString() const;
     };
 }
 

@@ -87,7 +87,10 @@ namespace Gaia::Core::Reasoners
         float GetLastDecisionRoll() const;
 
         // Internal to the library.
-        /// <summary>The roll in [0, 1) that decided the current cycle, or 0 on a cycle with nothing rolled.</summary>
+        /// <summary>
+        ///     The roll in [0, 1) that decided the current cycle, or 0 on a cycle with nothing rolled. A reasoner that rolls
+        ///     sets it from Think, and its monitor reads it.
+        /// </summary>
         void SetLastDecisionRoll(float value);
 
         /// <summary>The option this reasoner is currently running, or null if it is running none.</summary>

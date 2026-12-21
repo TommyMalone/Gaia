@@ -25,7 +25,7 @@ namespace Gaia::Core::Spatial
         Vector3();
 
         /// <summary>Creates a vector from its three components.</summary>
-        Vector3(float x, float y, float z);
+        constexpr Vector3(float x, float y, float z);
 
         /// <summary>The vector with every component 0.</summary>
         static const Vector3 Zero;
@@ -76,4 +76,13 @@ namespace Gaia::Core::Spatial
         float _y;
         float _z;
     };
+
+    // Port only: the constructor is constexpr and defined here, so a named value such as Zero is set before
+    // any code runs, as a C# static readonly field is set before its first use.
+    constexpr Vector3::Vector3(float x, float y, float z)
+    {
+        _x = x;
+        _y = y;
+        _z = z;
+    }
 }

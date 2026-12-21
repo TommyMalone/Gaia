@@ -124,10 +124,11 @@ namespace Gaia::Core::Tests::Integration
     ///         window.
     ///     </para>
     /// </remarks>
-    // Port: the C++ counts calls to the replaced global operator new rather than bytes the collector sees, and there is
-    // no tiered compilation to warm, though the warm-up still runs so any lazily made table is made outside the window.
-    // The monitor, PauseAction, the regions and the groups are not in the pilot, so the brain here has no monitor and the
-    // cases that need the rest are skipped. RunsASteadyGuardCycleWithoutAllocating, at the end, has no C# twin.
+    // Port: the C++ counts the bytes asked of the replaced global operator new rather than bytes the collector sees, and
+    // there is no tiered compilation to warm, though the warm-up still runs so any lazily made table is made outside the
+    // window. The monitor, PauseAction, the regions and the groups are not in the pilot, so the brain here has no
+    // monitor and the cases that need the rest are skipped. RunsASteadyGuardCycleWithoutAllocating, at the end, has no C#
+    // twin.
     class AllocationSpec
     {
     public:
@@ -408,8 +409,10 @@ namespace Gaia::Core::Tests::Integration
 
         // Port only: no C# twin. The guard GuardSpec builds, held in each of its steady states, patrolling, walking to a
         // noise long after it faded with all of its rank retained, and fighting, makes no call to operator new across a
-        // thousand cycles of each. Each window covers the sensor's blackboard write, every consideration the guard holds,
-        // the float sequence, the execution history, the screening, the roll and the selected action's update.
+        // thousand cycles of each. Each window covers every consideration the guard holds, the execution history, the
+        // screening, the roll and the selected action's update. The walking and fighting windows also cover the
+        // sensor's blackboard write and the float sequence; the patrol window, with no noise heard, covers the
+        // missing-variable path instead.
         TEST_CASE_FIXTURE(AllocationSpec, "RunsASteadyGuardCycleWithoutAllocating")
         {
             RecordingLogSink logSink;

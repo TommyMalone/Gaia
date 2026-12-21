@@ -21,7 +21,7 @@ What it allows, and nothing else:
   comment; destructors and using-declarations;
 - C++ line comments that begin with one of the port's markers: "Internal to the library.", "Not in the pilot:",
   "Port only:", "Port:", "Backing fields", "Skipped:";
-- a C++ doc block that repeats words of a C# doc block, as a setter repeats its property's summary;
+- a C++ doc block that repeats a C# doc block's whole summary, or the whole block, as a setter repeats its property's;
 - "Port:" notes inside a C++ doc block, for a file with a row in cpp/PORTING_COMMENTS.md;
 - a comment listed for that file in cpp/PORTING_COMMENTS.md: a block holding a phrase of four or more words quoted
   in that file's rows;
@@ -607,6 +607,8 @@ def compare(key, cs_path, cpp_paths, listed, renames):
 
     phrases = listed.get(key, [])
     cs_doc_keys = [b.key for b in cs_blocks if b.kind == "///"]
+    cs_summary_keys = [comparable(m.group(0)) for b in cs_blocks if b.kind == "///"
+                       for m in [re.search(r"<summary>.*?</summary>", b.text, re.DOTALL)] if m]
     matched_blocks = 0
     allowed_blocks = excluded_count
 
@@ -644,9 +646,8 @@ def compare(key, cs_path, cpp_paths, listed, renames):
             reported.append(f"doc comment with a Port: note, {os.path.basename(block.source)}, and no row for the file in "
                             f"PORTING_COMMENTS.md: {quote(block.text)}")
         for block in unmatched_cpp:
-            # A setter repeating its property's summary, whole or up to its first comma.
-            repeated = block.key.rstrip(" .")
-            if label == "doc comment" and repeated and any(repeated in other for other in cs_doc_keys):
+            # A setter repeating its property's whole summary, or its whole doc comment.
+            if label == "doc comment" and block.key and (block.key in cs_doc_keys or block.key in cs_summary_keys):
                 continue
             if listed_phrase(block, phrases):
                 continue

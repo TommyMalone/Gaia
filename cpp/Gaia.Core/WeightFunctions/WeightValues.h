@@ -10,6 +10,7 @@ namespace Gaia::Core::WeightFunctions
     ///     belongs to.
     /// </summary>
     /// <seealso>"Modular AI", Section 8.6.2.1</seealso>
+    // Port: IEquatable<WeightValues>, which C++ has no interface for. Equals(WeightValues) and the operators are ported.
     class WeightValues
     {
     public:
@@ -42,7 +43,7 @@ namespace Gaia::Core::WeightFunctions
         WeightValues();
 
         /// <summary>Creates weight values from an addend, a multiplier and a rank.</summary>
-        WeightValues(float addend, float multiplier, float rank);
+        constexpr WeightValues(float addend, float multiplier, float rank);
 
         /// <summary>
         ///     The rank of a consideration or an option that has none. It is float.MinValue, beneath every rank a designer or
@@ -94,4 +95,13 @@ namespace Gaia::Core::WeightFunctions
         float _multiplier;
         float _rank;
     };
+
+    // Port only: the constructor is constexpr and defined here, so a named value such as Neutral is set before
+    // any code runs, as a C# static readonly field is set before its first use.
+    constexpr WeightValues::WeightValues(float addend, float multiplier, float rank)
+    {
+        _addend = addend;
+        _multiplier = multiplier;
+        _rank = rank;
+    }
 }

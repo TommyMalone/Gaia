@@ -24,12 +24,12 @@ namespace Gaia::Core::Porting
             {
                 if (scientific == "inf")
                 {
-                    return "\xE2\x88\x9E";
+                    return "Infinity";
                 }
 
                 if (scientific == "-inf")
                 {
-                    return "-\xE2\x88\x9E";
+                    return "-Infinity";
                 }
 
                 return "NaN";

@@ -25,7 +25,8 @@ namespace Gaia::Core::Tests::Blackboards
 
         void BuildBlackboards()
         {
-            // Port only: the blackboards are members made with the fixture, which C# makes anew in SetUp.
+            // Port: the three blackboards C# makes anew here are members, made with the fixture, and doctest makes a
+            // new fixture for each test.
         }
 
     protected:
@@ -44,8 +45,8 @@ namespace Gaia::Core::Tests::Blackboards
             _firstBrainBlackboard.SetFloat("TargetDistance", 50.0f);
             _secondBrainBlackboard.SetFloat("TargetDistance", 300.0f);
 
-            float firstDistance;
-            float secondDistance;
+            float firstDistance{};
+            float secondDistance{};
 
             CHECK(_firstBrainBlackboard.TryGetFloat("TargetDistance", firstDistance) == true);
             CHECK(firstDistance == 50.0f);
@@ -85,7 +86,7 @@ namespace Gaia::Core::Tests::Blackboards
 
             _worldBlackboard.SetBool("IsRaining", true);
 
-            bool isRaining;
+            bool isRaining{};
 
             CHECK(sharedByAnotherComponent.TryGetBool("IsRaining", isRaining) == true);
             CHECK(isRaining == true);

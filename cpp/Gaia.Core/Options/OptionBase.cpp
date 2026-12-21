@@ -1,6 +1,7 @@
 #include "Options/OptionBase.h"
 
 #include "Considerations/TuningConsideration.h"
+#include "Porting/GaiaAssert.h"
 
 namespace Gaia::Core::Options
 {
@@ -111,6 +112,14 @@ namespace Gaia::Core::Options
 
     void OptionBase::AddAction(std::unique_ptr<ActionBase> action)
     {
+        // Port only: C# fails on a null action with a NullReferenceException. The C++ asserts, and refuses the
+        // null once the assert is compiled out, rather than dereference it.
+        if (action == nullptr)
+        {
+            GAIA_ASSERT(action != nullptr, "A null action cannot be added.");
+            return;
+        }
+
         _actions.push_back(std::move(action));
     }
 

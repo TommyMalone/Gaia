@@ -80,7 +80,11 @@ namespace Gaia::Core::Options
         float GetScreeningWeight() const;
 
         // Internal to the library.
-        /// <summary>The weight this option must reach to survive.</summary>
+        /// <summary>
+        ///     The weight this option must reach to survive, set by <see cref="DualUtilityReasoner" /> from the best weight
+        ///     it found among the options at the highest rank, scaled by the reasoner's
+        ///     <see cref="DualUtilityReasoner.WeightScreeningFactor" />.
+        /// </summary>
         void SetScreeningWeight(float value);
 
         /// <summary>
@@ -94,7 +98,10 @@ namespace Gaia::Core::Options
         float GetScreeningRank() const;
 
         // Internal to the library.
-        /// <summary>The rank this option must reach to survive.</summary>
+        /// <summary>
+        ///     The rank this option must reach to survive, set by <see cref="DualUtilityReasoner" /> from the best rank it
+        ///     found among its valid options.
+        /// </summary>
         void SetScreeningRank(float value);
 
         // Internal to the library.

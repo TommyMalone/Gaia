@@ -24,16 +24,10 @@ namespace Gaia::Core::WeightFunctions
     {
     }
 
-    WeightValues::WeightValues(float addend, float multiplier, float rank)
-    {
-        _addend = addend;
-        _multiplier = multiplier;
-        _rank = rank;
-    }
 
-    const WeightValues WeightValues::Neutral = WeightValues(0.0f, 1.0f, NoRank);
+    constinit const WeightValues WeightValues::Neutral = WeightValues(0.0f, 1.0f, NoRank);
 
-    const WeightValues WeightValues::Vetoed = WeightValues(0.0f, 0.0f, NoRank);
+    constinit const WeightValues WeightValues::Vetoed = WeightValues(0.0f, 0.0f, NoRank);
 
     bool WeightValues::Equals(WeightValues other) const
     {

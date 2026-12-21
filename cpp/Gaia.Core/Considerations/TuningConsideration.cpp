@@ -4,7 +4,7 @@ namespace Gaia::Core::Considerations
 {
     using WeightFunctions::WeightValues;
 
-    const WeightValues TuningConsideration::Default(1.0f, 1.0f, WeightValues::NoRank);
+    constinit const WeightValues TuningConsideration::Default(1.0f, 1.0f, WeightValues::NoRank);
 
     TuningConsideration::TuningConsideration() : TuningConsideration(Default)
     {

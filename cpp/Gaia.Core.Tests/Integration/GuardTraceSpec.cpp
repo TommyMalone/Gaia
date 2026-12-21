@@ -4,6 +4,7 @@
 #include <doctest.h>
 
 #include <Integration/GuardTrace.h>
+#include <Porting/Invariant.h>
 #include <Services/Time/Seconds.h>
 
 #include <charconv>
@@ -11,6 +12,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 namespace Gaia::Core::Tests::Integration
@@ -53,6 +55,16 @@ namespace Gaia::Core::Tests::Integration
             std::string FirstMismatch;
         };
 
+        /// <summary>Reads a whole field as a number, false when any of it is not part of one.</summary>
+        template <typename TNumber>
+        bool Parse(const std::string& field, TNumber& value)
+        {
+            const char* last = field.data() + field.size();
+            std::from_chars_result result = std::from_chars(field.data(), last, value);
+
+            return result.ec == std::errc() && result.ptr == last;
+        }
+
         /// <summary>Replays the trace of one seed against the C++ guard, line by line.</summary>
         Replay ReplaySeed(int seed)
         {
@@ -68,8 +80,13 @@ namespace Gaia::Core::Tests::Integration
                 return replay;
             }
 
-            GuardTrace trace(seed, RankRetentionFactors[(seed - 1) % 3]);
+            float rankRetentionFactor = RankRetentionFactors[(seed - 1) % 3];
+            GuardTrace trace(seed, rankRetentionFactor);
             std::string expected;
+            std::string expectedHeader = "# Guard trace for seed " + std::to_string(seed) + ", rank retention factor " +
+                                         Porting::FormatInvariant(rankRetentionFactor) +
+                                         ", written by cpp/Reference/GuardTraces.";
+            bool isFirstLine = true;
 
             while (std::getline(file, expected))
             {
@@ -79,6 +96,18 @@ namespace Gaia::Core::Tests::Integration
                     expected.pop_back();
                 }
 
+                // The header names the seed and the retention factor the C# ran with, which must be the ones used here.
+                if (isFirstLine)
+                {
+                    isFirstLine = false;
+
+                    if (expected != expectedHeader && replay.FirstMismatch.empty())
+                    {
+                        replay.FirstMismatch = "seed " + std::to_string(seed) + "\nexpected header " + expectedHeader +
+                                               "\nfound           " + expected;
+                    }
+                }
+
                 if (expected.empty() || expected[0] == '#')
                 {
                     continue;
@@ -86,11 +115,22 @@ namespace Gaia::Core::Tests::Integration
 
                 replay.LinesRead++;
 
+                // A line holds the cycle, its length, the events, the selection, the calls and at least one option. A
+                // line that does not is reported rather than read past its end.
                 std::vector<std::string> fields = Split(expected, '\t');
                 int cycle = 0;
                 double seconds = 0.0;
-                std::from_chars(fields[0].data(), fields[0].data() + fields[0].size(), cycle);
-                std::from_chars(fields[1].data(), fields[1].data() + fields[1].size(), seconds);
+                bool isWellFormed = fields.size() >= 6 && Parse(fields[0], cycle) && Parse(fields[1], seconds);
+
+                if (!isWellFormed)
+                {
+                    if (replay.FirstMismatch.empty())
+                    {
+                        replay.FirstMismatch = "seed " + std::to_string(seed) + "\nmalformed line " + expected;
+                    }
+
+                    continue;
+                }
 
                 std::vector<std::string> events;
                 if (fields[2] != "-")

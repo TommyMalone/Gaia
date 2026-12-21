@@ -34,7 +34,8 @@ in the source, so a check inside a loop over `[TestCase]` rows counts once on ea
 | WeightFunctions/FloatSequenceWeightFunctionSpec | 27 | 0 | 15 | 12 | 0 | 0 | 24 | 24 | 0 |
 | WeightFunctions/WeightValuesSpec | 9 | 0 | 7 | 2 | 0 | 0 | 19 | 19 | 0 |
 | Integration/GuardTraceSpec (no C# twin) | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 2 | 0 |
-| **Total** | 301 | 0 | 216 | 87 | 0 | 2 | 384 | 390 | 3 |
+| Porting/PortingSpec (no C# twin) | 0 | 0 | 4 | 0 | 0 | 4 | 0 | 15 | 0 |
+| **Total** | 301 | 0 | 220 | 87 | 0 | 6 | 384 | 405 | 3 |
 
 ## Differences by file
 
@@ -42,7 +43,7 @@ in the source, so a check inside a loop over `[TestCase]` rows counts once on ea
 
 - outside the tests (fixture and helpers): only in C#: `"Sentry"`
 - skipped `CountsNoCyclesWhileDisabled`: which covers only BrainMonitor, not in the pilot.
-- skipped `EnablesOnlyOnce`: which needs a SequenceReasoner, not in the pilot, to make a restart observable.
+- skipped `EnablesOnlyOnce`: which observes a restart through a SequenceReasoner, not in the pilot.
 - skipped `LoadsItsRootReasonerAndStampsItsChannel`: which covers only Init, loading from a file.
 - skipped `GivesItsOwnBlackboardToWhatItLoads`: which covers only Init, loading from a file.
 - skipped `RefusesElementsItDoesNotTake`: which covers only Init, loading from a file.

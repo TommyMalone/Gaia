@@ -16,9 +16,11 @@ namespace Gaia::Core::DataStores
     ///     </para>
     ///     <para>
     ///         The walk reads the index of names and kinds the store is keeping rather than a copy taken when it started.
-    ///         Writing a new name while it runs therefore invalidates the walk, as it would invalidate an iterator of the map
-    ///         itself, and the next MoveNext is undefined behavior.
+    ///         Writing a new name while it runs therefore can invalidate the walk, as it can invalidate an iterator of the
+    ///         map itself, and removing the name the walk stands on always does. The next MoveNext is then undefined
+    ///         behavior.
     ///     </para>
+    ///     <para>Port: the walk holds iterators into the store's index, so the store outlives the walk.</para>
     /// </remarks>
     class DataStoreEntryEnumerator
     {
@@ -36,6 +38,10 @@ namespace Gaia::Core::DataStores
         bool _isStarted = false;
 
     public:
+        // Port only: DataStoreEntryEnumerator(), the default every C# struct has without declaring one, which walks
+        // nothing.
+        DataStoreEntryEnumerator();
+
         // Internal to the library.
         /// <summary>Creates an enumerator over a store's index of names and kinds, or over nothing when it has none.</summary>
         explicit DataStoreEntryEnumerator(const std::unordered_map<Strings::AiString, DataStoreValueType>* index);

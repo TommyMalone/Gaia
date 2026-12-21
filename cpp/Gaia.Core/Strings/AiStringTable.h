@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <mutex>
 #include <string>
@@ -105,6 +106,8 @@ namespace Gaia::Core::Strings
         static std::uint64_t ComputeHash(std::string_view text);
 
         // Backing field of the auto-property above.
-        static Services::Log::ILogSink* _logSink;
+        // Port: atomic, since C# reads and writes a reference whole, and a plain pointer read beside a write on another
+        // thread is a data race in C++.
+        static std::atomic<Services::Log::ILogSink*> _logSink;
     };
 }

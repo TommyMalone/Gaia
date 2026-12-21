@@ -26,14 +26,8 @@ namespace Gaia::Core::Spatial
     {
     }
 
-    Vector3::Vector3(float x, float y, float z)
-    {
-        _x = x;
-        _y = y;
-        _z = z;
-    }
 
-    const Vector3 Vector3::Zero = Vector3(0.0f, 0.0f, 0.0f);
+    constinit const Vector3 Vector3::Zero = Vector3(0.0f, 0.0f, 0.0f);
 
     float Vector3::GetMagnitude() const
     {

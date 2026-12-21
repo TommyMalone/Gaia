@@ -1,5 +1,6 @@
 #include "Considerations/ConsiderationSet.h"
 
+#include "Porting/GaiaAssert.h"
 #include "Porting/Numbers.h"
 
 namespace Gaia::Core::Considerations
@@ -91,6 +92,14 @@ namespace Gaia::Core::Considerations
 
     void ConsiderationSet::Add(std::unique_ptr<ConsiderationBase> consideration)
     {
+        // Port only: C# fails on a null consideration with a NullReferenceException. The C++ asserts, and refuses the
+        // null once the assert is compiled out, rather than dereference it.
+        if (consideration == nullptr)
+        {
+            GAIA_ASSERT(consideration != nullptr, "A null consideration cannot be added.");
+            return;
+        }
+
         _considerations.push_back(std::move(consideration));
         ConsiderationBase& added = *_considerations.back();
 

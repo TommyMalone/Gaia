@@ -23,10 +23,13 @@ namespace Gaia::Core::Services::Random
         // that overflows as undefined rather than wrapping it as unchecked C# does.
         int DefaultSeed(std::atomic<int>& defaultSeedCount)
         {
-            int count = defaultSeedCount.fetch_add(1) + 1;
-            std::uint32_t mixedCount = static_cast<std::uint32_t>(count) * 0x2545F491u;
+            // Port: the clock is read before the count moves, in the order C# evaluates the two operands. The count wraps
+            // as Interlocked.Increment does, since the addition is done unsigned.
+            std::uint32_t tickCount = static_cast<std::uint32_t>(TickCount());
+            std::uint32_t count = static_cast<std::uint32_t>(defaultSeedCount.fetch_add(1)) + 1u;
+            std::uint32_t mixedCount = count * 0x2545F491u;
 
-            return static_cast<int>(static_cast<std::uint32_t>(TickCount()) ^ mixedCount);
+            return static_cast<int>(tickCount ^ mixedCount);
         }
     }
 

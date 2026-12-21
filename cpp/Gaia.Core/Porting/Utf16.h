@@ -9,8 +9,8 @@
 namespace Gaia::Core::Porting
 {
     /// <summary>
-    ///     Walks UTF-8 text as the UTF-16 code units C# would hold for it, one at a time. A malformed sequence reads as
-    ///     U+FFFD, as .NET's decoder reads it, and a character beyond U+FFFF as its two surrogates.
+    ///     Walks UTF-8 text as the UTF-16 code units C# would hold for it, one at a time. Each maximal ill-formed
+    ///     subpart reads as one U+FFFD, as .NET's decoder reads it, and a character beyond U+FFFF as its two surrogates.
     /// </summary>
     class Utf16Reader
     {

@@ -2,6 +2,10 @@
 
 namespace Gaia::Core::DataStores
 {
+    DataStoreEntry::DataStoreEntry() : _name(), _valueType()
+    {
+    }
+
     DataStoreEntry::DataStoreEntry(Strings::AiString name, DataStoreValueType valueType)
     {
         _name = name;

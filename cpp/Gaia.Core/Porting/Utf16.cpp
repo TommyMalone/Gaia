@@ -26,60 +26,61 @@ namespace Gaia::Core::Porting
         char32_t codePoint = 0xFFFD;
         std::size_t length = 1;
         std::size_t continuation = 0;
-        char32_t minimum = 0;
+
+        // The well-formed byte sequences of the Unicode Standard, Table 3-7: the lead byte sets how many continuation
+        // bytes follow, and the range the first of them may take, which rules out overlong forms, surrogates and code
+        // points above U+10FFFF.
+        unsigned char firstLow = 0x80;
+        unsigned char firstHigh = 0xBF;
 
         if (lead < 0x80)
         {
             codePoint = lead;
         }
-        else if ((lead & 0xE0) == 0xC0)
+        else if (lead >= 0xC2 && lead <= 0xDF)
         {
             codePoint = lead & 0x1Fu;
             continuation = 1;
-            minimum = 0x80;
         }
-        else if ((lead & 0xF0) == 0xE0)
+        else if (lead >= 0xE0 && lead <= 0xEF)
         {
             codePoint = lead & 0x0Fu;
             continuation = 2;
-            minimum = 0x800;
+            firstLow = lead == 0xE0 ? 0xA0 : 0x80;
+            firstHigh = lead == 0xED ? 0x9F : 0xBF;
         }
-        else if ((lead & 0xF8) == 0xF0)
+        else if (lead >= 0xF0 && lead <= 0xF4)
         {
             codePoint = lead & 0x07u;
             continuation = 3;
-            minimum = 0x10000;
+            firstLow = lead == 0xF0 ? 0x90 : 0x80;
+            firstHigh = lead == 0xF4 ? 0x8F : 0xBF;
         }
 
         if (continuation > 0)
         {
-            bool isWellFormed = true;
+            // Read continuation bytes while they are in range. A sequence cut short is one maximal ill-formed subpart,
+            // which .NET's decoder replaces with a single U+FFFD, consuming the lead and every byte read so far.
+            std::size_t read = 0;
 
-            for (std::size_t offset = 1; offset <= continuation; offset++)
+            while (read < continuation && _index + 1 + read < _text.size())
             {
-                if (_index + offset >= _text.size())
-                {
-                    isWellFormed = false;
-                    break;
-                }
+                unsigned char next = static_cast<unsigned char>(_text[_index + 1 + read]);
+                unsigned char low = read == 0 ? firstLow : static_cast<unsigned char>(0x80);
+                unsigned char high = read == 0 ? firstHigh : static_cast<unsigned char>(0xBF);
 
-                unsigned char next = static_cast<unsigned char>(_text[_index + offset]);
-
-                if ((next & 0xC0) != 0x80)
+                if (next < low || next > high)
                 {
-                    isWellFormed = false;
                     break;
                 }
 
                 codePoint = (codePoint << 6) | (next & 0x3Fu);
+                read++;
             }
 
-            if (isWellFormed && codePoint >= minimum && codePoint <= 0x10FFFF &&
-                (codePoint < 0xD800 || codePoint > 0xDFFF))
-            {
-                length = continuation + 1;
-            }
-            else
+            length = 1 + read;
+
+            if (read < continuation)
             {
                 codePoint = 0xFFFD;
             }

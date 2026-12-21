@@ -45,9 +45,22 @@ namespace doctest
 
 namespace Gaia::Core::Tests::Helpers
 {
-    /// <summary>NUnit's Is.EqualTo(expected).Within(tolerance), an absolute tolerance on either side.</summary>
+    /// <summary>
+    ///     NUnit's Is.EqualTo(expected).Within(tolerance), an absolute tolerance on either side. As in NUnit, two NaNs
+    ///     match, and an infinity matches only itself.
+    /// </summary>
     inline bool IsWithin(float actual, float expected, float tolerance)
     {
+        if (std::isnan(actual) && std::isnan(expected))
+        {
+            return true;
+        }
+
+        if (std::isinf(actual) || std::isinf(expected))
+        {
+            return actual == expected;
+        }
+
         return std::fabs(actual - expected) <= tolerance;
     }
 
